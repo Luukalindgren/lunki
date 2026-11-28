@@ -77,6 +77,14 @@ describe('ennätyskalan tiedot', () => {
     ]);
   });
 
+  it('tyynellä tuulta ei kerrota nollana (#835)', () => {
+    const weather = (sky: RecordEntry['sky'], wind: number) =>
+      recordDetails({ ...old, sky, wind }).find(([k]) => k === 'Sää')?.[1];
+    expect(weather('calm', 0)).toBe('Tyyni');
+    expect(weather('rain', 0)).toBe('Sade, tyyntä');
+    expect(weather('windy', 5.3)).toBe('Tuulinen, tuuli 5,3 m/s');
+  });
+
   it('päivämäärä suomalaisittain', () => {
     expect(formatDate('2026-01-05')).toBe('5.1.2026');
   });

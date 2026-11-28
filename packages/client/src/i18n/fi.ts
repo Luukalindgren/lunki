@@ -557,6 +557,7 @@ export const fi = {
   'records.race': 'Kisa',
   'records.raceTime': ', {time} kisan alusta',
   'records.wind': ', tuuli {wind} m/s',
+  'records.noWind': ', tyyntä',
   'records.lure': 'Viehe',
   'records.line': 'siima {name}',
   'records.leader': 'teräsperuke',

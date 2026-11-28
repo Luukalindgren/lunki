@@ -99,7 +99,14 @@ export function recordDetails(r: RecordEntry, spot?: string | null): [string, st
     ]);
   }
   if (r.sky) {
-    const wind = r.wind !== undefined ? t('records.wind', { wind: shortDecimal(r.wind) }) : '';
+    // Tyynellä tuulta ei kerrota nollana (#835): tyyni on pelkkä "Tyyni".
+    const still = r.wind !== undefined && r.wind < 0.05;
+    const wind =
+      r.wind === undefined || (still && r.sky === 'calm')
+        ? ''
+        : still
+          ? t('records.noWind')
+          : t('records.wind', { wind: shortDecimal(r.wind) });
     rows.push([t('settings.weather'), `${known<Sky>(SKY_NAMES, r.sky, skyName)}${wind}`]);
   }
   // Virveli vai perho (#233): vanhat saaliit ovat virvelillä.
