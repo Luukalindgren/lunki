@@ -553,6 +553,7 @@ export const en: Record<keyof typeof fi, string> = {
   'records.race': 'Competition',
   'records.raceTime': ', {time} into the competition',
   'records.wind': ', wind {wind} m/s',
+  'records.noWind': ', no wind',
   'records.lure': 'Lure',
   'records.line': 'line {name}',
   'records.leader': 'steel leader',
