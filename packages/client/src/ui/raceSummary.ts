@@ -28,7 +28,11 @@ const SIZE_AWARDS = new Set<Award['id']>(['biggest', 'smallest']);
 export const formatDistance = (m: number): string =>
   m < 1000 ? `${Math.round(m)} m` : `${decimal(m / 1000, 1)} km`;
 
-/** Palkinnon selite pelaajan luvulla. */
+/**
+ * Palkinnon selite pelaajan luvulla. Luku ja sitä seuraava sana tai yksikkö
+ * pysyvät samalla rivillä (sitova välilyönti): kapealla ruudulla rivitys
+ * katkaisi "pisin heitto 31 m" -selitteen yksikön omalle rivilleen.
+ */
 export function awardDetail(a: Award): string {
   const key = `award.${a.id}` as const;
   if (a.value === 1 && ONE_TEXT.has(a.id)) return t(`${key}.one` as MsgKey);
@@ -40,7 +44,7 @@ export function awardDetail(a: Award): string {
     fish,
     d: formatDistance(a.value),
     time: formatTime(Math.round(a.value)),
-  });
+  }).replace(/(\d) (?=\S)/g, '$1\u00a0');
 }
 
 /** Kalapalkinnossa kalan kuva, muissa palkinnon ikoni. */
