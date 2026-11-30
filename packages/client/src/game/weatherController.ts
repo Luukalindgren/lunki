@@ -425,6 +425,7 @@ export class WeatherController {
         : kind === 'time-out' && isColdWater(season)
           ? t('game.coldWater')
           : '',
+      { capsize: true, timeOut: kind === 'time-out' || kind === 'out' },
     );
   }
 
