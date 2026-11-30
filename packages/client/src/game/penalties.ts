@@ -29,8 +29,15 @@ export class Penalties {
   /** Yksinpelissä rengas kumossa tähän kisa-aikaan asti; kaatumishetki animaatioon. */
   capsizedUntil = 0;
   capsizedAt = -Infinity;
-  /** Rangaistuksen syy ja ohje (Kaaduit! Käänny aaltoa kohti…) ajastimen alle. */
+  /**
+   * Rangaistuksen syy ja ohje ajastimen alle, kumpikin rangaistus omanaan
+   * (#850): kumossa kaatumisen ohje (Kaaduit! Käänny aaltoa kohti…), jäähyllä
+   * sen syy (Salama iski!…). Uusin näkyy ensin; kun rengas on pystyssä,
+   * jäljellä olevan jäähyn alle palaa sen oma selitys.
+   */
   private note: string | null = null;
+  private capsizeNote: string | null = null;
+  private timeOutNote: string | null = null;
   private noteAt = 0;
 
   constructor(
@@ -81,25 +88,43 @@ export class Penalties {
     return Math.max(0, until - this.competition.elapsed);
   }
 
-  /** Rangaistuskortin selitys; `extra` = seuraus, jota ajastinrivi ei kerro (saalis meni). */
-  setNote(note: string, extra = ''): void {
+  /**
+   * Rangaistuskortin selitys; `extra` = seuraus, jota ajastinrivi ei kerro
+   * (saalis meni). `of` kertoo, minkä rangaistuksen selitys se on: kaatuminen
+   * voi tuoda myös jäähyn, jolloin selitys kuuluu molemmille.
+   */
+  setNote(
+    note: string,
+    extra = '',
+    of: { capsize?: boolean; timeOut?: boolean } = { timeOut: true },
+  ): void {
     this.note = extra ? `${note}\n${extra}` : note;
+    if (of.capsize) this.capsizeNote = this.note;
+    if (of.timeOut) this.timeOutNote = this.note;
     this.noteAt = this.competition.elapsed;
   }
 
   /**
-   * Rangaistusrivit ajastimineen ja selitys. Selitys poistuu, kun
+   * Rangaistusrivit ajastimineen ja selitys. Selitys poistuu, kun sen
    * rangaistus on ohi; moninpelissä kumossaolo tulee palvelimelta hetken
-   * viiveellä, joten selitys säilyy sen ajan.
+   * viiveellä, joten uusin selitys säilyy sen ajan.
    */
   show(hud: Hud, flying: boolean): void {
-    const capsized = this.capsizeLeft > 0;
+    const capsized = flying || this.capsizeLeft > 0;
     const timeOut = this.timeOutLeft;
+    const fresh = this.competition.elapsed - this.noteAt <= 1;
+    if (!fresh && !capsized) this.capsizeNote = null;
+    if (!fresh && timeOut === 0) this.timeOutNote = null;
+    this.note = fresh
+      ? this.note
+      : capsized
+        ? (this.capsizeNote ?? this.timeOutNote)
+        : this.timeOutNote;
     hud.setPenalties(
       [
         ...(flying
           ? [{ label: t('game.flying') }]
-          : capsized
+          : this.capsizeLeft > 0
             ? [{ label: t('game.capsizedUpright'), seconds: this.capsizeLeft }]
             : []),
         ...(timeOut === Infinity
@@ -110,8 +135,6 @@ export class Penalties {
       ],
       this.note ?? undefined,
     );
-    if (!flying && !capsized && timeOut === 0 && this.competition.elapsed - this.noteAt > 1)
-      this.note = null;
   }
 
   /**
