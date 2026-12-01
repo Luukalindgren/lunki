@@ -2612,6 +2612,11 @@ textarea,
   bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 
+/* Napissa käytössä olevan tavan vapa (#833), paikallaan eikä animoituna. */
+.touch-controls .touch-method .lure-art img {
+  animation: none;
+}
+
 /* Pystyssä tatin oikealla puolella ei ole tilaa: nappi tatin yläpuolelle. */
 @media (orientation: portrait) {
   .touch-controls .touch-anchor {

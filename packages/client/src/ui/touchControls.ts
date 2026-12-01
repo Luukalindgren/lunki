@@ -7,6 +7,10 @@ import {
   type Controls,
 } from '../game/controls';
 import { onLangChange, t, type MsgKey } from '../i18n';
+import { rodImage } from './lureArt';
+
+/** Kalastustavan napin vavan kuvan mittakaava (kuva on 32 × 16 pikseliä). */
+const METHOD_ART_SCALE = '1.5px';
 
 /** Tatin säde CSS-pikseleinä: näin pitkä työntö on täysi potku. */
 const STICK_RADIUS = 52;
@@ -40,6 +44,8 @@ export class TouchControls {
   /** KATKO, heiton aikana PERU. */
   private readonly toolButton: ContextButton<ContextActions['tool']>;
   private method: Tackle['method'] = 'spin';
+  /** Kalastustavan nappi: kuvana käytössä oleva vapa (#833). */
+  private readonly methodButton: HTMLButtonElement;
   /** Jarrun napit; ongella (#570) niiden paikalla ovat kohon syvyyden napit. */
   private readonly dragButtons: HTMLButtonElement[];
   private readonly floatButtons: HTMLButtonElement[];
@@ -94,7 +100,7 @@ export class TouchControls {
     this.seatButton.classList.add('touch-seat');
     this.seatButton.hidden = true;
     // Kalastustapaa vaihdetaan harvoin: VAPA ankkurin luona, ei 3×3-ruudukossa.
-    const methodButton = this.hold('method');
+    const methodButton = (this.methodButton = this.hold('method'));
     methodButton.classList.add('touch-method');
     this.helpButton = this.tap('help');
     const helpButton = this.helpButton;
@@ -152,6 +158,18 @@ export class TouchControls {
   private relabel(): void {
     for (const r of this.relabels) r();
     this.gearButton.textContent = this.gearLabel();
+    this.paintMethod();
+  }
+
+  /**
+   * Kalastustavan napissa on käytössä olevan tavan vapa samana kuvana kuin
+   * pikavalikossa (#833): sana VAPA sekoittui veneen "vapa kädessä" -asentoon.
+   * Napin nimi (ruudunlukija) on toimintokartan teksti.
+   */
+  private paintMethod(): void {
+    const b = this.methodButton;
+    b.setAttribute('aria-label', bindingText('method', 'touch') ?? '');
+    b.replaceChildren(rodImage(this.method, METHOD_ART_SCALE));
   }
 
   /** Vaihteen numero, pikakelauksella PIKA. */
@@ -224,6 +242,7 @@ export class TouchControls {
       this.gearButton.hidden = fly || pole;
       for (const b of this.dragButtons) b.hidden = pole;
       for (const b of this.floatButtons) b.hidden = !pole;
+      this.paintMethod();
     }
     this.mainButton.set(context.main);
     this.lineButton.set(context.line);
