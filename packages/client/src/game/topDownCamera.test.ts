@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setActiveLook } from '../engine/look';
-import { TopDownCamera } from './topDownCamera';
+import { CLOSE_UP_TIME, TopDownCamera, ZOOM_LEVELS } from './topDownCamera';
 
 describe('ylhäältä katsova kamera', () => {
   afterEach(() => setActiveLook('retro'));
@@ -43,5 +43,19 @@ describe('ylhäältä katsova kamera', () => {
     const mid = cam.internalToWorld(240, 135);
     expect(mid.x).toBeCloseTo(cam.camera.position.x);
     expect(mid.y).toBeCloseTo(-cam.camera.position.z);
+  });
+
+  it('noston lähikuva liukuu lähimpään zoomiin ja takaisin, pelaajan zoom pysyy (#837)', () => {
+    const cam = new TopDownCamera();
+    cam.setResolution({ width: 480, height: 270, scale: 4 });
+    expect(cam.metersPerPixel).toBe(ZOOM_LEVELS[1]);
+    cam.setCloseUp(true, CLOSE_UP_TIME / 2);
+    expect(cam.metersPerPixel).toBeLessThan(ZOOM_LEVELS[1]);
+    expect(cam.metersPerPixel).toBeGreaterThan(ZOOM_LEVELS[0]);
+    cam.setCloseUp(true, CLOSE_UP_TIME);
+    expect(cam.metersPerPixel).toBe(ZOOM_LEVELS[0]);
+    expect(cam.zoomIndex).toBe(1);
+    cam.setCloseUp(false, 2 * CLOSE_UP_TIME);
+    expect(cam.metersPerPixel).toBe(ZOOM_LEVELS[1]);
   });
 });

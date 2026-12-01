@@ -634,6 +634,11 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     this.boatLean = Math.max(0, Math.min(1, this.boatLean + (leaning ? step : -step)));
   }
 
+  /** Kala pinnassa nostettavana tai nostossa. */
+  private get landingClose(): boolean {
+    return !this.spectating && (this.fishing.landing !== null || this.fishingView.lifting);
+  }
+
   get rower(): boolean {
     return this.craft.rower;
   }
@@ -777,6 +782,9 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       );
       this.view.fitSpan(0, 0);
     }
+
+    // Ylhäältä pinnassa odottava ja nostettava kala näkyy lähikuvassa (#837).
+    this.view.setCloseUp(this.viewMode === 'top' && !shot && this.landingClose, dt);
 
     const presenter = this.presenter;
     presenter.setFullScoreboard(this.controls.isDown('scoreboard'));
@@ -1298,8 +1306,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     this.weather.render(pos, air);
     // Ohjaajan yleiskuvassa (#564) ei ole seurattavaa, joten merkkiä ei näytetä.
     // Noston ajaksi merkki väistyy: nostettu kala on kalastajan edessä nuolen kohdalla.
-    const marked =
-      this.viewMode === 'top' && this.shot?.view !== 'overview' && !this.fishingView.lifting;
+    // Pinnassa odottava kala on myös nuolen kohdalla (#837).
+    const marked = this.viewMode === 'top' && this.shot?.view !== 'overview' && !this.landingClose;
     this.youMarker.update(pos, heading, this.view.metersPerPixel, marked);
     this.hud.compass.update(heading);
     if (this.viewMode === 'pov') {

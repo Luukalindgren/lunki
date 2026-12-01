@@ -6,6 +6,9 @@ import { activeLook, smoothLook } from '../engine/look';
 /** Zoomitasot: montako metriä yksi sisäinen pikseli kattaa. */
 export const ZOOM_LEVELS = [0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8] as const;
 
+/** Noston lähikuva (#837): liukuma lähimpään zoomiin ja takaisin (s). */
+export const CLOSE_UP_TIME = 0.6;
+
 /**
  * Suoraan ylhäältä katsova ortografinen kamera, pohjoinen ylöspäin.
  * Seuraa kohdetta pehmeästi.
@@ -16,6 +19,13 @@ export class TopDownCamera {
   zoomIndex = 1;
   /** Automaattinen loitonnus (esim. kauas heitetty viehe näkyviin). */
   private autoZoomIndex = 0;
+  /**
+   * Noston lähikuva (#837): 0 = pelaajan zoom, 1 = lähin taso. Oma tasonsa
+   * kuten automaattinen loitonnus, joten pelaajan valitsema zoom ei muutu.
+   * Edellisen askeleen arvo piirtoa varten.
+   */
+  private close = 0;
+  private prevClose = 0;
   readonly center: Vec2 = { x: 0, y: 0 };
   /** Keskipiste edellisellä askeleella: piirto liukuu siitä nykyiseen. */
   private readonly prev: Vec2 = { x: 0, y: 0 };
@@ -33,7 +43,26 @@ export class TopDownCamera {
   }
 
   get metersPerPixel(): number {
-    return ZOOM_LEVELS[Math.max(this.zoomIndex, this.autoZoomIndex)]!;
+    return this.scaleAt(this.close);
+  }
+
+  /** Mittakaava lähikuvan osuudella `close`: liukuu tasojen välillä logaritmisesti. */
+  private scaleAt(close: number): number {
+    const base = ZOOM_LEVELS[Math.max(this.zoomIndex, this.autoZoomIndex)]!;
+    if (close <= 0) return base;
+    const k = close * close * (3 - 2 * close);
+    return base * (ZOOM_LEVELS[0] / base) ** k;
+  }
+
+  /**
+   * Kala pinnassa tai nostossa (#837): kamera liukuu lähimpään zoomiin, jotta
+   * kala ja nosto näkyvät, ja palaa noston jälkeen pelaajan zoomiin.
+   */
+  setCloseUp(on: boolean, dt: number): void {
+    this.prevClose = this.close;
+    const step = dt / CLOSE_UP_TIME;
+    this.close = Math.max(0, Math.min(1, this.close + (on ? step : -step)));
+    if (this.close !== this.prevClose) this.updateProjection();
   }
 
   /** Loitontaa tarvittaessa niin, että annettu alue (m) mahtuu kuvaan. */
@@ -80,7 +109,8 @@ export class TopDownCamera {
    * Moderni piirtävät näytön tarkkuudella, ja niissä kamera liukuu portaatta.
    */
   apply(alpha = 1): void {
-    const m = this.metersPerPixel;
+    const m = this.scaleAt(this.prevClose + (this.close - this.prevClose) * alpha);
+    if (this.close !== this.prevClose) this.updateProjection(m);
     const cx = this.prev.x + (this.center.x - this.prev.x) * alpha;
     const cy = this.prev.y + (this.center.y - this.prev.y) * alpha;
     const snap = !smoothLook(activeLook());
@@ -98,8 +128,7 @@ export class TopDownCamera {
     return { x: cx + (px - width / 2) * m, y: cy - (py - height / 2) * m };
   }
 
-  private updateProjection(): void {
-    const m = this.metersPerPixel;
+  private updateProjection(m = this.metersPerPixel): void {
     const halfW = (this.resolution.width * m) / 2;
     const halfH = (this.resolution.height * m) / 2;
     this.camera.left = -halfW;
