@@ -62,6 +62,9 @@ export class LurePicker {
   private readonly methodHold = new HeldMenu(() => this.methodMenu, 'method', LURE_HOLD);
   /** Kuinka kauan R on ollut pohjassa, tai -1 kun ei odoteta. */
   private held = -1;
+  /** Edellisen askeleen kalastusvaihe ja kiinni ollut kala (#832). */
+  private lastStage: FishingState['stage'] = 'idle';
+  private lastHooked: number | null = null;
 
   constructor(private readonly host: LurePickerHost) {
     // Kisa alkaa pakin vieheellä: muuten R:n kierto alkaisi pakin ulkopuolelta.
@@ -82,6 +85,14 @@ export class LurePicker {
       this.close();
       return;
     }
+    // Heiton alku tai tärppi sulkee auki jääneen pikavalikon valitsematta
+    // mitään (#832): muuten se peittäisi järven koko väsytyksen ajan.
+    const { stage, hookedId } = this.host.fishing;
+    const cast = this.lastStage === 'idle' && stage !== 'idle';
+    const hooked = this.lastHooked === null && hookedId !== null;
+    this.lastStage = stage;
+    this.lastHooked = hookedId;
+    if (cast || hooked) this.close();
     // Yksinkertaisella ohjauksella (#638) kalastetaan vain virvelillä, myös
     // kun ohjaustapa vaihdetaan Asetuksista kesken kisan.
     const simple = simpleControls();

@@ -170,7 +170,9 @@ Koodi: `packages/client/src/game/controls.ts`.
 - Kisan ympyrävalikot (käsimerkit G, viehepakki R pohjassa, kalastustapa M)
   ovat yksi `ui/ringMenu.ts`. Uusi pikavalikko käyttää sitä ja pidon
   `game/heldMenu.ts`: valikko on auki napin ollessa pohjassa, ja irrotus
-  valitsee osoitetun lohkon.
+  valitsee osoitetun lohkon. Napautuksella auki jäänyt kalastustavan tai
+  viehepakin valikko sulkeutuu valitsematta, kun heitto alkaa tai kala tarttuu
+  (`LurePicker.step`, #832).
 
 ### Valo, sää ja välähdykset (PR #341, #409)
 
