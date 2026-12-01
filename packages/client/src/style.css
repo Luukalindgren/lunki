@@ -772,6 +772,13 @@ textarea,
   text-align: center;
 }
 
+/* Tuulen suunta katseen suhteen säärivin perässä (#838). */
+.hud-wind-arrow {
+  display: inline-block;
+  transform: rotate(var(--wind-turn, 0deg));
+  color: var(--c-info);
+}
+
 /* Kompassinauha yläreunassa, sää sen alla. */
 .hud-compass {
   height: calc(var(--u) * 11);

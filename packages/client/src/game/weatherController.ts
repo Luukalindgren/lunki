@@ -559,7 +559,12 @@ export class WeatherController {
       (this.thunderNow ? t('game.lightningRisk') : '') +
       this.spoutText(spout)
     ).replace(/^ · /, '');
-    host.hud.setWeather(weatherLine(w) + (extra ? `\n${extra}` : ''));
+    // Tuulen nuoli (#838): silmin ja takaa kalastajan suunnan mukaan, ylhäältä pohjoinen ylös.
+    const up = lakeLevel(host.viewMode) ? host.facing : Math.PI / 2;
+    host.hud.setWeather(
+      weatherLine(w) + (extra ? `\n${extra}` : ''),
+      Math.round(w.windSpeed) > 0 ? w.windDir - up : null,
+    );
     // Vaarojen suunnat kompassinauhaan (#852): varoitettu iso aalto ja lähin trombi.
     host.hud.compass.setMarks([
       ...(this.waveFrom !== null
