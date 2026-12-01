@@ -1225,6 +1225,12 @@ textarea,
   text-align: right;
 }
 
+/* Nimen perässä oleva merkintä (botti, lähti, #844): pienempi ja himmeämpi. */
+.col-tag {
+  font-size: 0.8em;
+  color: var(--c-text-dim);
+}
+
 /* Tulosrivi: kalan kuva oikeassa reunassa, teksti lyhenee tarvittaessa. */
 .catch-list .result-row {
   display: inline-grid;
