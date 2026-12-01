@@ -1,4 +1,5 @@
 import {
+  BAITS,
   FLIES,
   FLY_LEADERS,
   FLY_LINES,
@@ -12,6 +13,7 @@ import {
   TIME_OF_DAY_NAMES,
   formatTime,
   isLureVariant,
+  type BaitId,
   type FlyId,
   type FlyLeaderId,
   type FlyLineId,
@@ -27,6 +29,7 @@ import {
 } from '@lunki/shared';
 import { formatClock, formatDay, formatWeight, shortDecimal, t } from '../i18n';
 import {
+  floatDepthText,
   flyLeaderName,
   flyLineName,
   flyName,
@@ -35,6 +38,7 @@ import {
   lineName,
   lureLabel,
   methodName,
+  poleBaitName,
   rodName,
   seasonName,
   skyName,
@@ -112,6 +116,9 @@ export function recordDetails(r: RecordEntry, spot?: string | null): [string, st
   // Virveli vai perho (#233): vanhat saaliit ovat virvelillä.
   if (r.method) rows.push([t('records.method'), known<Method>(METHODS, r.method, methodName)]);
   if (r.fly) rows.push([t('records.fly'), known<FlyId>(FLIES, r.fly, flyName)]);
+  // Onki (#847): syötti ja kohon syvyys kuten virvelin viehe.
+  if (r.bait) rows.push([t('tackle.bait'), known<BaitId>(BAITS, r.bait, poleBaitName)]);
+  if (r.floatDepth !== undefined) rows.push([t('tackle.floatDepth'), floatDepthText(r.floatDepth)]);
   if (r.lure)
     rows.push([
       t('records.lure'),

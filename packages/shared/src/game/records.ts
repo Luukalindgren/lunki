@@ -1,6 +1,7 @@
 import { DIFFICULTIES, type Difficulty } from '../fishing/difficulty';
 import { SPECIES, type SpeciesId } from '../fishing/fish';
 import {
+  BAITS,
   FLIES,
   FLY_LEADERS,
   FLY_LINES,
@@ -8,9 +9,12 @@ import {
   LINES,
   LURES,
   METHODS,
+  POLE,
   RODS,
+  clampFloatDepth,
   isLureVariant,
   lureVariant,
+  type BaitId,
   type CrankDepthId,
   type FlyId,
   type FlyLeaderId,
@@ -68,6 +72,9 @@ export interface RecordEntry {
   flyRod?: FlyRodId;
   flyLine?: FlyLineId;
   flyLeader?: FlyLeaderId;
+  /** Ongen syötti ja kohon syvyys (m, #847). */
+  bait?: BaitId;
+  floatDepth?: number;
   /** Kalastajan ulkonäkö punnituskorttiin (lokakuusta 2026 alkaen). */
   appearance?: Appearance;
 }
@@ -135,6 +142,8 @@ export function recordTackle(
   | 'flyRod'
   | 'flyLine'
   | 'flyLeader'
+  | 'bait'
+  | 'floatDepth'
 > {
   if (t.method === 'fly')
     return {
@@ -145,7 +154,14 @@ export function recordTackle(
       flyLeader: t.flyLeader,
     };
   // Onki (#570): siima ja peruke ovat samat kuin virvelissä, vapa ja viehe eivät.
-  if (t.method === 'pole') return { method: 'pole', line: t.line, leader: t.leader };
+  if (t.method === 'pole')
+    return {
+      method: 'pole',
+      bait: t.bait,
+      floatDepth: t.floatDepth,
+      line: t.line,
+      leader: t.leader,
+    };
   const variant = lureVariant(t);
   return {
     method: 'spin',
@@ -196,6 +212,11 @@ export function parseSoloRecord(v: unknown, now = new Date()): RecordEntry | nul
     if (has(FLY_LINES, o.flyLine)) e.flyLine = o.flyLine;
     if (has(FLY_LEADERS, o.flyLeader)) e.flyLeader = o.flyLeader;
   } else {
+    if (e.method === 'pole') {
+      if (has(BAITS, o.bait)) e.bait = o.bait;
+      const depth = num(o.floatDepth, POLE.minDepth, POLE.maxDepth);
+      if (depth !== undefined) e.floatDepth = clampFloatDepth(depth);
+    }
     if (has(LURES, o.lure)) e.lure = o.lure;
     if (isLureVariant(o.lureVariant)) e.lureVariant = o.lureVariant;
     if (has(RODS, o.rod)) e.rod = o.rod;
