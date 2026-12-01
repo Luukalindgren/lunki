@@ -52,7 +52,6 @@ import {
   formatRoomCode,
   DURATIONS,
   SOLO_DURATIONS,
-  UNTIMED,
   isUntimed,
   formatTime,
   isPlayableSeason,
@@ -193,6 +192,7 @@ import {
   weightWithLength,
   lengthText,
   winRuleName,
+  durationName,
 } from '../i18n/names';
 
 const SETTINGS_KEY = 'lunki.soloSettings';
@@ -325,8 +325,6 @@ const LURE_HINT_SCALE = '2px';
 const partName = (part: AppearancePart) => t(`part.${part}`);
 
 /** Asetusten vaihtoehdot valintariveiksi pelaajan kielellä. */
-const durationName = (d: number) =>
-  d === UNTIMED ? t('settings.untimed') : t('common.minutes', { n: d });
 const durationOptions = (): [string, string][] =>
   DURATIONS.map((d) => [String(d), durationName(d)]);
 /** Yksinpelissä myös aikarajaton sessio. */

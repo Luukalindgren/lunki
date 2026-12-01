@@ -1,6 +1,6 @@
 import { isBotId, type PlayerResult, type RoomSettings } from '@lunki/shared';
 import { formatClock, formatDay, formatWeight, t } from '../i18n';
-import { difficultyName, lengthText, winRuleName } from '../i18n/names';
+import { difficultyName, durationName, lengthText, winRuleName } from '../i18n/names';
 import { rankLabel } from '../game/raceScoreboard';
 
 /** Tulossivun lista tiivistyy, kun kalastajia on tätä enemmän (#507). */
@@ -33,7 +33,7 @@ export function resultRowName(r: Pick<PlayerResult, 'id' | 'name' | 'left'>): {
 
 /** Kisan säännöt yhdellä rivillä: voittoehto, vaikeustaso ja kesto. */
 export function rulesLine(s: Pick<RoomSettings, 'winRule' | 'difficulty' | 'durationMinutes'>) {
-  return `${winRuleName(s.winRule)} · ${difficultyName(s.difficulty)} · ${t('common.minutes', { n: s.durationMinutes })}`;
+  return `${winRuleName(s.winRule)} · ${difficultyName(s.difficulty)} · ${durationName(s.durationMinutes)}`;
 }
 
 /**

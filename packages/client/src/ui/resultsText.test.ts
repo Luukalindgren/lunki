@@ -1,7 +1,7 @@
 import { rankPlayers } from '@lunki/shared';
 import { describe, expect, it } from 'vitest';
 import { setLangForTest } from '../i18n';
-import { resultRowName, resultsText } from './resultsText';
+import { resultRowName, resultsText, rulesLine } from './resultsText';
 
 describe('tulokset tekstinä (#507)', () => {
   it('otsikko päivämäärineen, säännöt ja sijoitukset rivi riviltä', () => {
@@ -38,6 +38,18 @@ describe('tulokset tekstinä (#507)', () => {
       '2. Antti 410 g (1 kpl, suurin 410 g, 32 cm)',
       '– Cecilia (lähti) 0 g (0 kpl)',
     ]);
+  });
+});
+
+describe('sääntörivi', () => {
+  it('aikarajaton yksinpeli on "Vapaa" eikä "0 min"', () => {
+    setLangForTest('fi');
+    expect(rulesLine({ winRule: 'total', difficulty: 'easy', durationMinutes: 0 })).toBe(
+      'Suurin yhteispaino · Helppo · Vapaa',
+    );
+    expect(rulesLine({ winRule: 'total', difficulty: 'easy', durationMinutes: 15 })).toBe(
+      'Suurin yhteispaino · Helppo · 15 min',
+    );
   });
 });
 

@@ -1,5 +1,6 @@
 import {
   BAITS,
+  UNTIMED,
   fishLengthCm,
   BoatSeat,
   LURES,
@@ -72,6 +73,9 @@ export const timeOfDayName = (v: TimeOfDay) => t(`timeOfDay.${v}`);
 export const seasonName = (v: Season) => t(`season.${v}`);
 export const difficultyName = (d: Difficulty) => t(`difficulty.${d}`);
 export const winRuleName = (w: WinRule) => t(`winRule.${w}`);
+/** Kisan kesto: minuutit tai aikarajaton yksinpeli ("Vapaa"). */
+export const durationName = (d: number) =>
+  d === UNTIMED ? t('settings.untimed') : t('common.minutes', { n: d });
 export const penaltyName = (p: Penalty) => t(`penalty.${p}`);
 export const weatherLevelName = (w: WeatherLevel) => t(`weather.${w}`);
 export const lateJoinName = (v: LateJoin) => t(`lateJoin.${v}`);
