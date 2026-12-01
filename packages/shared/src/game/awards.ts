@@ -133,9 +133,15 @@ const RULES: readonly Rule[] = [
   { id: 'busiest', best: 'max', value: stat((s) => s.casts, 15) },
   { id: 'strikeMagnet', best: 'max', value: stat((s) => s.strikes, 5) },
   {
+    // Vain, kun karannut on suurempi kuin oma suurin saalis (#848):
+    // pieni karkuri ei ole kalajuttu.
     id: 'theOneThatGotAway',
     best: 'max',
-    value: (e) => e.stats?.biggestLost?.weight ?? null,
+    value: (e) => {
+      const lost = e.stats?.biggestLost?.weight;
+      if (lost == null) return null;
+      return lost > (biggest(e)?.weight ?? 0) ? lost : null;
+    },
     fish: (e) => e.stats!.biggestLost!,
   },
   { id: 'escapeClub', best: 'max', value: stat((s) => s.escaped, 2) },
