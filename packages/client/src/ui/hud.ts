@@ -417,30 +417,30 @@ export class Hud {
    * jokaisesta rivi ja jäljellä oleva aika (m:ss). Ilman aikaa (trombin kyydissä,
    * kisasta pudonnut) pelkkä teksti. Tyhjä lista piilottaa.
    */
-  setPenalties(penalties: { label: string; seconds?: number }[], note?: string): void {
-    const rows = penalties.map((p) => [
-      p.label,
-      p.seconds === undefined ? '' : formatTime(Math.max(0, p.seconds)),
-    ]);
-    const key = rows.map((r) => r.join('\t')).join('\n') + (note ? `\n${note}` : '');
+  setPenalties(penalties: readonly PenaltyRow[]): void {
+    const key = penalties
+      .map(
+        (p) =>
+          `${p.label}\t${p.seconds === undefined ? '' : formatTime(Math.max(0, p.seconds))}\t${p.note ?? ''}`,
+      )
+      .join('\n');
     if (key === this.penaltyKey) return;
     this.penaltyKey = key;
-    this.penalty.hidden = rows.length === 0;
+    this.penalty.hidden = penalties.length === 0;
     this.penalty.replaceChildren(
-      ...rows.map(([label, time]) => {
+      ...penalties.flatMap((p) => {
         const row = el('div', 'hud-penalty-row');
         const name = document.createElement('span');
-        name.textContent = label!;
+        name.textContent = p.label;
         row.appendChild(name);
-        if (time) {
+        if (p.seconds !== undefined) {
           const clock = document.createElement('b');
-          clock.textContent = time;
+          clock.textContent = formatTime(Math.max(0, p.seconds));
           row.appendChild(clock);
         }
-        return row;
+        // Miksi ja mitä tehdä (Kaaduit! Käänny aaltoa kohti…) rivin alla (#853).
+        return p.note ? [row, smallText(p.note)] : [row];
       }),
-      // Miksi ja mitä tehdä (Kaaduit! Käänny aaltoa kohti…) samassa kortissa.
-      ...(note && rows.length > 0 ? [smallText(note)] : []),
     );
   }
 
@@ -736,6 +736,13 @@ export interface HelpContext {
 export type MessageLevel = 'alert' | 'event' | 'info';
 
 /** Tilanneohjeen palkki (#482): nimi, täyttö prosentteina ja tila. */
+/** Rangaistuskortin rivi: nimi, ajastin ja oma selitys rivin alla (#853). */
+export interface PenaltyRow {
+  label: string;
+  seconds?: number;
+  note?: string;
+}
+
 export interface SituationBar {
   label: string;
   pct: number;

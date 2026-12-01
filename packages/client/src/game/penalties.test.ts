@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, createCompetition } from '@lunki/shared';
-import type { Hud } from '../ui/hud';
+import type { Hud, PenaltyRow } from '../ui/hud';
 import { Penalties } from './penalties';
 
-/** Rangaistuskortin selitys sellaisena kuin HUD sen saa. */
+/** Rangaistuskortin selitykset riveittäin (`|` erottaa rivit) sellaisina kuin HUD ne saa. */
 function card() {
   const competition = createCompetition(DEFAULT_SETTINGS);
   const penalties = new Penalties(competition, DEFAULT_SETTINGS, undefined);
   let note: string | undefined;
-  const hud = { setPenalties: (_rows: unknown, n?: string) => (note = n) } as unknown as Hud;
+  const hud = {
+    setPenalties: (rows: PenaltyRow[]) =>
+      (note = rows.some((r) => r.note) ? rows.map((r) => r.note ?? '-').join(' | ') : undefined),
+  } as unknown as Hud;
   return {
     competition,
     penalties,
@@ -21,15 +24,15 @@ function card() {
 }
 
 describe('rangaistuskortin selitys (#850)', () => {
-  it('kaatumisen ohje kumossa, sitten taas jäähyn oma selitys', () => {
+  it('kumossa kummankin rivin oma selitys, sitten taas vain jäähyn (#853)', () => {
     const { penalties, at } = card();
     penalties.outUntil = 60;
     penalties.setNote('Salama iski!');
     expect(at(2)).toBe('Salama iski!');
     penalties.capsizedUntil = 9;
     penalties.setNote('Kaaduit!', '', { capsize: true });
-    expect(at(3)).toBe('Kaaduit!');
-    expect(at(8)).toBe('Kaaduit!');
+    expect(at(3)).toBe('Kaaduit! | Salama iski!');
+    expect(at(8)).toBe('Kaaduit! | Salama iski!');
     // Pystyssä jäähy jatkuu, ja sen alla on salaman selitys.
     expect(at(10)).toBe('Salama iski!');
     expect(at(61)).toBeUndefined();
@@ -40,7 +43,8 @@ describe('rangaistuskortin selitys (#850)', () => {
     penalties.capsizedUntil = 6;
     penalties.outUntil = 40;
     penalties.setNote('Kaaduit!', 'Kylmä vesi', { capsize: true, timeOut: true });
-    expect(at(1)).toBe('Kaaduit!\nKylmä vesi');
+    // Yksi selitys kahdelle riville: kerran, jäähyn rivin alla.
+    expect(at(1)).toBe('- | Kaaduit!\nKylmä vesi');
     expect(at(20)).toBe('Kaaduit!\nKylmä vesi');
     expect(at(41)).toBeUndefined();
   });

@@ -8,7 +8,7 @@ import {
   type Penalty,
 } from '@lunki/shared';
 import type { NetWorld } from '../net/netWorld';
-import type { Hud } from '../ui/hud';
+import type { Hud, PenaltyRow } from '../ui/hud';
 import { t } from '../i18n';
 
 /** Aikarajattomasta sessiosta pudonneen tulossivu aukeaa näin monen sekunnin päästä (#360). */
@@ -32,8 +32,8 @@ export class Penalties {
   /**
    * Rangaistuksen syy ja ohje ajastimen alle, kumpikin rangaistus omanaan
    * (#850): kumossa kaatumisen ohje (Kaaduit! Käänny aaltoa kohti…), jäähyllä
-   * sen syy (Salama iski!…). Uusin näkyy ensin; kun rengas on pystyssä,
-   * jäljellä olevan jäähyn alle palaa sen oma selitys.
+   * sen syy (Salama iski!…). Kortti näyttää jokaisen rivin selityksen sen
+   * alla (#853), joten kumossakin näkee, miksi jäähy juoksee.
    */
   private note: string | null = null;
   private capsizeNote: string | null = null;
@@ -105,9 +105,10 @@ export class Penalties {
   }
 
   /**
-   * Rangaistusrivit ajastimineen ja selitys. Selitys poistuu, kun sen
-   * rangaistus on ohi; moninpelissä kumossaolo tulee palvelimelta hetken
-   * viiveellä, joten uusin selitys säilyy sen ajan.
+   * Rangaistusrivit ajastimineen, kukin oman selityksensä kanssa. Selitys
+   * poistuu, kun sen rangaistus on ohi; moninpelissä kumossaolo ja jäähy
+   * tulevat palvelimelta hetken viiveellä, joten uusin selitys näkyy sen ajan
+   * viimeisen rivin alla.
    */
   show(hud: Hud, flying: boolean): void {
     const capsized = flying || this.capsizeLeft > 0;
@@ -115,26 +116,26 @@ export class Penalties {
     const fresh = this.competition.elapsed - this.noteAt <= 1;
     if (!fresh && !capsized) this.capsizeNote = null;
     if (!fresh && timeOut === 0) this.timeOutNote = null;
-    this.note = fresh
-      ? this.note
-      : capsized
-        ? (this.capsizeNote ?? this.timeOutNote)
-        : this.timeOutNote;
-    hud.setPenalties(
-      [
-        ...(flying
-          ? [{ label: t('game.flying') }]
-          : this.capsizeLeft > 0
-            ? [{ label: t('game.capsizedUpright'), seconds: this.capsizeLeft }]
-            : []),
-        ...(timeOut === Infinity
-          ? [{ label: t('game.penaltyOut') }]
-          : timeOut > 0
-            ? [{ label: this.outLabel, seconds: timeOut }]
-            : []),
-      ],
-      this.note ?? undefined,
-    );
+    // Kaatuminen, joka toi jäähyn, selitetään kerran: jäähyn rivin alla.
+    const shared = this.capsizeNote === this.timeOutNote && timeOut > 0;
+    const rows: PenaltyRow[] = [
+      ...(flying
+        ? [{ label: t('game.flying') }]
+        : this.capsizeLeft > 0
+          ? [{ label: t('game.capsizedUpright'), seconds: this.capsizeLeft }]
+          : []),
+      ...(timeOut === Infinity
+        ? [{ label: t('game.penaltyOut') }]
+        : timeOut > 0
+          ? [{ label: this.outLabel, seconds: timeOut }]
+          : []),
+    ];
+    if (capsized && rows[0] && !shared && this.capsizeNote) rows[0].note = this.capsizeNote;
+    const last = rows[rows.length - 1];
+    if (timeOut > 0 && last && this.timeOutNote) last.note = this.timeOutNote;
+    if (fresh && this.note && last && !rows.some((r) => r.note === this.note))
+      last.note ??= this.note;
+    hud.setPenalties(rows);
   }
 
   /**
