@@ -118,6 +118,16 @@ describe('kisan palkinnot (#367)', () => {
     expect(award(awards, 'sharpshooter')).toMatchObject({ winners: [{ id: 'a' }], value: 50 });
   });
 
+  it('pienestä karkurista ei tule kalajuttua (#848)', () => {
+    const fish = [{ species: 'perch' as const, weight: 0.084, time: 1 }];
+    const small = raceAwards([
+      entrant('a', { biggestLost: { species: 'perch', weight: 0.041 } }, fish),
+    ]);
+    expect(award(small, 'theOneThatGotAway')).toBeUndefined();
+    const empty = raceAwards([entrant('a', { biggestLost: { species: 'perch', weight: 0.041 } })]);
+    expect(award(empty, 'theOneThatGotAway')).toMatchObject({ value: 0.041 });
+  });
+
   it('palkinnot tulevat näyttöjärjestyksessä', () => {
     const awards = raceAwards([
       entrant('a', { capsizes: 1, tangles: 1, snags: 3 }, [
