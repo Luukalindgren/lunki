@@ -807,7 +807,9 @@ Koodi: `packages/client/src/audio/sounds.ts`.
   (`anglerState`, #814: "Onki · kala kiinni · 9,1 m"), myös lähetyksen
   alaotsikossa. Tiedot tulevat verkon yli tulevasta tilasta (`fly`, `pole`,
   `lureStage`, vieheen paikka); uusi seurattavan tieto lisätään samaan
-  riviin eikä omaksi laatikokseen.
+  riviin eikä omaksi laatikokseen. Ongella rivillä on myös kohon syvyys, ja
+  kun koho makaa kuvassa kyljellään, vaihe on "syötti pohjassa"
+  (`RemotePlayersView.isFloatLying`, #828: "Onki · koho 4 m · syötti pohjassa · 9,2 m").
 
 ### Tekstit ja nimet
 

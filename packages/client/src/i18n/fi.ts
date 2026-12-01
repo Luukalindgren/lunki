@@ -1213,6 +1213,8 @@ export const fi = {
   'spectate.stageWater': 'vedessä',
   'spectate.stageHooked': 'kala kiinni',
   'spectate.stageSurfaced': 'kala pinnassa',
+  'spectate.stageBottom': 'syötti pohjassa',
+  'spectate.floatDepth': 'koho {m} m',
   // Iso näyttö ja automaattinen ohjaaja (#564).
   'broadcast.live': 'SUORA · {who} · {what}',
   'broadcast.screenName': 'Iso näyttö',

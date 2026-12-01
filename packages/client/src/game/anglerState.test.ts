@@ -24,4 +24,18 @@ describe('seurattavan tilarivi (#814)', () => {
       'Virveli · kala pinnassa · 9,1 m',
     );
   });
+
+  it('ongella kohon syvyys ja syötti pohjassa (#828)', () => {
+    setLangForTest('fi');
+    const p = { pos: { x: 0, y: 0 }, lure: { x: 9.2, y: 0 }, pole: true, floatDepth: 4 };
+    expect(anglerState({ ...p, lureStage: LureStage.water })).toBe(
+      'Onki · koho 4 m · vedessä · 9,2 m',
+    );
+    expect(anglerState({ ...p, lureStage: LureStage.water }, false, true)).toBe(
+      'Onki · koho 4 m · syötti pohjassa · 9,2 m',
+    );
+    expect(anglerState({ ...p, floatDepth: 1.25, lureStage: LureStage.none })).toBe(
+      'Onki · koho 1,25 m · siima sisällä',
+    );
+  });
 });
