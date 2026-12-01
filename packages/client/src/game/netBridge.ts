@@ -333,7 +333,9 @@ export class NetBridge {
   /** Seurattavan kalastustapa ja tilanne katsojan tilariville (#814); null = ei ketään. */
   followedState(): string | null {
     const p = this.followed ? this.world.others().find((o) => o.id === this.followed) : undefined;
-    return p ? anglerState(p, this.remoteView.isSurfaced(p.id)) : null;
+    return p
+      ? anglerState(p, this.remoteView.isSurfaced(p.id), this.remoteView.isFloatLying(p.id))
+      : null;
   }
 
   /** Katsoja vaihtoi näkymän itse (V): ohjaaja pitää kuvan hetken (#564). */

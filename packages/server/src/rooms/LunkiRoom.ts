@@ -70,6 +70,7 @@ import {
   parseTackle,
   recordTackle,
   DEFAULT_TACKLE,
+  type BaitId,
   type Tackle,
   parseAppearance,
   isFishTag,
@@ -303,6 +304,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
   private readonly rodFixed = new Set<string>();
   /** Ongen kohon syvyys (m) varusteista muiden kuvaan (#822); vain onkijoilla. */
   private readonly floatDepths = new Map<string, number>();
+  /** Ongen syötti ennätyksiin (#847); tilassa sille ei ole kenttää. */
+  private readonly baits = new Map<string, BaitId>();
   /** Kisan botit (sessionId `bot:N`); aulassa botit ovat vain pelaajalistassa. */
   private readonly bots = new Map<string, RoomBot>();
   /** Kisan ensimmäinen aloituspaikka: myöhästyneet aloittavat sen läheltä. */
@@ -416,6 +419,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       p.flyLeader = t.flyLeader;
       p.fly = t.fly;
       this.shareFloatDepth(client, t.method === 'pole' ? t.floatDepth : null);
+      if (t.method === 'pole') this.baits.set(client.sessionId, t.bait);
+      else this.baits.delete(client.sessionId);
     });
 
     this.onMessage(ClientMsg.appearance, (client, msg: unknown) => {
@@ -1121,6 +1126,18 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.sendFloatDepths(client);
   }
 
+  /** Pelaajan varusteet ennätykseen; ongen syötti ja kohon syvyys tilan ulkopuolelta (#847). */
+  private recordGear(id: string, p: PlayerState): Tackle {
+    const t = playerTackle(p);
+    const bait = this.baits.get(id);
+    const floatDepth = this.floatDepths.get(id);
+    return {
+      ...t,
+      ...(bait !== undefined && { bait }),
+      ...(floatDepth !== undefined && { floatDepth }),
+    };
+  }
+
   /** Onkijan kohon syvyys muille, kun se muuttuu (#822); null = ei onki. */
   private shareFloatDepth(client: Client, depth: number | null): void {
     const id = client.sessionId;
@@ -1178,6 +1195,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.state.pings.delete(id);
     this.state.players.delete(id);
     this.floatDepths.delete(id);
+    this.baits.delete(id);
     // Lähtevän soutajan vene jää kyytiläisille: seuraava tarttuu airoihin.
     const sim = this.sims.get(id);
     if (sim?.boat && !isPassenger(sim)) this.passOars(id, sim);
@@ -1458,7 +1476,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       season: seasonOf(st.settings),
       ...(weather && { sky: weather.sky, wind: Math.round(weather.windSpeed * 10) / 10 }),
       ...(p && {
-        ...recordTackle(playerTackle(p)),
+        ...recordTackle(this.recordGear(player, p)),
         appearance: {
           tube: p.tubeColor,
           fins: p.finColor,

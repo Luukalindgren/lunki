@@ -77,6 +77,14 @@ describe('ennätyskalan tiedot', () => {
     ]);
   });
 
+  it('ongella saaduista syötti ja kohon syvyys (#847)', () => {
+    const r: RecordEntry = { ...old, method: 'pole', bait: 'worm', floatDepth: 1.5 };
+    const rows = recordDetails(r);
+    expect(rows).toContainEqual(['Tapa', 'Onki']);
+    expect(rows).toContainEqual(['Syötti', 'Mato']);
+    expect(rows).toContainEqual(['Kohon syvyys', '1,5 m']);
+  });
+
   it('tyynellä tuulta ei kerrota nollana (#835)', () => {
     const weather = (sky: RecordEntry['sky'], wind: number) =>
       recordDetails({ ...old, sky, wind }).find(([k]) => k === 'Sää')?.[1];

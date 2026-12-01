@@ -103,6 +103,8 @@ interface Entry {
   ashore: AshoreFigure | null;
   /** Pintaan noussut kala (#813) kalastajan kertomana; null väsytyksessä. */
   surfaced: SurfacedFish | null;
+  /** Koho makaa kyljellään: syötti on pohjassa (#828, katsojan tilarivi). */
+  lying: boolean;
   /** Milloin kala nousi pintaan (ms) ja onko sen roiske vielä piirtämättä. */
   surfacedAt: number;
   surfaceSplash: boolean;
@@ -311,18 +313,15 @@ export class RemotePlayersView {
       e.line.visible = showLure && !casting;
       e.flyLine.visible = casting;
       if (fly) this.drawFlyCast(e, p, fly, tip);
+      e.lying = false;
       if (showLure && !casting && !hooked) {
         // Siima lähtee hahmon vavan kärjestä.
         const from = { x: tip.x, y: -tip.z };
         const flying = p.lureStage === LureStage.flight;
         const lure = markerPosition(p.lure!, flying ? 1 : 0, this.pov);
-        this.mark(
-          e,
-          p.lure!,
-          flying ? 1 : 0,
-          0,
-          flying ? undefined : this.floatLie(e, p, from, now),
-        );
+        const lie = flying ? undefined : this.floatLie(e, p, from, now);
+        e.lying = lie !== undefined;
+        this.mark(e, p.lure!, flying ? 1 : 0, 0, lie);
         const pts = flying
           ? flightLine(
               { ...from, h: tip.y },
@@ -545,6 +544,7 @@ export class RemotePlayersView {
       pose: REST_POSE,
       ashore: null,
       surfaced: null,
+      lying: false,
       surfacedAt: 0,
       surfaceSplash: false,
       fishAt: null,
@@ -566,6 +566,11 @@ export class RemotePlayersView {
   /** Onko pelaajan kala pinnassa nostettavana (#813, katsojan tilarivi #814). */
   isSurfaced(id: string): boolean {
     return this.entries.get(id)?.surfaced != null;
+  }
+
+  /** Muun onkijan koho makaa kuvassa kyljellään, eli syötti on pohjassa (#828). */
+  isFloatLying(id: string): boolean {
+    return this.entries.get(id)?.lying === true;
   }
 
   /** Kalastajan vavan viimeisin asento (katsojan silmin -kuva, #564). */

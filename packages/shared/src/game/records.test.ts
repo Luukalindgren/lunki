@@ -111,6 +111,24 @@ describe('yksinpelin saaliin tarkistus', () => {
     expect(parseSoloRecord({ ...valid, method: 'net', fly: 'popper' }, now)!.fly).toBeUndefined();
   });
 
+  it('ongella tallentuvat syötti ja kohon syvyys (#847)', () => {
+    const pole = recordTackle({
+      ...DEFAULT_TACKLE,
+      method: 'pole',
+      bait: 'worm',
+      floatDepth: 2.25,
+    });
+    expect(pole).toMatchObject({ method: 'pole', bait: 'worm', floatDepth: 2.25 });
+    const e = parseSoloRecord({ ...valid, ...pole }, now)!;
+    expect(e.bait).toBe('worm');
+    expect(e.floatDepth).toBe(2.25);
+    const bad = parseSoloRecord({ ...valid, ...pole, bait: 'lusikka', floatDepth: 9 }, now)!;
+    expect(bad.bait).toBeUndefined();
+    expect(bad.floatDepth).toBeUndefined();
+    // Virvelin saaliiseen ei tule ongen tietoja.
+    expect(parseSoloRecord({ ...valid, bait: 'worm', floatDepth: 2 }, now)!.bait).toBeUndefined();
+  });
+
   it('jigin paino ja vaapun syvyys tallentuvat vieheen säätönä (#363)', () => {
     const jig = recordTackle({ ...DEFAULT_TACKLE, lure: 'jig', jigWeight: 'g20' });
     expect(jig.lureVariant).toBe('g20');

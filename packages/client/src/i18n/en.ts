@@ -1209,6 +1209,8 @@ export const en: Record<keyof typeof fi, string> = {
   'spectate.stageWater': 'in the water',
   'spectate.stageHooked': 'fish on',
   'spectate.stageSurfaced': 'fish at the surface',
+  'spectate.stageBottom': 'bait on the bottom',
+  'spectate.floatDepth': 'float {m} m',
   // Big screen and auto director (#564).
   'broadcast.live': 'LIVE · {who} · {what}',
   'broadcast.screenName': 'Big screen',
