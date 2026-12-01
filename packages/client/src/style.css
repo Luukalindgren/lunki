@@ -811,6 +811,37 @@ textarea,
   color: var(--c-accent);
 }
 
+/*
+ * Vaaran merkki (#852): iso aalto punaisena ja lähin trombi harmaana
+ * suunnassaan. Näkyvän kaistaleen ulkopuolella merkki jää nauhan reunaan.
+ */
+.hud-compass-mark {
+  position: absolute;
+  top: var(--u);
+  left: clamp(
+    calc(var(--u) * 5),
+    calc(50% + var(--u) * var(--mark-x, 0)),
+    calc(100% - var(--u) * 5)
+  );
+  transform: translateX(-50%);
+  min-width: calc(var(--u) * 8);
+  padding: 0 calc(var(--u) * 1);
+  font-size: calc(var(--u) * 8);
+  line-height: calc(var(--u) * 9);
+  text-align: center;
+  color: var(--c-text);
+  background: var(--c-surface);
+}
+
+.hud-compass-mark.wave {
+  background: var(--c-alert);
+  z-index: 1;
+}
+
+.hud-compass-mark[hidden] {
+  display: none;
+}
+
 /* Katsesuunnan merkki alareunassa, jotta kirjaimet jäävät näkyviin. */
 .hud-compass-needle {
   position: absolute;
