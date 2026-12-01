@@ -148,7 +148,7 @@ import {
   type TackleBox,
 } from '../game/tackleBox';
 import { baitSummary, loadJournal, type BaitSummary } from '../game/journal';
-import { lineNodes, type AlignedLine, type Line } from './columns';
+import { lineNodes, type Line } from './columns';
 import { SOLO_BOT_COUNTS, isSoloBotCount } from '../game/soloBots';
 import { COMPACT_RESULTS_OVER, resultRowName, resultsText, rulesLine } from './resultsText';
 import {
@@ -2273,8 +2273,14 @@ export class Screens {
     // paino jää piiloon ja kalan kuva mahtuu rivin perään.
     const shortName = (name: string) =>
       name.length > RESULT_NAME_MAX ? `${name.slice(0, RESULT_NAME_MAX - 1)}…` : name;
-    // Botin (#624) ja lähteneen merkintä on rivin lopussa, ettei se katkea nimen lyhennykseen.
-    const nameWidth = Math.max(...results.map((r) => shortName(resultRowName(r).name).length));
+    // Botin (#624) ja lähteneen merkintä on nimen perässä himmeänä (#844):
+    // sarakkeen leveys lasketaan merkinnän kanssa, joten lyhennys ei katkaise sitä.
+    const nameCell = (r: PlayerResult) => {
+      const { name, tags } = resultRowName(r);
+      const tag = tags.join(' ');
+      return { text: tag ? `${shortName(name)} ${tag}` : shortName(name), tag };
+    };
+    const nameWidth = Math.max(...results.map((r) => nameCell(r).text.length));
     table.classList.toggle('compact', compact);
     // Otsikkorivi (#734): rivit ovat pelkkiä nimiä ja lukuja, ja sarakkeiden
     // leveydet ovat samat otsikossa ja riveillä.
@@ -2290,9 +2296,15 @@ export class Screens {
       Math.max(8, heads[2].length),
       Math.max(8, heads[3].length),
     ] as const;
-    const cells = (name: string, count: string, total: string, biggest: string): Line => {
+    const cells = (
+      name: string,
+      count: string,
+      total: string,
+      biggest: string,
+      tag?: string,
+    ): Line => {
       const columns = [
-        { text: name.padEnd(widths[0]) },
+        { text: name.padEnd(widths[0]), ...(tag && { tag }) },
         { text: count.padStart(widths[1]), right: true },
         { text: total.padStart(widths[2]), right: true },
         { text: biggest.padStart(widths[3]), right: true },
@@ -2313,23 +2325,22 @@ export class Screens {
       // Saaliittomalle viiva kuten kisan taulussa (#528).
       li.classList.toggle('unranked', rankLabel(r) === '–');
       const biggest = r.summary.biggest ? formatWeight(r.summary.biggest.weight) : '–';
-      const { name, tags } = resultRowName(r);
+      const { name } = resultRowName(r);
+      const cell = nameCell(r);
       // Nimi ja luvut ovat sarakkeita: kohdakkain myös Modernin fontilla (#730).
-      const cols = cells(
-        shortName(name),
+      const line = cells(
+        cell.text,
         String(r.summary.count),
         formatWeight(r.summary.total),
         biggest,
-      ) as AlignedLine;
-      const line = {
-        text: cols.text + tags.map((tag) => ` · ${tag}`).join(''),
-        columns: cols.columns,
-      };
+        cell.tag,
+      );
       const gear = tackles?.get(r.id);
       const big = r.summary.biggest;
       if (big) fishColumn = Math.max(fishColumn, fishSpriteWidth(big.species, big.weight));
       const row = resultRow(line, big ? sizedFish(big.species, big.weight) : null, {
         name,
+        tag: cell.tag,
         total: formatWeight(r.summary.total),
       });
       if (shortName(name) !== r.name) row.title = r.name;
@@ -2337,7 +2348,6 @@ export class Screens {
       const detail = [
         t('results.rowCount', { count: r.summary.count }),
         ...(big ? [t('results.rowBiggest', { biggest })] : []),
-        ...tags,
       ].join(' · ');
       li.append(row, h('span', detail, 'result-detail'));
       if (gear && !compact) li.append(h('span', describeFullTackle(gear), 'player-gear'));
@@ -3366,7 +3376,7 @@ const LOBBY_BOT_ROWS = 3;
 function resultRow(
   line: Line,
   fish: HTMLElement | null,
-  narrow?: { name: string; total: string },
+  narrow?: { name: string; tag?: string; total: string },
 ): HTMLElement {
   const row = h('div', '', 'result-row');
   const text = h('span', '', 'result-text');
@@ -3375,7 +3385,9 @@ function resultRow(
   // Puhelin pystyssä (#634): nimi ja paino ylärivillä, loput rivin alla (`.result-detail`).
   if (narrow) {
     const top = h('span', '', 'result-narrow');
-    top.append(h('span', narrow.name, 'result-name'), h('span', narrow.total, 'result-total'));
+    const name = h('span', narrow.name, 'result-name');
+    if (narrow.tag) name.append(' ', h('span', narrow.tag, 'col-tag'));
+    top.append(name, h('span', narrow.total, 'result-total'));
     row.append(top);
     row.classList.add('has-narrow');
   }

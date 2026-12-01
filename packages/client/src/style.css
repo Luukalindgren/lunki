@@ -1225,6 +1225,12 @@ textarea,
   text-align: right;
 }
 
+/* Nimen perässä oleva merkintä (botti, lähti, #844): pienempi ja himmeämpi. */
+.col-tag {
+  font-size: 0.8em;
+  color: var(--c-text-dim);
+}
+
 /* Tulosrivi: kalan kuva oikeassa reunassa, teksti lyhenee tarvittaessa. */
 .catch-list .result-row {
   display: inline-grid;
@@ -2027,6 +2033,45 @@ textarea,
 
   .catch-list.results .fish-length {
     display: none;
+  }
+
+  /*
+   * Tulossivun näkymät välilehtinä yhdellä rivillä (#845): otsikko pois,
+   * valittu alleviivattu ja muut himmeämpiä, jotta tulokset alkavat ylempää.
+   */
+  .screen .screen-panel .choice.results-view .choice-label {
+    display: none;
+  }
+
+  .screen .screen-panel .choice.results-view .choice-options {
+    flex-wrap: nowrap;
+    gap: 0;
+    margin-bottom: 6px;
+    border-bottom: 2px solid var(--c-surface);
+  }
+
+  .screen .screen-panel .choice.results-view .choice-options button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 2px;
+    margin-bottom: -2px;
+    font-size: 20px;
+    white-space: nowrap;
+    color: var(--c-text-dim);
+    background: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .screen .screen-panel .choice.results-view .choice-options button.selected {
+    color: var(--c-accent);
+    border-bottom-color: var(--c-accent);
+  }
+
+  .screen.kb .screen-panel .choice.results-view .choice-options button:focus {
+    color: var(--c-text);
   }
 }
 

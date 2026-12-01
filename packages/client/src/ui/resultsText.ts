@@ -9,8 +9,8 @@ export const COMPACT_RESULTS_OVER = 6;
 /**
  * Tulosrivin nimi ja rivin loppuun tulevat merkinnät. Botin (#624) ja kesken
  * kisan lähteneen (#506) merkintä on nimessä sulkeissa ("Kuha-Kalle (botti)
- * (lähti)"); rivillä ne siirretään loppuun ("· botti · lähti"), etteivät ne
- * katkea nimen lyhennykseen (#631).
+ * (lähti)"); rivillä ne ovat lyhennetyn nimen perässä himmeinä ("Kuha-Kalle
+ * botti lähti"), etteivät ne katkea lyhennykseen (#631, #844).
  */
 export function resultRowName(r: Pick<PlayerResult, 'id' | 'name' | 'left'>): {
   name: string;

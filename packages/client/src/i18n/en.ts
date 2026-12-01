@@ -615,7 +615,7 @@ export const en: Record<keyof typeof fi, string> = {
   'results.left': '{name} (left)',
   'results.leftTag': 'left',
   'results.raceOver': 'The competition is over!',
-  'results.winner': 'Winner: {name} ({weight})',
+  'results.winner': 'Winner: {name} · {weight}',
   'results.noFish': 'Nobody caught a fish.',
   'results.colName': 'Angler',
   'results.colCount': 'Fish',

@@ -11,6 +11,11 @@
 export interface Column {
   text: string;
   right?: boolean;
+  /**
+   * Sarakkeen tekstin lopussa oleva merkintä (botti, lähti), joka piirretään
+   * pienempänä ja himmeämpänä (#844). Se lasketaan sarakkeen leveyteen.
+   */
+  tag?: string;
 }
 
 /** Rivi ja sen tasatut osat siinä järjestyksessä, jossa ne ovat tekstissä. */
@@ -53,7 +58,14 @@ export function lineNodes(line: Line): Node[] {
     const col = document.createElement('span');
     col.className = part.column.right ? 'col right' : 'col';
     col.style.setProperty('--col', String(part.text.length));
-    col.textContent = part.text;
+    const tag = part.column.tag;
+    const at = tag ? part.text.lastIndexOf(tag) : -1;
+    if (tag && at >= 0) {
+      const small = document.createElement('span');
+      small.className = 'col-tag';
+      small.textContent = tag;
+      col.append(part.text.slice(0, at), small, part.text.slice(at + tag.length));
+    } else col.textContent = part.text;
     return col;
   });
 }

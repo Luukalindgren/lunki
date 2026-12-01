@@ -618,7 +618,7 @@ export const fi = {
   'results.left': '{name} (lähti)',
   'results.leftTag': 'lähti',
   'results.raceOver': 'Kisa päättyi!',
-  'results.winner': 'Voittaja: {name} ({weight})',
+  'results.winner': 'Voittaja: {name} · {weight}',
   'results.noFish': 'Kukaan ei saanut kalaa.',
   'results.colName': 'Kalastaja',
   'results.colCount': 'Kalat',
