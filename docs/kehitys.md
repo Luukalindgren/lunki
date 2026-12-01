@@ -206,6 +206,11 @@ Koodi: `packages/client/src/game/skyView.ts`, `engine/retroRenderer.ts`.
   näkymää: kalat ja palvelin käyttävät `weatherAt`-arvoja. Kaukaiset
   salamat rintaman alla ovat vain kuvaa ja ääntä (`strike(pos, true)`).
   Realistisella tekstivaroituksia ei näytetä.
+- Vaarojen suunnat ovat kompassinauhassa (#852, `CompassDisplay.setMarks`):
+  varoitetun ison aallon tulosuunta punaisena aaltomerkkinä, kunnes aalto on
+  ohi, ja lähin trombi harmaana niin kauan kuin säärivi kertoo sen. Näkyvän
+  kaistaleen ulkopuolella merkki jää nauhan reunaan. Uusi suunnallinen vaara
+  saa merkin samaan nauhaan eikä omaa osoitinta.
 
 ### Ilme (#674, #650)
 

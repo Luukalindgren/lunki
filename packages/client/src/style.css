@@ -772,6 +772,13 @@ textarea,
   text-align: center;
 }
 
+/* Tuulen suunta katseen suhteen säärivin perässä (#838). */
+.hud-wind-arrow {
+  display: inline-block;
+  transform: rotate(var(--wind-turn, 0deg));
+  color: var(--c-info);
+}
+
 /* Kompassinauha yläreunassa, sää sen alla. */
 .hud-compass {
   height: calc(var(--u) * 11);
@@ -809,6 +816,37 @@ textarea,
 
 .hud-compass-label.main {
   color: var(--c-accent);
+}
+
+/*
+ * Vaaran merkki (#852): iso aalto punaisena ja lähin trombi harmaana
+ * suunnassaan. Näkyvän kaistaleen ulkopuolella merkki jää nauhan reunaan.
+ */
+.hud-compass-mark {
+  position: absolute;
+  top: var(--u);
+  left: clamp(
+    calc(var(--u) * 5),
+    calc(50% + var(--u) * var(--mark-x, 0)),
+    calc(100% - var(--u) * 5)
+  );
+  transform: translateX(-50%);
+  min-width: calc(var(--u) * 8);
+  padding: 0 calc(var(--u) * 1);
+  font-size: calc(var(--u) * 8);
+  line-height: calc(var(--u) * 9);
+  text-align: center;
+  color: var(--c-text);
+  background: var(--c-surface);
+}
+
+.hud-compass-mark.wave {
+  background: var(--c-alert);
+  z-index: 1;
+}
+
+.hud-compass-mark[hidden] {
+  display: none;
 }
 
 /* Katsesuunnan merkki alareunassa, jotta kirjaimet jäävät näkyviin. */

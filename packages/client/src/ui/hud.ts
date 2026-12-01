@@ -62,6 +62,7 @@ export class Hud {
   readonly sonar: SonarDisplay;
   /** Kompassinauha ajastimen alla. */
   readonly compass: CompassDisplay;
+  private weatherKey = '';
   /** Vieheluotain: näkyy, kun viehe on vedessä. */
   readonly lureSonar: LureSonarDisplay;
   /** Perhoheiton sivukuva (#236). */
@@ -344,8 +345,27 @@ export class Hud {
   }
 
   /** Sää kompassin alla; lisätiedot (aallot, salamavaara, trombi) omalle rivilleen. */
-  setWeather(text: string): void {
-    if (this.weather.textContent !== text) this.weather.textContent = text;
+  /**
+   * Säärivi. `wind` = mihin tuuli puhaltaa ruudulla (rad, 0 = ylös, vastapäivään
+   * positiivinen): ensimmäisen rivin perään tulee nuoli (#838), joka on
+   * porrastettu kahdeksaan suuntaan. null = tyyni, ei nuolta.
+   */
+  setWeather(text: string, wind: number | null = null): void {
+    const turn = wind === null ? null : (((Math.round((-wind * 4) / Math.PI) % 8) + 8) % 8) * 45;
+    const key = `${text}|${turn}`;
+    if (key === this.weatherKey) return;
+    this.weatherKey = key;
+    if (turn === null) {
+      this.weather.textContent = text;
+      return;
+    }
+    const cut = text.indexOf('\n');
+    const first = cut < 0 ? text : text.slice(0, cut);
+    const arrow = document.createElement('span');
+    arrow.className = 'hud-wind-arrow';
+    arrow.textContent = '↑';
+    arrow.style.setProperty('--wind-turn', `${turn}deg`);
+    this.weather.replaceChildren(first, ' ', arrow, cut < 0 ? '' : text.slice(cut));
   }
 
   /** Viimeisimmät saaliit vasemmassa yläkulmassa. */

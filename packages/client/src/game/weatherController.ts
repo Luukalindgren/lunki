@@ -66,6 +66,7 @@ import { SkyView, auroraFor, flashStrength, moonPhaseFor } from './skyView';
 import { SpoutView, flightPose } from './spoutView';
 import type { TopDownCamera } from './topDownCamera';
 import { WeatherView, compassIn, weatherLine, windFrom } from './weatherView';
+import { bearingDeg } from '../ui/compass';
 import { controlText } from './controls';
 
 const LAND_COLOR = 0x24502c;
@@ -150,6 +151,9 @@ export class WeatherController {
   private readonly bigWaves: BigWave[];
   private nextWave = 0;
   private warnedWave = -1;
+  /** Varoitetun ison aallon tulosuunta (rad) kompassiin (#852); null = ei varoitusta. */
+  private waveFrom: number | null = null;
+  private alarmedWave = -1;
   private readonly rings: Vec2[][];
   readonly spouts: Waterspout[];
   private readonly spoutView = new SpoutView();
@@ -356,10 +360,15 @@ export class WeatherController {
     this.bigWaveView.update(until, dir, host.tube.pos);
     // Harjan kohdalla rengas nousee aallon päälle ja laskee takaisin.
     this.bigWaveLift = until !== null ? 0.5 * SWELL_GAIN * h * Math.exp(-((until / 0.8) ** 2)) : 0;
+    // Varoitettu aalto kompassiin, kunnes se on ohi (#852).
+    this.waveFrom =
+      next && this.alarmedWave === this.nextWave ? bigWaveDir(next, w.windDir) + Math.PI : null;
     if (!next || next.t - now > BIG_WAVE.warning || this.warnedWave === this.nextWave) return;
     this.warnedWave = this.nextWave;
     // Vene kaatuu vasta korkeammasta aallosta (#263).
-    if (height(next) >= BIG_WAVE.capsizeHeight * (host.inBoat ? BOAT_WAVE_FACTOR : 1))
+    if (height(next) >= BIG_WAVE.capsizeHeight * (host.inBoat ? BOAT_WAVE_FACTOR : 1)) {
+      this.alarmedWave = this.nextWave;
+      this.waveFrom = bigWaveDir(next, w.windDir) + Math.PI;
       host.hud.showMessage(
         t(host.inBoat ? 'game.bigWaveBoat' : 'game.bigWave', {
           from: windFrom(bigWaveDir(next, w.windDir)),
@@ -367,17 +376,24 @@ export class WeatherController {
         3,
         'alert',
       );
+    }
   }
 
-  /** Lähimmän trombin etäisyys ja suunta säärivillä, esim. " · trombi 320 m lounaassa". */
-  private spoutText(): string {
+  /** Lähin trombi: sen etäisyys ja suunta säärivillä ja kompassissa (#852). */
+  private nearestSpout(): { d: number; angle: number } | null {
     const p = this.host.tube.pos;
     let best: Vec2 | null = null;
     for (const c of activeSpouts(this.spouts, this.host.competition.elapsed))
       if (!best || distance(c, p) < distance(best, p)) best = c;
-    if (!best) return '';
-    const d = Math.round(distance(best, p) / 10) * 10;
-    return t('game.spoutNear', { d, dir: compassIn(Math.atan2(best.y - p.y, best.x - p.x)) });
+    if (!best) return null;
+    return { d: distance(best, p), angle: Math.atan2(best.y - p.y, best.x - p.x) };
+  }
+
+  /** Lähimmän trombin etäisyys ja suunta säärivillä, esim. " · trombi 320 m lounaassa". */
+  private spoutText(spout: { d: number; angle: number } | null): string {
+    if (!spout) return '';
+    const d = Math.round(spout.d / 10) * 10;
+    return t('game.spoutNear', { d, dir: compassIn(spout.angle) });
   }
 
   /** Trombi nappasi: lento muualle järvelle (null = vain kaatuu paikalleen). */
@@ -536,13 +552,26 @@ export class WeatherController {
     this.applyLight();
     this.updateWaves(dt, w.windSpeed, w.windDir);
     const hs = this.waves.heightAt(host.tube.pos, w.windSpeed);
+    const spout = this.nearestSpout();
     // Lisätiedot toiselle riville, jotta kapeallakin ruudulla rivi mahtuu.
     const extra = (
       (hs >= 0.05 ? t('game.waves', { m: decimal(hs, 1) }) : '') +
       (this.thunderNow ? t('game.lightningRisk') : '') +
-      this.spoutText()
+      this.spoutText(spout)
     ).replace(/^ · /, '');
-    host.hud.setWeather(weatherLine(w) + (extra ? `\n${extra}` : ''));
+    // Tuulen nuoli (#838): silmin ja takaa kalastajan suunnan mukaan, ylhäältä pohjoinen ylös.
+    const up = lakeLevel(host.viewMode) ? host.facing : Math.PI / 2;
+    host.hud.setWeather(
+      weatherLine(w) + (extra ? `\n${extra}` : ''),
+      Math.round(w.windSpeed) > 0 ? w.windDir - up : null,
+    );
+    // Vaarojen suunnat kompassinauhaan (#852): varoitettu iso aalto ja lähin trombi.
+    host.hud.compass.setMarks([
+      ...(this.waveFrom !== null
+        ? [{ kind: 'wave' as const, bearing: bearingDeg(this.waveFrom) }]
+        : []),
+      ...(spout ? [{ kind: 'spout' as const, bearing: bearingDeg(spout.angle) }] : []),
+    ]);
   }
 
   /** Aallot vesishaderille sekä renkaan keinunta pinnan korkeudesta ja kaltevuudesta. */

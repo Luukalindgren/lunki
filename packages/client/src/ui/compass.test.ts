@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bearingDeg, stripOffset } from './compass';
+import { bearingDeg, relativeDeg, stripOffset } from './compass';
 
 describe('kompassi', () => {
   it('muuntaa katsesuunnan kompassisuunnaksi', () => {
@@ -15,5 +15,13 @@ describe('kompassi', () => {
     expect(stripOffset(0)).toBe(40 - 72);
     expect(stripOffset(359.9)).toBe(Math.round(40 - 539.9 / 2.5));
     for (const b of [0, 13, 90, 271.3]) expect(Number.isInteger(stripOffset(b))).toBe(true);
+  });
+
+  it('vaaran merkki katsesuunnan suhteen (#852)', () => {
+    expect(relativeDeg(90, 0)).toBe(90);
+    expect(relativeDeg(270, 0)).toBe(-90);
+    expect(relativeDeg(10, 350)).toBe(20);
+    expect(relativeDeg(350, 10)).toBe(-20);
+    expect(Math.abs(relativeDeg(180, 0))).toBe(180);
   });
 });

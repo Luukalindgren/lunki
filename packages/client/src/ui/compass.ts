@@ -27,6 +27,21 @@ export function stripOffset(bearing: number): number {
   return Math.round(WIDTH / 2 - (bearing + 180) / DEG_PER_U);
 }
 
+/** Vaaran merkki nauhassa (#852): iso aalto tai lähin trombi. */
+export interface CompassMark {
+  kind: 'wave' | 'spout';
+  /** Suunta, josta vaara tulee tai jossa se on (kompassiasteet, kuten `bearingDeg`). */
+  bearing: number;
+}
+
+/** Merkin kuva: aalto ja trombin suppilo. */
+const MARK_GLYPH: Record<CompassMark['kind'], string> = { wave: '≈', spout: 'T' };
+
+/** Kulma `bearing` katsesuunnasta -180…180°, myötäpäivään positiivinen. */
+export function relativeDeg(bearing: number, view: number): number {
+  return ((((bearing - view + 180) % 360) + 360) % 360) - 180;
+}
+
 /**
  * Kompassinauha HUD:n yläreunassa: kaistale ilmansuunnista liukuu sen mukaan,
  * mihin kalastaja katsoo, ja keskimerkki näyttää katsesuunnan.
@@ -36,6 +51,10 @@ export class CompassDisplay {
   private readonly strip: HTMLDivElement;
   private offset = NaN;
   private readonly labels: HTMLDivElement[] = [];
+  private bearing = 0;
+  private marks: readonly CompassMark[] = [];
+  private markKey = '';
+  private readonly markEls: HTMLDivElement[] = [];
 
   constructor(parent: HTMLElement) {
     this.root = div('hud-compass hud-panel');
@@ -59,6 +78,13 @@ export class CompassDisplay {
       }
     }
     this.root.append(this.strip, div('hud-compass-needle'));
+    for (const kind of ['spout', 'wave'] as const) {
+      const mark = div(`hud-compass-mark ${kind}`);
+      mark.textContent = MARK_GLYPH[kind];
+      mark.hidden = true;
+      this.root.appendChild(mark);
+      this.markEls.push(mark);
+    }
     parent.appendChild(this.root);
     this.relabel();
   }
@@ -71,11 +97,39 @@ export class CompassDisplay {
 
   /** `heading` = katsesuunta radiaaneina (TubeState.heading). */
   update(heading: number): void {
-    const offset = stripOffset(bearingDeg(heading));
+    this.bearing = bearingDeg(heading);
+    this.placeMarks();
+    const offset = stripOffset(this.bearing);
     if (offset === this.offset) return;
     this.offset = offset;
     // Kaistale alkaa nauhan keskeltä (left: 50 %), joten leveys voi vaihdella.
     this.strip.style.transform = `translateX(calc(var(--u) * ${offset - WIDTH / 2}))`;
+  }
+
+  /**
+   * Vaarojen merkit (#852): aalto punaisena ja trombi harmaana suunnassaan.
+   * Näkyvän kaistaleen ulkopuolella oleva merkki jää nauhan reunaan, jolloin
+   * pelaaja tietää, kumpaan suuntaan kääntyä.
+   */
+  setMarks(marks: readonly CompassMark[]): void {
+    this.marks = marks;
+    this.placeMarks();
+  }
+
+  private placeMarks(): void {
+    const key = this.marks
+      .map((m) => `${m.kind}:${Math.round(relativeDeg(m.bearing, this.bearing) / DEG_PER_U)}`)
+      .join(',');
+    if (key === this.markKey) return;
+    this.markKey = key;
+    for (const el of this.markEls) {
+      const kind = el.classList.contains('wave') ? 'wave' : 'spout';
+      const mark = this.marks.find((m) => m.kind === kind);
+      el.hidden = !mark;
+      if (!mark) continue;
+      const x = Math.round(relativeDeg(mark.bearing, this.bearing) / DEG_PER_U);
+      el.style.setProperty('--mark-x', String(x));
+    }
   }
 }
 
