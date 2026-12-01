@@ -797,7 +797,10 @@ Koodi: `packages/client/src/audio/sounds.ts`.
   kalalle ja joka näkymässä (silmin, takaa, ylhäältä), ja nostettu kala jää
   samaan paikkaan kalastajan eteen. Älä suurenna kalaa näkymän, zoomin tai
   kuvapisteiden mukaan: sama kala oli ylhäältä kolme metriä ja takaa
-  mittansa kokoinen. Ylhäältä oman paikan nuoli väistyy noston ajaksi.
+  mittansa kokoinen. Ylhäältä oman paikan nuoli väistyy, kun kala on pinnassa
+  tai nostossa, ja kamera liukuu silloin lähimpään zoomiin ja noston jälkeen
+  takaisin (`TopDownCamera.setCloseUp`, #837). Lähikuva on oma tasonsa kuten
+  automaattinen loitonnus, eikä se muuta pelaajan zoomia (`zoomIndex`).
   Veneessä perän reuna peittäisi pinnassa olevan kalan silmin, joten noston
   ajaksi kalastaja nousee katsomaan perän yli (`BOAT_LAND_LEAN`, `game.ts`, #830);
   kalan paikka ei muutu.
