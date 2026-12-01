@@ -11,6 +11,13 @@ const PATCH_METERS = 120;
 const BANKS = 56;
 const BANK_TILE = 500;
 const NEAR_FADE: [number, number] = [8, 35];
+/**
+ * Vallin juurelta veden pintaa kohti kameraa jatkuva helma (m) ja sen korkeus
+ * pinnasta (m). Pystysuora valli loppui vedenpintaan terävänä vaakaviivana;
+ * helmalla usva ohenee veden päällä kohinaisena liukumana.
+ */
+const APRON = 60;
+const APRON_LIFT = 0.08;
 
 /**
  * Usva ei piirrä värejä: se kirjoittaa tiheytensä kuvan alfakanavaan, ja
@@ -98,7 +105,8 @@ const BANK_VERT = /* glsl */ `
 /**
  * Kalastajan silmin: matalia usvavalleja veden päällä. Usva on tiheintä
  * vedenpinnassa ja ohenee ylöspäin; kameran lähellä vallit häviävät,
- * jottei kuva peity.
+ * jottei kuva peity. Juurelta usva jatkuu vedenpinnalla helmana (vUv.y < 0),
+ * joka ohenee kameraa kohti epätasaisesti: raja vedessä ei ole suora viiva.
  */
 const BANK_FRAG = /* glsl */ `
   uniform sampler2D uMap;
@@ -109,6 +117,12 @@ const BANK_FRAG = /* glsl */ `
   void main() {
     float n = texture2D(uMap, vec2(vUv.x * 0.6 + vSeed, vUv.y * 0.25 + vSeed * 0.37)).r;
     float a = uAmount * (1.0 - smoothstep(0.25, 1.0, vUv.y));
+    if (vUv.y < 0.0) {
+      // Helman reuna vaihtelee kohinan mukaan puolesta koko pituuteen.
+      float reach = 0.4 + 0.6 * clamp(texture2D(uMap, vec2(vUv.x * 1.3 + vSeed * 0.71, vSeed)).r / 0.6, 0.0, 1.0);
+      float t = clamp(-vUv.y / reach, 0.0, 1.0);
+      a *= (1.0 - t) * (1.0 - t);
+    }
     a *= smoothstep(0.0, 0.3, vUv.x) * (1.0 - smoothstep(0.7, 1.0, vUv.x));
     a *= 0.65 + 0.9 * n;
     a *= smoothstep(${NEAR_FADE[0].toFixed(1)}, ${NEAR_FADE[1].toFixed(1)}, vDist);
@@ -145,6 +159,31 @@ function createMistTexture(): THREE.Texture {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   return texture;
+}
+
+/**
+ * Usvavalli: pystysuora verho (uv.y 0–1) ja sen juurelta kameraa kohti (+z)
+ * vedenpinnalla makaava helma (uv.y -1–0).
+ */
+function bankGeometry(width: number, height: number): THREE.BufferGeometry {
+  const w = width / 2;
+  const rows: [number, number, number][] = [
+    // [y, z, uv.y]
+    [APRON_LIFT, APRON, -1],
+    [APRON_LIFT, 0, 0],
+    [height, 0, 1],
+  ];
+  const position: number[] = [];
+  const uv: number[] = [];
+  for (const [y, z, v] of rows) {
+    position.push(-w, y, z, w, y, z);
+    uv.push(0, v, 1, v);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
+  return g;
 }
 
 function mistMaterial(vertexShader: string, fragmentShader: string, map: THREE.Texture) {
@@ -212,10 +251,9 @@ export class MistView {
       this.bankBase.push({ x: rand() * BANK_TILE, y: rand() * BANK_TILE });
       const width = 30 + rand() * 50;
       const height = 6 + rand() * 8;
-      const g = new THREE.PlaneGeometry(width, height);
-      g.translate(0, height / 2, 0);
+      const g = bankGeometry(width, height);
       const s = rand() * 10;
-      g.setAttribute('aSeed', new THREE.Float32BufferAttribute([s, s, s, s], 1));
+      g.setAttribute('aSeed', new THREE.Float32BufferAttribute([s, s, s, s, s, s], 1));
       const bank = new THREE.Mesh(g, this.bankMaterial);
       bank.position.set(NaN, 0, NaN);
       bank.renderOrder = 1;
