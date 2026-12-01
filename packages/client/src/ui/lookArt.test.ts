@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setActiveLook } from '../engine/look';
 import { SMOOTH_FACTOR, type PixelImage } from '../engine/smoothPixels';
-import { fineOutline, paintPixels, uiFont } from './lookArt';
+import { fineOutline, paintPixels, titleFont, uiFont } from './lookArt';
 import { sonarColors } from './sonarArt';
 
 /** Kangas, joka muistaa vain kokonsa ja sille piirretyn kuvan mitat. */
@@ -43,6 +43,13 @@ describe('käyttöliittymän kuvat ilmeen mukaan', () => {
     expect(modern).not.toContain('VT323');
     // Leveämpi fontti piirretään pienempänä, jotta rivit mahtuvat.
     expect(Number(/(\d+)px/.exec(modern)![1])).toBeLessThan(20);
+  });
+
+  it('otsikon fontti: Modernissa teeman otsikkofontti, muuten sama kuin kankaan fontti', () => {
+    setActiveLook('sharp');
+    expect(titleFont(30)).toBe(uiFont(30));
+    setActiveLook('modern');
+    expect(titleFont(30)).toContain('Fraunces');
   });
 
   it('tarkan kuvan ääriviiva on puolet tarkkuudesta, vähintään yksi kuvapiste', () => {
