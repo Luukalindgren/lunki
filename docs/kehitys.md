@@ -198,6 +198,10 @@ Koodi: `packages/client/src/game/skyView.ts`, `engine/retroRenderer.ts`.
   usva kirjoittaa tiheytensä alfakanavaan (`game/mistView.ts`, ylhäältä vain
   veden päällä), ja kaukosumu lasketaan jälkikäsittelyssä syvyydestä
   (`grade.fog`). Three.js:n `scene.fog`ia ei käytetä.
+  Järven tasolla usva on matalia valleja, joiden juurelta usva jatkuu
+  vedenpinnalla kameraa kohti ohenevana helmana (`APRON`, #864): pystysuora
+  verho päättyi vedenpintaan suorana viivana. Uusi usvan osa ei saa tehdä
+  teräväreunaista rajaa veteen.
 - Taivasta tummentava säämuutos tulee ukkosrintamana tuulen yläpuolelta
   (`game/stormFront.ts`, #414): rintama on taivaankuvun pilvikerroksen osa
   (`uFront`), ja sen alla on jo seuraavan sään taivas. Sade ja synkkyys
