@@ -23,6 +23,15 @@ export const uiFont = (px: number): string => {
   return `${px}px ${smoothLook(look) ? "'Lunki Silea', " : ''}VT323, monospace`;
 };
 
+/**
+ * Otsikon fontti kankaalle (punnituskortin laji ja paino): Modernissa teeman
+ * otsikkofontti (`--title-font`), muissa ilmeissä sama kuin `uiFont`.
+ */
+export const titleFont = (px: number): string =>
+  activeLook() === 'modern'
+    ? `700 ${Math.round(px * MODERN_FONT.size)}px Fraunces, Georgia, serif`
+    : uiFont(px);
+
 /** Ääriviivan paksuus kuvapisteinä, kun kuva lasketaan `detail` kertaa tarkempana. */
 export const fineOutline = (detail: number): number => Math.max(1, detail >> 1);
 

@@ -478,9 +478,17 @@ modernin ilmeen osat `engine/modernHost.ts` ja `src/modern/`.
   (pohja kaarena, kasvit varsina, kivet kumpuina, kalat kaarina); uusi
   rakenne tai näyttö käyttää näitä eikä omaa kangaskokoa. Värit kysytään
   `sonarColors()`-kutsulla: Modernissa vesi on järven sinivihreää, kaiut ja
-  pohjan lajit ovat samat. Punnituskortti ja
-  järvikartta tekevät Terävälle sileän version samasta piirroksesta
-  (`smoothPixels`). Järvikartan värit kysytään `mapColors()`-kutsulla
+  pohjan lajit ovat samat. Järvikartta tekee Terävälle sileän version samasta
+  piirroksesta (`smoothPixels`).
+- **Punnituskortti on ilmeen näköinen** (`ui/weighCard.ts`, taulukko
+  `CARD_LOOKS`): Retrossa pikselikuva pelin paletilla (`anglerScene`),
+  Terävällä sama kohtaus muotoina näytön tarkkuudella tasavärein ja Modernissa
+  maalattuna (liukuvärit, hehku, kaukainen metsä, läpikuultava vesi) mökin
+  lautaseinällä paperilapun kera (`ui/weighScene.ts`, `SCENE_LOOKS`).
+  Asettelu (kalastaja, kala ja otteet) on kaikissa sama (`sceneLayout`), ja kala
+  on lajin oma kuva laskettuna tarkkana (`fishPixels`). Lajin nimi ja paino ovat
+  Modernissa teeman otsikkofontilla (`titleFont`). Uusi ilme on uusi rivi
+  `CARD_LOOKS`iin, ja kortti piirtyy uudelleen ilmeen vaihtuessa (`lookArt`). Järvikartan värit kysytään `mapColors()`-kutsulla
   (`ui/mapColors.ts`): Modernissa kartta näyttää järven sellaisena kuin se on
   kisassa ylhäältä kesäpäivänä (#752: tumma sinivihreä vesi, vaalea matala
   ranta, vihreä maa, rannan puut latvuksina `planVegetation`in paikoilla ja
