@@ -68,8 +68,9 @@ Koodi: `packages/client/src/ui/hud.ts`, tyylit `style.css`.
   (`lunki.help`). Kosketuksella ohje on aluksi piilossa, ja ?-nappi avaa
   ja sulkee kaikkien nappien ohjeen ilmoitusten päälle. Uusi ohjerivi menee kaikkien nappien ohjeeseen (`HELP`);
   lyhyeen (`SHORT_HELP`) vain se, mitä ensimmäiseen kalaan tarvitaan.
-- **Rangaistukset `Hud.setPenalties(rows, note)`** ajastimen alle (jäähy,
-  kaatuminen, salama, maalle heitto), ei erillistä korttia.
+- **Rangaistukset `Hud.setPenalties(rows)`** ajastimen alle (jäähy,
+  kaatuminen, salama, maalle heitto), ei erillistä korttia. Jokaisen rivin
+  syy ja ohje on rivin alla (`PenaltyRow.note`, #853).
 - **Asettelu kiinteissä vyöhykkeissä.** Ylhäällä keskellä olevat osat ovat
   ruudun keskilinjalla, vasemman reunan laatikot alkavat `--edge-l`:stä ja
   oikean reunan laatikot päättyvät `--edge-r`:ään (kosketuksella toinen
