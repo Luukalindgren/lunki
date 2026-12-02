@@ -1483,6 +1483,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
           shirt: p.shirtColor,
           line: p.lineColor,
         },
+        ...(p.boat ? { craft: 'boat' as const } : {}),
       }),
     });
     if (place > RECORDS_PER_SPECIES) return;

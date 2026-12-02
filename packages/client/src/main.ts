@@ -407,6 +407,7 @@ function startGame(s: CompetitionSettings, seed = devSeed, challenge: Challenge 
         ...entry,
         angler: loadIdentity().name,
         appearance: loadAppearance(),
+        ...(g.inBoat ? { craft: 'boat' as const } : {}),
         at: new Date().toISOString(),
       };
       void submitSoloRecord(c).then((result) => {
@@ -542,6 +543,7 @@ function weighCardFor(g: Game): WeighCardInfo | null {
     appearance: g.appearance,
     timeOfDay: g.settings.timeOfDay ?? 'day',
     season: g.season,
+    craft: g.inBoat ? 'boat' : 'tube',
     spot: biggest.at ? describeSpot(biggest.at) : null,
     date: new Date(),
   };

@@ -77,6 +77,8 @@ export interface RecordEntry {
   floatDepth?: number;
   /** Kalastajan ulkonäkö punnituskorttiin (lokakuusta 2026 alkaen). */
   appearance?: Appearance;
+  /** Kulkupeli punnituskorttiin (#857): vain vene tallennetaan, puuttuva on rengas. */
+  craft?: 'boat';
 }
 
 /** Ennätykset vaikeustasoittain ja lajeittain, suurin ensin. */
@@ -225,5 +227,6 @@ export function parseSoloRecord(v: unknown, now = new Date()): RecordEntry | nul
   }
   const look = parseAppearance(o.appearance);
   if (look) e.appearance = look;
+  if (o.craft === 'boat') e.craft = 'boat';
   return e;
 }

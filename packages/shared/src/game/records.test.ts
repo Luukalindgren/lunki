@@ -148,4 +148,9 @@ describe('yksinpelin saaliin tarkistus', () => {
     expect(parseSoloRecord({ ...valid, appearance: 'red' }, now)!.appearance).toBeUndefined();
     expect(parseSoloRecord(valid, now)!.appearance).toBeUndefined();
   });
+
+  it('vene tallentuu punnituskorttiin, muu kulkupeli jää pois (#857)', () => {
+    expect(parseSoloRecord({ ...valid, craft: 'boat' }, now)!.craft).toBe('boat');
+    expect(parseSoloRecord({ ...valid, craft: 'jetski' }, now)!.craft).toBeUndefined();
+  });
 });
