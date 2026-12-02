@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fishPixels } from './fishArt';
+import { figureShapes } from './weighFigure';
 import { SCENE_HEIGHT, SCENE_LOOKS, SCENE_WIDTH, sceneFishWidth, sceneLayout } from './weighScene';
 
 describe('punnituskortin kuva muotoina', () => {
@@ -32,5 +33,37 @@ describe('punnituskortin kuva muotoina', () => {
     // Moderni maalaa kaukaisen metsän, Terävä ei.
     expect(SCENE_LOOKS.modern.skies.day.farTrees).toBeDefined();
     expect(SCENE_LOOKS.sharp.painted).toBe(false);
+  });
+});
+
+describe('punnituskortin kalastaja (#857)', () => {
+  const look = { tube: 0xf6d04d, fins: 0xc05bb4, shirt: 0x2f9e8f, line: 0x9ef0d6 };
+  const layout = sceneLayout(40, 10);
+  const colors = (craft: 'tube' | 'boat') =>
+    figureShapes(layout, look, craft).flatMap((s) => ('c' in s ? [s.c] : []));
+
+  it('renkaassa näkyvät pelaajan kaikki värit, jalat ja räpylät veden alla', () => {
+    const shapes = figureShapes(layout, look, 'tube');
+    for (const c of [look.tube, look.fins, look.shirt, look.line])
+      expect(colors('tube')).toContain(c);
+    expect(shapes.some((s) => 'c' in s && s.c === look.fins && s.under)).toBe(true);
+  });
+
+  it('veneessä kylki on renkaan värinen eikä räpylöitä näy', () => {
+    expect(colors('boat')).toContain(look.tube);
+    expect(colors('boat')).toContain(look.line);
+    expect(colors('boat')).not.toContain(look.fins);
+  });
+
+  it('hattu on paidan värinen ja leukanaru kulkee pään ulkopuolella leuan alle', () => {
+    const shapes = figureShapes(layout, look, 'tube');
+    const hat = shapes.find((s) => s.t === 'ellipse' && s.top);
+    expect(hat && 'c' in hat && hat.c).toBe(look.shirt);
+    const cords = shapes.filter((s) => s.t === 'line' && s.c === 0x0b0f14);
+    expect(cords).toHaveLength(2);
+    for (const cord of cords) {
+      const pts = cord.t === 'line' ? cord.pts : [];
+      expect(Math.max(...pts.map((p) => p[1]))).toBeGreaterThan(layout.headY + 7.5);
+    }
   });
 });

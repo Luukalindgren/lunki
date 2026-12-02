@@ -1,6 +1,15 @@
-import { fishLengthCm, type Appearance, type SpeciesId, type TimeOfDay } from '@lunki/shared';
+import {
+  fishLengthCm,
+  type Appearance,
+  type Craft,
+  type SpeciesId,
+  type TimeOfDay,
+} from '@lunki/shared';
 import { pixelBytes } from '../engine/smoothPixels';
 import { fishPixels } from './fishArt';
+import { WATERLINE, figureShapes, shade, shapeBounds, type FigureShape } from './weighFigure';
+
+export { WATERLINE, shade };
 
 /**
  * Punnituskortin kuva muotoina näytön tarkkuudella: Taulutelkkarin (Terävä)
@@ -19,8 +28,6 @@ export const SCENE_HEIGHT = 96;
 /** Kuvan mittakaava: yksikköä senttimetriä kohden (rengas ~110 cm). */
 export const PX_PER_CM = 0.7;
 export const HORIZON = 44;
-export const WATERLINE = 80;
-export const SKIN = 0xe0a87c;
 
 /** Toistettava satunnaisluku 0–1 puiden, tähtien ja välkkeiden paikoille. */
 export function hash(x: number, salt: number): number {
@@ -28,12 +35,6 @@ export function hash(x: number, salt: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
-}
-
-/** Värin tummennus tai vaalennus varjoja ja kiiltoja varten. */
-export function shade(hex: number, k: number): number {
-  const c = (v: number) => Math.min(255, Math.max(0, Math.round(v * k)));
-  return (c((hex >> 16) & 0xff) << 16) | (c((hex >> 8) & 0xff) << 8) | c(hex & 0xff);
 }
 
 /** Kahden värin sekoitus (k = 0 … 1). */
@@ -206,7 +207,13 @@ export function paintScene(
   x: number,
   y: number,
   scale: number,
-  scene: { species: SpeciesId; fishWidth: number; appearance: Appearance; time: TimeOfDay },
+  scene: {
+    species: SpeciesId;
+    fishWidth: number;
+    appearance: Appearance;
+    time: TimeOfDay;
+    craft?: Craft;
+  },
   look: SceneLook,
 ): void {
   const sky = look.skies[scene.time];
@@ -224,7 +231,7 @@ export function paintScene(
   paintSky(ctx, sky, look.painted);
   paintForest(ctx, sky, look.painted);
   paintWater(ctx, sky, look.painted);
-  paintAngler(ctx, layout, scene.appearance, sky, look.painted, () => {
+  paintFigure(ctx, figureShapes(layout, scene.appearance, scene.craft), sky, look.painted, () => {
     const layer = document.createElement('canvas');
     layer.width = fishImage.width;
     layer.height = fishImage.height;
@@ -406,160 +413,104 @@ function paintWater(ctx: Ctx, sky: SkyLook, painted: boolean): void {
   }
 }
 
-/** Täyttö: maalattuna liukuväri vaaleasta tummaan, Terävällä tasaväri. */
-function fill(
-  ctx: Ctx,
-  color: number,
-  painted: boolean,
-  x0: number,
-  x1: number,
-  light = 1.15,
-): void {
-  if (!painted) {
-    ctx.fillStyle = css(color);
-    return;
-  }
-  const g = ctx.createLinearGradient(x0, 0, x1, 0);
-  g.addColorStop(0, css(shade(color, light)));
-  g.addColorStop(0.55, css(color));
-  g.addColorStop(1, css(shade(color, 0.68)));
-  ctx.fillStyle = g;
-}
-
-function ellipse(ctx: Ctx, x: number, y: number, rx: number, ry: number): void {
+/** Muodon polku kankaalle. */
+function tracePath(ctx: Ctx, sh: FigureShape): void {
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
+  switch (sh.t) {
+    case 'ellipse':
+      ctx.ellipse(sh.x, sh.y, sh.rx, sh.ry, 0, sh.top ? Math.PI : 0, sh.top ? 0 : Math.PI * 2);
+      if (sh.top) ctx.closePath();
+      return;
+    case 'rect':
+      ctx.roundRect(sh.x, sh.y, sh.w, sh.h, Math.min(sh.r, sh.w / 2, sh.h / 2));
+      return;
+    default:
+      sh.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      if (sh.t === 'poly') ctx.closePath();
+  }
 }
 
-function paintAngler(
+/**
+ * Kalastaja ja kulkupeli muotoluettelosta (`figureShapes`). Maalattuna
+ * muodot saavat liukuvärin ja veden alla oleva osa kuultaa veden läpi;
+ * tasavärein varjot ovat omina muotoinaan ja veden alla väri on vedellä
+ * sävytetty.
+ */
+function paintFigure(
   ctx: Ctx,
-  layout: SceneLayout,
-  look: Appearance,
+  steps: ReturnType<typeof figureShapes>,
   sky: SkyLook,
   painted: boolean,
   drawFish: () => void,
 ): void {
-  const { cx, shoulder, headY, ringY, hands } = layout;
-  const tube = look.tube;
-
-  // Vapa nojaa olkaa vasten, ja siima kaartuu sen kärjestä veteen.
-  const tip = { x: cx + 50, y: 3 };
-  ctx.strokeStyle = css(0x3b2a1e);
-  ctx.lineWidth = painted ? 0.9 : 0.8;
-  ctx.beginPath();
-  ctx.moveTo(cx + 18, WATERLINE - 14);
-  ctx.lineTo(tip.x, tip.y);
-  ctx.stroke();
-  ctx.strokeStyle = css(look.line, painted ? 0.8 : 1);
-  ctx.lineWidth = 0.3;
-  ctx.beginPath();
-  ctx.moveTo(tip.x, tip.y);
-  ctx.quadraticCurveTo(tip.x + 3, 40, tip.x + 1, WATERLINE + 1);
-  ctx.stroke();
-
-  // Renkaan takaosa vyötärön takana (rengas on U, auki katsojaan päin).
-  fill(ctx, tube, painted, cx - 34, cx + 34);
-  ellipse(ctx, cx, ringY - 3, 34, 6);
-  if (!painted) {
-    ctx.fillStyle = css(shade(tube, 1.3));
-    ctx.fillRect(cx - 26, ringY - 8.5, 52, 1.2);
+  for (const sh of steps) {
+    if (sh.t === 'fish') {
+      drawFish();
+      continue;
+    }
+    if (sh.t === 'water') {
+      paintFrontWater(ctx, sky, painted);
+      continue;
+    }
+    if (painted ? sh.flat : sh.painted) continue;
+    let color = sh.c;
+    let alpha = 1;
+    if (sh.under) {
+      if (painted) alpha = 0.55;
+      else color = blend(sh.c, sky.water[0], 0.4);
+    }
+    if (sh.painted) alpha = 0.35;
+    ctx.save();
+    if (sh.clip) {
+      ctx.beginPath();
+      sh.clip.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.clip();
+    }
+    let style: string | CanvasGradient = css(color, alpha);
+    if (painted && sh.shade !== undefined) {
+      const [x0, , x1] = shapeBounds(sh);
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, css(shade(color, sh.shade), alpha));
+      g.addColorStop(0.55, css(color, alpha));
+      g.addColorStop(1, css(shade(color, 0.68), alpha));
+      style = g;
+    }
+    tracePath(ctx, sh);
+    if (sh.t === 'line') {
+      ctx.strokeStyle = style;
+      ctx.lineWidth = sh.w;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = style;
+      ctx.fill();
+    }
+    ctx.restore();
   }
+}
 
-  // Vartalo: paita, varjo oikealla.
-  const top = shoulder;
-  const bottom = WATERLINE - 4;
-  fill(ctx, look.shirt, painted, cx - 14, cx + 14, 1.2);
-  ctx.beginPath();
-  ctx.roundRect(cx - 14, top, 28, bottom - top, [5, 5, 2, 2]);
-  ctx.fill();
-  if (!painted) {
-    ctx.fillStyle = css(shade(look.shirt, 0.75));
-    ctx.beginPath();
-    ctx.roundRect(cx + 8, top + 1.5, 6, bottom - top - 1.5, [0, 4, 2, 0]);
-    ctx.fill();
-  }
-  // Kaula ja pää.
-  ctx.fillStyle = css(shade(SKIN, 0.85));
-  ctx.fillRect(cx - 2.5, shoulder - 4, 5, 5);
-  fill(ctx, SKIN, painted, cx - 6.5, cx + 6.5, 1.08);
-  ellipse(ctx, cx, headY, 6.5, 7.5);
-  // Lippis lipan kera, silmät ja hymy.
-  fill(ctx, 0x9a2420, painted, cx - 7.5, cx + 7.5, 1.2);
-  ctx.beginPath();
-  ctx.ellipse(cx, headY - 3.2, 7.2, 5, 0, Math.PI, 0);
-  ctx.fill();
-  ctx.fillStyle = css(0x5c1010);
-  ctx.beginPath();
-  ctx.ellipse(cx, headY - 3, 8.8, 1.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = css(0x0b0f14);
-  ellipse(ctx, cx - 2.6, headY + 0.8, 0.75, painted ? 0.95 : 0.75);
-  ellipse(ctx, cx + 2.4, headY + 0.8, 0.75, painted ? 0.95 : 0.75);
-  if (painted) {
-    ctx.fillStyle = css(0xd9734f, 0.35);
-    ellipse(ctx, cx - 4.2, headY + 3, 1.5, 1);
-    ellipse(ctx, cx + 4.2, headY + 3, 1.5, 1);
-  }
-  ctx.strokeStyle = css(0x8c1c1c);
-  ctx.lineWidth = 0.6;
-  ctx.beginPath();
-  ctx.arc(cx, headY + 2.6, 2.2, 0.2 * Math.PI, 0.8 * Math.PI);
-  ctx.stroke();
-
-  // Kädet olkapäiltä otteisiin.
-  ctx.strokeStyle = css(shade(look.shirt, 0.72));
-  ctx.lineWidth = 3.4;
-  for (const [i, side] of [-1, 1].entries()) {
-    ctx.beginPath();
-    ctx.moveTo(cx + side * 11.5, shoulder + 3.5);
-    ctx.lineTo(hands[i]!.x, hands[i]!.y);
-    ctx.stroke();
-  }
-  drawFish();
-  for (const hand of hands) {
-    fill(ctx, SKIN, painted, hand.x - 2.4, hand.x + 2.4);
-    ellipse(ctx, hand.x, hand.y, 2.4, 2.2);
-  }
-
-  // Renkaan sivut tulevat katsojaa kohti kalastajan molemmin puolin.
-  for (const side of [-1, 1]) {
-    const px = cx + side * 31;
-    fill(ctx, tube, painted, px - 10, px + 10, 1.3);
-    ctx.beginPath();
-    ctx.roundRect(px - 10, ringY - 7, 20, 15, 7);
-    ctx.fill();
-    // Kiilto päällä.
-    ctx.fillStyle = css(shade(tube, 1.45), painted ? 0.6 : 1);
-    ctx.beginPath();
-    ctx.roundRect(px - 6, ringY - 6, 9, painted ? 1.6 : 1.2, 0.8);
-    ctx.fill();
-  }
-
-  // Vesi peittää renkaan alaosan: maalattuna läpikuultavasti.
-  const front = ctx.createLinearGradient(0, WATERLINE, 0, SCENE_HEIGHT);
+/** Edessä oleva vesi peittää kulkupelin alaosan: maalattuna läpikuultavasti. */
+function paintFrontWater(ctx: Ctx, sky: SkyLook, painted: boolean): void {
   const near = sky.water[1];
-  front.addColorStop(0, css(blend(sky.water[0], near, 0.6), painted ? 0.78 : 1));
-  front.addColorStop(1, css(near, painted ? 0.92 : 1));
-  ctx.fillStyle = painted ? front : css(sky.water[0]);
-  ctx.fillRect(0, WATERLINE + 1, SCENE_WIDTH, SCENE_HEIGHT - WATERLINE);
-  // Renkaan heijastus pinnan alla.
-  ctx.fillStyle = css(shade(tube, 0.45), painted ? 0.45 : 1);
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.roundRect(cx + side * 31 - 9, WATERLINE + 2.5, 18, painted ? 6 : 1.2, painted ? 3 : 0.4);
-    ctx.fill();
+  if (painted) {
+    const front = ctx.createLinearGradient(0, WATERLINE, 0, SCENE_HEIGHT);
+    front.addColorStop(0, css(blend(sky.water[0], near, 0.6), 0.78));
+    front.addColorStop(1, css(near, 0.92));
+    ctx.fillStyle = front;
+  } else {
+    ctx.fillStyle = css(sky.water[0]);
   }
-  // Pinnan vaalea vana renkaan ympärillä.
+  ctx.fillRect(0, WATERLINE + 1, SCENE_WIDTH, SCENE_HEIGHT - WATERLINE);
+  // Pinnan vaalea vana.
   ctx.strokeStyle = css(shade(sky.water[0], 1.7), painted ? 0.7 : 1);
   ctx.lineWidth = painted ? 0.7 : 0.6;
   ctx.beginPath();
-  ctx.moveTo(cx - 44, WATERLINE + 1.2);
+  ctx.moveTo(8, WATERLINE + 1.2);
   if (painted) {
-    for (let x = cx - 44; x < cx + 44; x += 8)
+    for (let x = 8; x < 120; x += 8)
       ctx.quadraticCurveTo(x + 4, WATERLINE + 0.3, x + 8, WATERLINE + 1.2);
   } else {
-    ctx.lineTo(cx + 44, WATERLINE + 1.2);
+    ctx.lineTo(120, WATERLINE + 1.2);
   }
   ctx.stroke();
 }

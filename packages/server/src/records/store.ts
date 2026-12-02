@@ -28,6 +28,7 @@ const DETAILS = [
   ['flyLine', 'fly_line', 'TEXT'],
   ['flyLeader', 'fly_leader', 'TEXT'],
   ['appearance', 'appearance', 'TEXT'],
+  ['craft', 'craft', 'TEXT'],
 ] as const satisfies readonly (readonly [keyof RecordEntry, string, string])[];
 
 type Row = Record<string, string | number | null>;

@@ -3,6 +3,7 @@ import {
   fishLengthCm,
   formatTime,
   type Appearance,
+  type Craft,
   type CatchRecord,
   type RecordEntry,
   type Season,
@@ -18,7 +19,7 @@ import {
   SCENE_LOOKS,
   SCENE_WIDTH,
   SKIES,
-  SKIN,
+  blend,
   WATERLINE,
   css,
   hash,
@@ -28,6 +29,7 @@ import {
   shade,
   type SceneLook,
 } from './weighScene';
+import { figureShapes, rasterizeShape } from './weighFigure';
 import { formatDay, formatWeight, t } from '../i18n';
 import { seasonName, speciesName, timeOfDayName } from '../i18n/names';
 
@@ -51,6 +53,8 @@ export interface WeighCardInfo {
   /** Paikan kuvaus järvellä, esim. "Syvyys 2,1 m · Isokivi (kivikko)". */
   spot: string | null;
   date: Date;
+  /** Kulkupeli, jolla kala saatiin (#857); puuttuva on rengas. */
+  craft?: Craft;
 }
 
 /**
@@ -62,6 +66,7 @@ export function anglerScene(
   weightKg: number,
   look: Appearance,
   time: TimeOfDay,
+  craft: Craft = 'tube',
 ): FishPixels {
   const W = SCENE_WIDTH;
   const H = SCENE_HEIGHT;
@@ -127,80 +132,23 @@ export function anglerScene(
 
   const fish = fishPixels(species, sceneFishWidth(species, weightKg));
   const layout = sceneLayout(fish.width, fish.height);
-  const { cx, shoulder, headY, ringY } = layout;
-  // Vapa nojaa olkaa vasten ja siima kaartuu veteen.
-  for (let t = 0; t <= 1; t += 0.01) set(cx + 22 + t * 30, WATERLINE - 14 - t * 70, 0x3b2a1e);
-
-  // Kalastajan vartalo, kaula ja pää.
-  for (let y = shoulder; y < WATERLINE - 6; y++) {
-    const round = y - shoulder < 3 ? 3 - (y - shoulder) : 0;
-    for (let dx = -14 + round; dx <= 13 - round; dx++) {
-      set(cx + dx, y, dx > 8 ? shade(look.shirt, 0.75) : look.shirt);
-    }
-  }
-  for (let y = shoulder - 3; y < shoulder; y++)
-    for (let dx = -2; dx <= 2; dx++) set(cx + dx, y, SKIN);
-  for (let dy = -7; dy <= 7; dy++) {
-    for (let dx = -6; dx <= 6; dx++) {
-      if ((dx * dx) / 42 + (dy * dy) / 56 <= 1) set(cx + dx, headY + dy, SKIN);
-    }
-  }
-  // Lippis lipan kera, silmät ja hymy.
-  for (let dy = -8; dy <= -3; dy++) {
-    for (let dx = -7; dx <= 7; dx++) {
-      if ((dx * dx) / 49 + ((dy + 2) * (dy + 2)) / 40 <= 1) set(cx + dx, headY + dy, 0x8c1c1c);
-    }
-  }
-  for (let dx = -8; dx <= 8; dx++) set(cx + dx, headY - 2, 0x5c1010);
-  set(cx - 3, headY + 1, 0x0b0f14);
-  set(cx + 2, headY + 1, 0x0b0f14);
-  for (let dx = -2; dx <= 2; dx++)
-    set(cx + dx, headY + 4 + (Math.abs(dx) === 2 ? -1 : 0), 0x8c1c1c);
-
-  // Rengas: ellipsi vedenpinnalla, varjo alla ja kiilto päällä.
-  for (let dy = -9; dy <= 9; dy++) {
-    for (let dx = -40; dx <= 40; dx++) {
-      if ((dx * dx) / 1600 + (dy * dy) / 81 > 1) continue;
-      const c = dy > 3 ? shade(look.tube, 0.7) : dy < -6 ? shade(look.tube, 1.3) : look.tube;
-      set(cx + dx, ringY + dy, c);
-    }
-  }
-
-  // Kala käsissä rinnan edessä.
-  const { x: fx, y: fy } = layout.fish;
-  // Kädet olkapäiltä otteisiin.
-  for (const [k, side] of [-1, 1].entries()) {
-    const sx = cx + side * 12;
-    const hx = layout.hands[k]!.x;
-    for (let t = 0; t <= 1; t += 0.05) {
-      const ax = sx + (hx - sx) * t;
-      const ay = shoulder + 3 + (fy + fish.height / 2 - shoulder - 3) * t;
-      for (let w = -1; w <= 1; w++) set(ax + w, ay, shade(look.shirt, 0.7));
-      set(ax + side * 2, ay, 0x0b0f14);
-    }
-  }
-  for (let j = 0; j < fish.height; j++) {
-    for (let i = 0; i < fish.width; i++) {
-      const c = fish.data[j * fish.width + i]!;
-      if (c >= 0) set(fx + i, fy + j, c);
-    }
-  }
-  for (const { x: hx, y: hy } of layout.hands) {
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (Math.abs(dx) + Math.abs(dy) < 4)
-          set(hx + dx, hy + dy, Math.abs(dx) === 2 ? shade(SKIN, 0.75) : SKIN);
-      }
-    }
-  }
-
-  // Vesi peittää renkaan alaosan, pinnassa vaalea vana.
-  for (let x = 0; x < W; x++) {
-    for (let y = WATERLINE + 2; y < H; y++) {
-      if (y >= ringY + 3 && Math.abs(x - cx) <= 42) {
-        if (y === WATERLINE + 2) set(x, y, shade(sky.water[0], 1.6));
-        else if (y <= ringY + 9 && hash(x + y * 71, 17) < 0.3) set(x, y, shade(look.tube, 0.45));
-      }
+  // Kalastaja ja kulkupeli samoista muodoista kuin muissa ilmeissä (#857).
+  const background = data.slice();
+  const under = (c: number) => blend(c, sky.water[0], 0.4);
+  for (const step of figureShapes(layout, look, craft)) {
+    if (step.t === 'fish') {
+      for (let j = 0; j < fish.height; j++)
+        for (let i = 0; i < fish.width; i++) {
+          const c = fish.data[j * fish.width + i]!;
+          if (c >= 0) set(layout.fish.x + i, layout.fish.y + j, c);
+        }
+    } else if (step.t === 'water') {
+      // Edessä oleva vesi: järven pikselit takaisin pinnan alle ja vaalea vana.
+      for (let y = WATERLINE + 1; y < H; y++)
+        for (let x = 0; x < W; x++) data[y * W + x] = background[y * W + x]!;
+      for (let x = 8; x < 120; x++) set(x, WATERLINE + 1, shade(sky.water[0], 1.6));
+    } else {
+      rasterizeShape(step, set, under);
     }
   }
   return { width: W, height: H, data };
@@ -231,6 +179,7 @@ export function recordCard(r: RecordEntry, spot: string | null): WeighCardInfo {
     appearance: r.appearance ?? DEFAULT_APPEARANCE,
     timeOfDay: r.timeOfDay ?? 'day',
     season: r.season,
+    craft: r.craft,
     spot,
     // Vanhoissa ennätyksissä on vain päivä: keskipäivä, ettei aikavyöhyke siirrä päivää.
     date: new Date(r.at ?? `${r.date}T12:00:00Z`),
@@ -413,11 +362,12 @@ function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo): void {
         fishWidth: sceneFishWidth(f.species, f.weight),
         appearance: info.appearance,
         time: info.timeOfDay,
+        craft: info.craft,
       },
       look.scene,
     );
   } else {
-    const scene = anglerScene(f.species, f.weight, info.appearance, info.timeOfDay);
+    const scene = anglerScene(f.species, f.weight, info.appearance, info.timeOfDay, info.craft);
     const img = ctx.createImageData(scene.width, scene.height);
     scene.data.forEach((c, k) => {
       img.data[k * 4] = (c >> 16) & 0xff;
