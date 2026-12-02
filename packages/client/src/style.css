@@ -1476,6 +1476,14 @@ textarea,
   column-gap: 12px;
   padding-left: 0;
   white-space: nowrap;
+  /*
+   * Lista on jo vierivän paneelin sisällä: ei omaa vierityslaatikkoa, joka
+   * piilottaisi viidennen ennätyksen tai avattujen tietojen napit (#873).
+   */
+  max-height: none;
+  overflow: visible;
+  /* Numerot ovat omana sarakkeenaan; listan merkit näkyisivät nyt reunan yli. */
+  list-style: none;
 }
 
 .catch-list .record-row,
