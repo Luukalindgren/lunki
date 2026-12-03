@@ -7,6 +7,7 @@ vaihtoehtoja eivätkä ole pelin nykyistä koodia.
 
 | Issue | Aihe                                                                                                            |
 | ----- | --------------------------------------------------------------------------------------------------------------- |
+| #140  | Talvikausi ja pilkkiminen: kolme suunnitelmaa, kuvat pelin talviprototyypistä (`140/prototyyppi.patch`)         |
 | #409  | Salama ja usva, kierros 2                                                                                       |
 | #411  | Äänten suunta ja väistö                                                                                         |
 | #412  | Pelipalvelin pilveen                                                                                            |
