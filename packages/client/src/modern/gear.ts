@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { backrestShape, gripShape, padShape, sleeveShape, WRIST } from './gearShapes';
+import { backrestShape, gripShape, mittenShape, padShape, sleeveShape, WRIST } from './gearShapes';
 import { paintedMaterial } from './shapes';
 import { bakedTransform, SKIP } from './soften';
 
@@ -37,7 +37,8 @@ const m3 = new THREE.Matrix3();
  * - ponttoonit (`tube`, `pov-pontoon`) saavat tumman päällisen ja istuin
  *   (`seat`) selkänojan, jotta rengas näyttää samalta omin ja muiden silmin,
  * - kalastajan silmin vapa (`pov-reel`) saa kahvan ja sitä pitävän käden;
- *   hiha on paidan värinen (`pov-tube`n `shirt`).
+ *   hiha on paidan värinen (`pov-tube`n `shirt`). Talvella (#140) kädessä on
+ *   rukkanen pelin kertomassa värissä (`pov-reel`in `userData.glove`).
  *
  * Lisätyt osat ovat kohteensa lapsia, joten ne liikkuvat ja piiloutuvat sen
  * mukana. Kaikki palautetaan, kun ilme vaihtuu.
@@ -51,8 +52,19 @@ export class Gear {
   private readonly seen = new Set<THREE.Object3D>();
   private weave: THREE.CanvasTexture | null = null;
   /** Vapaa pitävä käsi: kelan kehys, kahva ja nyrkki sekä hiha. */
-  private arm: { reel: THREE.Object3D; grip: THREE.Mesh; sleeve: THREE.Mesh } | null = null;
+  private arm: {
+    reel: THREE.Object3D;
+    grip: THREE.Mesh;
+    sleeve: THREE.Mesh;
+    mitten: THREE.Mesh;
+    /** Kahva nyrkin kanssa ja ilman: talvella nyrkin tilalla on rukkanen. */
+    bare: THREE.BufferGeometry;
+    handle: THREE.BufferGeometry;
+    glove: number | null;
+  } | null = null;
   private readonly skin = paintedMaterial();
+  /** Rukkanen (#140): väri pelaajan räpylöiden väristä (`pov-reel`in `userData.glove`). */
+  private readonly glove = paintedMaterial() as THREE.MeshLambertMaterial;
   private readonly cloth = new THREE.MeshLambertMaterial({ color: FABRIC });
   private frames = 0;
 
@@ -84,11 +96,20 @@ export class Gear {
   private holdRod(camera: THREE.Camera): void {
     const arm = this.arm;
     if (!arm) return;
-    const { reel, grip, sleeve } = arm;
+    const { reel, grip, sleeve, mitten } = arm;
     const parent = reel.parent;
     if (!parent || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const glove = typeof reel.userData.glove === 'number' ? reel.userData.glove : null;
+    if (glove !== arm.glove) {
+      arm.glove = glove;
+      grip.geometry = glove === null ? arm.bare : arm.handle;
+      mitten.visible = glove !== null;
+      if (glove !== null) this.glove.color.setHex(glove);
+    }
     grip.position.copy(reel.position);
     grip.quaternion.copy(reel.quaternion);
+    mitten.position.copy(reel.position);
+    mitten.quaternion.copy(reel.quaternion);
     // Kyynärpää pysyy vartalon vieressä silmien alla katseen suunnasta riippumatta.
     camera.getWorldDirection(v).setY(0).normalize();
     w.crossVectors(v, Y_AXIS);
@@ -105,20 +126,22 @@ export class Gear {
 
   private fitArm(reel: THREE.Object3D): void {
     if (!reel.parent) return;
-    const grip = new THREE.Mesh(gripShape(), this.skin);
+    const bare = gripShape();
+    const grip = new THREE.Mesh(bare, this.skin);
     const sleeve = new THREE.Mesh(sleeveShape(), this.cloth);
-    grip.name = sleeve.name = ADDED;
-    reel.parent.add(grip, sleeve);
-    this.arm = { reel, grip, sleeve };
+    const mitten = new THREE.Mesh(mittenShape(), this.glove);
+    mitten.visible = false;
+    grip.name = sleeve.name = mitten.name = ADDED;
+    reel.parent.add(grip, sleeve, mitten);
+    this.arm = { reel, grip, sleeve, mitten, bare, handle: gripShape(false), glove: null };
   }
 
   private dropArm(): void {
     const arm = this.arm;
     if (!arm) return;
-    for (const mesh of [arm.grip, arm.sleeve]) {
-      mesh.removeFromParent();
-      mesh.geometry.dispose();
-    }
+    for (const mesh of [arm.grip, arm.sleeve, arm.mitten]) mesh.removeFromParent();
+    for (const geo of [arm.bare, arm.handle, arm.sleeve.geometry, arm.mitten.geometry])
+      geo.dispose();
     this.arm = null;
   }
 
@@ -263,6 +286,7 @@ export class Gear {
     this.dropArm();
     this.fabric.dispose();
     this.skin.dispose();
+    this.glove.dispose();
     this.cloth.dispose();
   }
 }

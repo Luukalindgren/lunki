@@ -329,6 +329,15 @@ export class PovRod {
   }
 
   /**
+   * Talvella (#140) vapaa pitää rukkanen: `color` = rukkasen väri (pelaajan
+   * räpylöiden väri), null = paljas käsi. Käden piirtää Moderni ilme
+   * (`modern/gear.ts`); muissa ilmeissä kättä ei ole.
+   */
+  setGlove(color: number | null): void {
+    this.reel.userData.glove = color;
+  }
+
+  /**
    * `tip` = kärjen lepopaikka (oikeassa kädessä), `pixelSize` = pikselin
    * koko metrin päässä kamerasta, `cranking` = pelaaja kelaa. `style`:
    * kärjen korkeus perhoheitossa, perhovapa (#236), heiton taipuma (m,

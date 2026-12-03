@@ -47,3 +47,24 @@ describe('tärppi ylhäältä', () => {
     expect(Math.max(...seen)).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe('pilkin merkki jäällä (#140)', () => {
+  it('pysyy avannolla, vaikka kala vie pilkkiä jään alla', () => {
+    const view = new FishingView();
+    view.ice = true;
+    view.metersPerPixel = 0.25;
+    const hole = { x: 0.8, y: 0.3 };
+    const s = {
+      ...createFishing(),
+      stage: 'water' as const,
+      lure: { x: 2.4, y: -1.1 },
+      hookedId: 7,
+    };
+    view.update(s, { ...fishingContext(), hole }, { x: 0.6, y: 0.2 }, 1 / 60);
+    const marker = view.group.getObjectByName('lure-marker')!;
+    expect(marker.visible).toBe(true);
+    const mark = marker.children[0]!;
+    expect(mark.position.x).toBeCloseTo(hole.x);
+    expect(mark.position.z).toBeCloseTo(-hole.y);
+  });
+});

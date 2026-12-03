@@ -1,6 +1,7 @@
 import type { LookLayer } from '../engine/lookLayer';
 import { Birds } from './birds';
 import { Gear } from './gear';
+import { IceLook } from './iceLook';
 import { Landing } from './landing';
 import { Marks } from './marks';
 import { releaseScenery, SceneryLook } from './scenery';
@@ -25,6 +26,7 @@ export function createModernLook(): LookLayer {
       const landing = new Landing(scene);
       const birds = new Birds(scene);
       const marks = new Marks(scene);
+      const ice = new IceLook(scene);
       const weather = new WeatherLook(scene, renderer);
       return {
         update(camera, quality) {
@@ -35,11 +37,13 @@ export function createModernLook(): LookLayer {
           landing.update(camera);
           birds.update();
           marks.update(camera);
+          ice.update();
           weather.update(camera);
           shadows.update(camera, quality);
         },
         dispose() {
           weather.dispose();
+          ice.dispose();
           marks.dispose();
           birds.dispose();
           landing.dispose();
