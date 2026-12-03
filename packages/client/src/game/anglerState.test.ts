@@ -38,4 +38,19 @@ describe('seurattavan tilarivi (#814)', () => {
       'Onki · koho 1,25 m · siima sisällä',
     );
   });
+
+  it('jäällä kairaus ja pilkin vaihe (#140)', () => {
+    setLangForTest('fi');
+    const pos = { x: 0, y: 0 };
+    const lure = { x: 0.9, y: 0 };
+    const row = (p: Parameters<typeof anglerState>[0], surfaced = false) =>
+      anglerState(p, surfaced, false, true);
+    expect(row({ pos, lure: null, lureStage: LureStage.none, drill: 0.6 })).toBe(
+      'Pilkki · kairaa 60 %',
+    );
+    expect(row({ pos, lure: null, lureStage: LureStage.none })).toBe('Pilkki · pilkki kädessä');
+    expect(row({ pos, lure, lureStage: LureStage.water })).toBe('Pilkki · pilkkii');
+    expect(row({ pos, lure, lureStage: LureStage.hooked })).toBe('Pilkki · kala kiinni');
+    expect(row({ pos, lure, lureStage: LureStage.hooked }, true)).toBe('Pilkki · kala avannolla');
+  });
 });

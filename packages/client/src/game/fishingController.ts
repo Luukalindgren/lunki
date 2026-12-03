@@ -123,7 +123,12 @@ export interface FishingHost {
   /** Käsimerkki käynnissä: käsi on varattu. */
   readonly emoteActive: boolean;
   /** Jää (#140): avanto, jonka ääressä kalastaja on; avovedessä `active` on false. */
-  readonly ice: { readonly active: boolean; readonly hole: Vec2 | null };
+  readonly ice: {
+    readonly active: boolean;
+    readonly hole: Vec2 | null;
+    /** Oma juuri kairattu avanto odottaa palvelimen kuittausta (moninpeli). */
+    readonly awaiting: boolean;
+  };
   /** Kisan viehepakki: realistisella menetetty viehe poistuu siitä (#365). */
   readonly lurePicker: { lost(tk: Tackle): string | null };
   readonly onSoloCatch: ((entry: Omit<RecordEntry, 'date' | 'at' | 'angler'>) => void) | null;
@@ -158,6 +163,8 @@ export class FishingController {
   private tackleBefore: Tackle | null = null;
   /** Vinkkaa paikan vaihdosta, kun heitot menevät tyhjiin. */
   private readonly quietSpot = new QuietSpot();
+  /** Pilkin molskahdus, jota ei ole vielä kerrottu palvelimelle (#140). */
+  private jigSplash: Vec2 | null = null;
   /** Hiiren osoittama piste maailmassa. */
   aim: Vec2 = { x: 0, y: 0 };
   /** Heitto hiirellä tai välilyönnillä katsesuuntaan (#227). */
@@ -572,6 +579,7 @@ export class FishingController {
     if (events.splash && iceGear) {
       // Pilkki molskahtaa avantoon: pieni loiske, ei renkaita jäälle.
       sounds.play('jigDrop');
+      this.jigSplash = events.splash;
     } else if (events.splash) {
       // Perho laskeutuu pienellä roiskeella, popperi isommalla (#236).
       const tk = host.fishing.tackle;
@@ -580,6 +588,13 @@ export class FishingController {
       if (isFly(tk)) sounds.play('flyLand', big ? 1 : 0);
       else sounds.play('lureSplash');
       net?.sendSplash(events.splash);
+    }
+    // Palvelin hyväksyy pilkin vain tuntemaansa avantoon. Oman juuri kairatun
+    // avannon kuittaus voi tulla vasta painalluksen jälkeen (hidas laite tai
+    // yhteys), joten molskahdus kerrotaan vasta sitten.
+    if (this.jigSplash && !host.ice.awaiting) {
+      if (host.fishing.stage === 'water') net?.sendSplash(this.jigSplash);
+      this.jigSplash = null;
     }
     if (follow) sounds.play('follow');
     if (events.strike || (events.hooked && this.strikeDepth === null))

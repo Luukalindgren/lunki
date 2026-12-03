@@ -193,6 +193,34 @@ muut pelaajat: SnapshotBuffer, piirretään 120 ms menneisyydestä
   jälkeen vene lasketaan keula edellä vesille (`finishLaunch`). Verkossa
   `PlayerState.boatLaunch` (oma osa, koska PlayerStatessa saa olla enintään
   64 kenttää). Täyttökisaan pääsee vain protokollan 14 asiakas.
+- **Talvi ja pilkki** (#140, protokolla 20, `ICE_PROTOCOL`). Kausi on kisan
+  asetus kuten muutkin, ja jäällisessä kisassa palvelin vaihtaa samat osat
+  kuin selain: jokaisen aluksen laji on potkukelkka (`craftOf` palauttaa
+  `SLED_CRAFT`in, kun pelaajalla on `Sim.driller`), eikä ankkuria,
+  rantautumista, veneitä, täyttökisaa eikä (toistaiseksi) botteja ole.
+  - **Kairaus** kulkee syötteissä: bitti 64 (`main`) on "kairan nappi
+    pohjassa". Palvelin ajaa saman tilakoneen kuin selain (`stepDriller`,
+    `fishing/ice.ts`) kerran käsiteltyä syötettä kohden, ja uusi painallus on
+    bitin nouseva reuna. Selain ennakoi oman kairauksensa samalla koodilla ja
+    pitää bitin pohjassa, kunnes palvelin on kuitannut valmiin avannon
+    (`IceController.awaiting`), jotta askeleen jäljessä oleva palvelin ehtii
+    valmiiksi. Lähtölaskennassa, jäähyllä, kumossa ja pilkin ollessa vedessä
+    nappi ei kairaa (`Sim.canDrill`).
+  - **Avannot ovat tilassa** (`LunkiState.holes`, enintään `ICE.maxHoles`) ja
+    kaikkien käytössä. Selain näyttää palvelimen avannot ja oman juuri
+    valmistuneen, kunnes kuittaus tulee (`IceController.syncHoles`). Kairauksen
+    edistyminen muille on `PlayerState.drill` (0 = ei kairaa, muuten 1 + osuus).
+    Pilkin laskun palvelin hyväksyy vain avantoon, jonka ääressä pelaaja on.
+  - **Jään vaarat ratkaisee palvelin** samalla koodilla kuin yksinpelin selain
+    (`weather/iceHazards.ts`). Heikon jään kohdat lasketaan siemenestä
+    kummassakin päässä. Railon paikka ratkeaa palvelimella paukkuhetkellä
+    pilkkijöiden paikoista ja lähetetään kaikille (`ServerMsg.crack`, myös
+    kesken kisan liittyvälle). Jäihin pudonneet tulevat viestissä
+    `ServerMsg.iceFall` aukon paikan kanssa, ja rangaistus on kaatumisen
+    (`capsizePenalty`, `capsizedUntil`).
+  - **Vanha asiakas** ei pääse talvihuoneeseen, eikä talvea voi valita sen
+    ollessa aulassa (`outdated-peer`). Vanhan palvelimen aulassa Talvi ei ole
+    valittavissa (`LobbyView.canIce`).
 
 ## Testaus viiveellä
 

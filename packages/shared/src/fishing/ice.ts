@@ -1,4 +1,4 @@
-import { STAMINA, staminaThrust } from '../physics/tube';
+import { STAMINA, staminaThrust, type TubeState } from '../physics/tube';
 import type { Rng } from '../rng';
 import { distance, type Vec2 } from '../vec2';
 import { rodTip } from './cast';
@@ -92,6 +92,89 @@ export function stepDrill(d: Drill, stamina: number, dt: number): number {
   d.progress = Math.min(1, d.progress + (dt * staminaThrust(stamina)) / ICE.drillTime);
   const drain = STAMINA.restRegen + ICE.drillStamina / ICE.drillTime;
   return Math.max(0, stamina - drain * dt);
+}
+
+/**
+ * Kairaajan tila: kesken oleva reikä ja ison napin vaihe. Sama tilakone
+ * kulkee kalastajan selaimessa, palvelimella ja boteilla (`stepDriller`).
+ */
+export interface Driller {
+  /** Kesken oleva kairaus; jää odottamaan, kun nappi päästetään, kunnes kelkka liikkuu. */
+  drill: Drill | null;
+  /**
+   * Iso nappi painettiin liikkeessä ja on yhä pohjassa: kalastaja jarruttaa
+   * kelkan pysähdyksiin, ja kairaus alkaa samalla painalluksella.
+   */
+  stopping: boolean;
+  /** Kaira pyörii tällä askeleella. */
+  working: boolean;
+}
+
+export const newDriller = (): Driller => ({ drill: null, stopping: false, working: false });
+
+/** Kairaajan askeleen syöte. */
+export interface DrillerInput {
+  /** Iso nappi on pohjassa ja painettiin tällä askeleella. */
+  held: boolean;
+  pressed: boolean;
+  /** Pilkki on kädessä eikä lähtölaskenta tai jäähy estä kairaamista. */
+  ready: boolean;
+}
+
+export interface DrillerResult {
+  /** Kelkka askeleen jälkeen: kairaus pysäyttää sen ja kuluttaa kuntoa. */
+  tube: TubeState;
+  /** Tällä askeleella valmistunut avanto (jo listassa `holes`). */
+  hole: Vec2 | null;
+  /** Kairaus ei alkanut: kohta on maalla tai avanto on jo vieressä. */
+  block: Exclude<DrillBlock, 'moving'> | null;
+}
+
+/**
+ * Kairaajan askel: painallus liikkeessä jarruttaa ensin, pysähdyksissä kaira
+ * alkaa pyöriä kalastajan edessä, ja valmis avanto lisätään listaan. Avannon
+ * ääressä nappi laskee pilkin eikä kairaa.
+ */
+export function stepDriller(
+  d: Driller,
+  tube: TubeState,
+  facing: number,
+  holes: Vec2[],
+  isWater: (p: Vec2) => boolean,
+  s: DrillerInput,
+  dt: number,
+): DrillerResult {
+  const speed = Math.hypot(tube.vel.x, tube.vel.y);
+  const still = speed <= ICE.maxSpeed;
+  const spot = drillSpot(tube.pos, facing);
+  // Kesken jäänyt reikä jää taakse, kun kelkka lähtee liikkeelle tai kääntyy pois.
+  if (d.drill && (!still || distance(spot, d.drill.at) > ICE.holeReach / 2)) d.drill = null;
+  const inHand = s.ready && !(still && holeInReach(holes, tube.pos, facing));
+  if (inHand && s.pressed) d.stopping = true;
+  if (!inHand || !s.held) d.stopping = false;
+  let block: DrillerResult['block'] = null;
+  if (d.stopping && still) {
+    d.stopping = false;
+    const b = d.drill ? null : drillBlock(holes, spot, isWater, speed);
+    if (b && b !== 'moving') block = b;
+    else if (!b) {
+      d.drill ??= { at: spot, progress: 0 };
+      d.working = true;
+      // Kalastaja nousee kelkalta: viimeinenkin liuku pysähtyy avannon kohdalle.
+      tube = { ...tube, vel: { x: 0, y: 0 }, angVel: 0 };
+    }
+  }
+  if (!inHand || !s.held || !d.drill) d.working = false;
+  let hole: Vec2 | null = null;
+  if (d.working && d.drill) {
+    tube = { ...tube, stamina: stepDrill(d.drill, tube.stamina, dt) };
+    if (d.drill.progress >= 1) {
+      hole = addHole(holes, d.drill.at);
+      d.drill = null;
+      d.working = false;
+    }
+  }
+  return { tube, hole, block };
 }
 
 /**

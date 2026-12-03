@@ -31,7 +31,9 @@ import {
   drillSpook,
   drillSpot,
   holeInReach,
+  newDriller,
   stepDrill,
+  stepDriller,
   type Drill,
 } from './ice';
 
@@ -152,6 +154,80 @@ describe('avannot ja kairaus', () => {
     for (let i = 0; i <= ICE.maxHoles; i++) addHole(holes, { x: i * 2, y: 0 });
     expect(holes).toHaveLength(ICE.maxHoles);
     expect(holes[0]).toEqual({ x: 2, y: 0 });
+  });
+});
+
+describe('kairaajan tilakone (stepDriller)', () => {
+  const DT = 1 / 60;
+  const water = () => true;
+  const press = (pressed: boolean) => ({ held: true, pressed, ready: true });
+  const idle = { held: false, pressed: false, ready: true };
+
+  it('sama syöte antaa saman avannon selaimessa ja palvelimella', () => {
+    const run = () => {
+      const d = newDriller();
+      const holes: Vec2[] = [];
+      let tube = createTube({ x: 12.345, y: -6.789 }, 0.7);
+      let made: Vec2 | null = null;
+      for (let i = 0; i < 400 && !made; i++) {
+        const out = stepDriller(d, tube, tube.heading, holes, water, press(i === 0), DT);
+        tube = out.tube;
+        made = out.hole;
+      }
+      return { made, holes, stamina: tube.stamina };
+    };
+    const a = run();
+    expect(a.made).not.toBeNull();
+    expect(a.holes).toEqual([a.made]);
+    expect(a).toEqual(run());
+  });
+
+  it('pohjaan jäänyt nappi ei kairaa: tarvitaan uusi painallus', () => {
+    const d = newDriller();
+    const tube = createTube({ x: 0, y: 0 }, 0);
+    for (let i = 0; i < 30; i++) stepDriller(d, tube, 0, [], water, press(false), DT);
+    expect(d.drill).toBeNull();
+    stepDriller(d, tube, 0, [], water, press(true), DT);
+    expect(d.working).toBe(true);
+  });
+
+  it('kun kairata ei voi (pilkki vedessä, jäähy), nappi ei tee mitään', () => {
+    const d = newDriller();
+    const tube = createTube({ x: 0, y: 0 }, 0);
+    const busy = { held: true, pressed: true, ready: false };
+    for (let i = 0; i < 30; i++) stepDriller(d, tube, 0, [], water, busy, DT);
+    expect(d.drill).toBeNull();
+    expect(d.stopping).toBe(false);
+  });
+
+  it("liikkeessä painettu nappi odottaa pysähtymistä ja pysäyttää viimeisen liu'un", () => {
+    const d = newDriller();
+    const moving = { ...createTube({ x: 0, y: 0 }, 0), vel: { x: 2, y: 0 } };
+    stepDriller(d, moving, 0, [], water, press(true), DT);
+    expect(d.stopping).toBe(true);
+    expect(d.drill).toBeNull();
+    const slow = { ...moving, vel: { x: ICE.maxSpeed * 0.9, y: 0 } };
+    const out = stepDriller(d, slow, 0, [], water, press(false), DT);
+    expect(d.working).toBe(true);
+    expect(out.tube.vel).toEqual({ x: 0, y: 0 });
+    // Irrotus kesken jarrutuksen peruu kairauksen.
+    const e = newDriller();
+    stepDriller(e, moving, 0, [], water, press(true), DT);
+    stepDriller(e, moving, 0, [], water, idle, DT);
+    stepDriller(e, slow, 0, [], water, press(false), DT);
+    expect(e.drill).toBeNull();
+  });
+
+  it('maalle ei kairata, ja avannon ääressä nappi ei kairaa uutta', () => {
+    const tube = createTube({ x: 0, y: 0 }, 0);
+    const land = stepDriller(newDriller(), tube, 0, [], () => false, press(true), DT);
+    expect(land.block).toBe('land');
+    const d = newDriller();
+    const holes = [drillSpot(tube.pos, 0)];
+    const out = stepDriller(d, tube, 0, holes, water, press(true), DT);
+    expect(out.block).toBeNull();
+    expect(d.drill).toBeNull();
+    expect(holes).toHaveLength(1);
   });
 });
 

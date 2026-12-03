@@ -45,9 +45,10 @@ describe('validateSettingsPatch', () => {
     }
   });
 
-  it('vuodenaika vain pelattavista: talvi odottaa pilkkikautta (#427)', () => {
+  it('vuodenaika vain tunnetuista; talvi käy huoneeseenkin (#427, #140)', () => {
     expect(validateSettingsPatch({ season: 'autumn' }, 1)).toEqual({ season: 'autumn' });
-    for (const bad of ['winter', 'monsoon', 'toString', 1, null]) {
+    expect(validateSettingsPatch({ season: 'winter' }, 1)).toEqual({ season: 'winter' });
+    for (const bad of ['monsoon', 'toString', 1, null]) {
       expect(validateSettingsPatch({ season: bad }, 1)).toEqual({});
     }
   });

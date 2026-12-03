@@ -95,9 +95,11 @@ describe('haastelinkki (#413)', () => {
     const summer = encodeChallenge(challenge);
     expect(summer.split('.')[1]).toHaveLength(8);
     expect(decodeChallenge(summer, anyStart)?.settings.season).toBe('summer');
-    // Talvi ei ole vielä pelattavissa.
+    // Talven pilkkikisan (#140) voi haastaa; tuntematon kausi ei kelpaa.
     const parts = link.split('.');
     parts[1] = parts[1]!.slice(0, 8) + '3';
+    expect(decodeChallenge(parts.join('.'), anyStart)?.settings.season).toBe('winter');
+    parts[1] = parts[1]!.slice(0, 8) + '9';
     expect(decodeChallenge(parts.join('.'), anyStart)).toBeNull();
   });
 

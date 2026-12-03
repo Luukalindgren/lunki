@@ -2,6 +2,7 @@ import {
   BoatSeat,
   CRAFTS,
   NET_DT,
+  SLED_CRAFT,
   collideCraftWithShore,
   collideTubes,
   finishLaunch,
@@ -10,10 +11,12 @@ import {
   passengerInput,
   rowerInput,
   seatPos,
+  stepDriller,
   stepPlayerTube,
   wrapAngle,
   type CraftSpec,
   type DepthAt,
+  type Driller,
   type InputQueue,
   type TubeState,
   type Vec2,
@@ -39,6 +42,20 @@ export interface Sim {
   look?: number;
   /** Saa nousta maihin (#457): renkaalla, viehe sisällä, asiakas osaa rantautumisen. */
   canLand?: boolean;
+  /** Jäällä (#140): kulkupeli on potkukelkka ja iso nappi kairaa (`stepDriller`). */
+  driller?: Driller;
+  /** Kairan nappi oli pohjassa edellisellä syötteellä: uusi painallus on nouseva reuna. */
+  mainHeld?: boolean;
+  /** Pilkki on kädessä eikä jäähy estä kairaamista. */
+  canDrill?: boolean;
+}
+
+/** Jään säännöt palvelimen askeleelle (#140). */
+export interface IceRules {
+  /** Kisan avannot; valmistunut avanto lisätään listaan. */
+  holes: Vec2[];
+  /** Tällä askeleella valmistuneet avannot kairaajineen (sims-indeksi). */
+  drilled: { hole: Vec2; by: number }[];
 }
 
 export const FROZEN = { kick: 0, turn: 0, sprint: false, anchor: false };
@@ -52,17 +69,21 @@ export function rowerOf(sims: Iterable<Sim>, boat: number): Sim | null {
   return null;
 }
 
-/** Aluksen laji: veneen soutaja liikuttaa venettä, muut ovat renkaalla (tai kyydissä). */
+/**
+ * Aluksen laji: jäällä potkukelkka, avovedessä veneen soutaja liikuttaa
+ * venettä ja muut ovat renkaalla (tai kyydissä).
+ */
 export const craftOf = (sim: Sim): CraftSpec =>
-  sim.boat && !isPassenger(sim) ? CRAFTS.boat : CRAFTS.tube;
+  sim.driller ? SLED_CRAFT : sim.boat && !isPassenger(sim) ? CRAFTS.boat : CRAFTS.tube;
 
 /**
  * Yksi palvelimen askel: jokainen alus etenee yhdellä syötteellään
  * (tyhjällä jonolla odottaa; `frozen` = lähtölaskenta), sitten ratkaistaan
  * alusten väliset törmäykset. Veneessä (#263) soutaja liikuttaa venettä,
  * ja kyydissä olevat vain kääntyvät paikoillaan ja seuraavat venettä.
- * Renkaat ja veneet voivat olla samassa kisassa. Palauttaa muuttuneiden
- * indeksit.
+ * Renkaat ja veneet voivat olla samassa kisassa. Jäällä (`ice`, #140) iso
+ * nappi kairaa avannon samalla tilakoneella kuin kalastajan selaimessa.
+ * Palauttaa muuttuneiden indeksit.
  */
 export function stepSims(
   sims: Sim[],
@@ -72,6 +93,7 @@ export function stepSims(
   wind?: Vec2 | ((sim: Sim, index: number) => Vec2),
   /** Pohjan syvyys ankkurille (#355). */
   depthAt?: DepthAt,
+  ice?: IceRules,
 ): Set<number> {
   const moved = new Set<number>();
   // Veneiden suunta ennen askelta: kyytiläiset kääntyvät veneen mukana.
@@ -111,6 +133,28 @@ export function stepSims(
           depthAt,
           !!sim.canLand && !passenger,
         );
+    if (ice && sim.driller) {
+      // Lähtölaskennassa nappi ei kairaa. Painallus on pidon nouseva reuna kuten
+      // selaimessa: laskennan yli pohjassa pidetty nappi kairaa kisan alkaessa,
+      // vaikka palvelimen laskenta päättyisi askeleen selainta myöhemmin.
+      const held = !frozen && !!input.main;
+      // Käynnissä oleva kairaus jatkuu, vaikka kalastaja ehti jo laskea pilkin:
+      // viive tai hidas laite pitää selaimen askelia palvelinta edellä, ja oma
+      // avanto on siellä jo valmis. `canDrill` estää vain uuden aloituksen.
+      const ready = !frozen && (!!sim.canDrill || sim.driller.working);
+      const out = stepDriller(
+        sim.driller,
+        sim.tube,
+        sim.tube.heading,
+        ice.holes,
+        (p) => water.isWater(p),
+        { held, pressed: held && !sim.mainHeld, ready },
+        NET_DT,
+      );
+      sim.mainHeld = held;
+      sim.tube = out.tube;
+      if (out.hole) ice.drilled.push({ hole: out.hole, by: i });
+    }
     moved.add(i);
   });
   // Kyytiläisen tekemä viimeinen sarja laskee veneen vesille (#458).

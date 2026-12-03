@@ -1,17 +1,16 @@
 import {
   ICE,
-  addHole,
   distance,
-  drillBlock,
-  drillSpot,
   drillSpook,
   hasIce,
   holeInReach,
+  newDriller,
   seasonOf,
-  stepDrill,
+  stepDriller,
   type CompetitionSettings,
   type Drill,
   type DrillBlock,
+  type Driller,
   type FishPopulation,
   type FishingState,
   type LakeBottom,
@@ -39,6 +38,8 @@ export interface IceHost {
   tube: TubeState;
   /** Kalastajan katsesuunta (rad). */
   readonly facing: number;
+  /** Moninpeli: avannot tulevat palvelimelta (`syncHoles`). */
+  readonly sharedHoles: boolean;
 }
 
 /** Askeleen tilanne jäälle. */
@@ -56,6 +57,8 @@ const POSE_TIME = { sit: 0.45, drill: 0.4 } as const;
 const DRILL_SOUND = 5;
 /** Ohje kairaamisesta ja pilkin laskusta näytetään näin monta kertaa kisassa. */
 const TEACH = 2;
+/** Oma avanto odottaa palvelimen kuittausta enintään näin kauan (s). */
+const PENDING_SECONDS = 3;
 
 const BLOCKED: Record<Exclude<DrillBlock, 'moving'>, MsgKey> = {
   land: 'game.iceNoIce',
@@ -77,17 +80,44 @@ export class IceController {
   readonly active: boolean;
   /** Kisan avannot. */
   readonly holes: Vec2[] = [];
-  /** Kesken oleva kairaus; jää odottamaan, kun nappi päästetään, kunnes kelkka liikkuu. */
-  drill: Drill | null = null;
+  /** Kairaus: sama tilakone kuin palvelimella (`stepDriller`). */
+  private readonly driller: Driller = newDriller();
+  /** Avantojen lista muuttui: piirto päivittää avannot, kun luku vaihtuu. */
+  version = 0;
+  /** Omat avannot, joita palvelin ei ole vielä kuitannut (moninpeli). */
+  private pending: { hole: Vec2; at: number }[] = [];
+  private pendingShown = 0;
+  private synced: readonly Vec2[] | null = null;
+  private clock = 0;
   /** Avanto, jonka ääressä kalastaja on paikallaan; null, kun avantoa ei ole ulottuvilla. */
   hole: Vec2 | null = null;
+  /** Kesken oleva kairaus; jää odottamaan, kun nappi päästetään, kunnes kelkka liikkuu. */
+  get drill(): Drill | null {
+    return this.driller.drill;
+  }
+
   /** Kaira pyörii tällä askeleella. */
-  working = false;
+  get working(): boolean {
+    return this.driller.working;
+  }
+
   /**
    * Iso nappi painettiin liikkeessä ja on yhä pohjassa: kalastaja jarruttaa
    * kelkan pysähdyksiin, ja kairaus alkaa samalla painalluksella.
    */
-  stopping = false;
+  get stopping(): boolean {
+    return this.driller.stopping;
+  }
+
+  /**
+   * Oma avanto odottaa palvelimen kuittausta (moninpeli): iso nappi pidetään
+   * palvelimelle pohjassa, jotta sen kairaus ehtii valmiiksi, vaikka se olisi
+   * askeleen jäljessä.
+   */
+  get awaiting(): boolean {
+    return this.pending.length > 0;
+  }
+
   /** Kairan pyörimisaika (s) piirtoon. */
   turned = 0;
   /** Asento 0–1 ja edellisen askeleen arvo piirron liukua varten. */
@@ -147,59 +177,55 @@ export class IceController {
     this.prevDrillPose = this.drillPose;
     const host = this.host;
     if (!this.active || host.spectating) return;
-    const tube = host.tube;
     const f = host.fishing;
-    const speed = Math.hypot(tube.vel.x, tube.vel.y);
-    const still = speed <= ICE.maxSpeed;
-    const spot = drillSpot(tube.pos, host.facing);
+    const d = this.driller;
+    const wasWorking = d.working;
+    const out = stepDriller(
+      d,
+      host.tube,
+      host.facing,
+      this.holes,
+      (p) => host.water.isWater(p),
+      { held: s.held, pressed: s.pressed, ready: f.stage !== 'water' && !s.frozen },
+      dt,
+    );
+    host.tube = out.tube;
+    if (out.block) host.hud.showMessage(t(BLOCKED[out.block]), 2, 'info');
+    if (d.working || (wasWorking && out.hole)) this.turn(dt);
+    if (out.hole) this.finished(out.hole);
+    const tube = host.tube;
+    const still = Math.hypot(tube.vel.x, tube.vel.y) <= ICE.maxSpeed;
     this.hole = still ? holeInReach(this.holes, tube.pos, host.facing) : null;
-    // Kesken jäänyt reikä jää taakse, kun kelkka lähtee liikkeelle tai kääntyy pois.
-    if (this.drill && (!still || distance(spot, this.drill.at) > ICE.holeReach / 2))
-      this.drill = null;
-    const inHand = f.stage !== 'water' && !this.hole && !s.frozen;
-    if (inHand && s.pressed) this.stopping = true;
-    if (!inHand || !s.held) this.stopping = false;
-    if (this.stopping && still) {
-      this.stopping = false;
-      const block = this.drill
-        ? null
-        : drillBlock(this.holes, spot, (p) => host.water.isWater(p), speed);
-      if (block && block !== 'moving') host.hud.showMessage(t(BLOCKED[block]), 2, 'info');
-      else if (!block) {
-        this.drill ??= { at: spot, progress: 0 };
-        this.working = true;
-        // Kalastaja nousee kelkalta: viimeinenkin liuku pysähtyy avannon kohdalle.
-        host.tube = { ...tube, vel: { x: 0, y: 0 }, angVel: 0 };
-      }
-    }
-    if (!inHand || !s.held || !this.drill) this.working = false;
-    if (this.working && this.drill) this.turn(this.drill, dt);
     // Pilkki vedessä tai valmiina avannolla istutaan; kairalla ja potkiessa seistään.
-    const sitting = f.stage === 'water' || (this.hole !== null && !this.drill);
+    const sitting = f.stage === 'water' || (this.hole !== null && !d.drill);
     this.sit = approach(this.sit, sitting ? 1 : 0, dt / POSE_TIME.sit);
-    this.drillPose = approach(this.drillPose, this.drill ? 1 : 0, dt / POSE_TIME.drill);
+    this.drillPose = approach(this.drillPose, d.drill ? 1 : 0, dt / POSE_TIME.drill);
     const inWater = f.stage === 'water';
     if (inWater && !this.wasInWater) this.dropped++;
     this.wasInWater = inWater;
     this.text = s.frozen ? null : this.situation(still, inWater);
   }
 
-  /** Kairan kierros: edistyminen, kunto ja ääni; valmiina avanto listaan. */
-  private turn(drill: Drill, dt: number): void {
-    const host = this.host;
-    host.tube = { ...host.tube, stamina: stepDrill(drill, host.tube.stamina, dt) };
+  /** Kairan kierros: pyöriminen ja ääni. */
+  private turn(dt: number): void {
     this.turned += dt;
     this.soundTimer -= dt;
     if (this.soundTimer <= 0) {
       this.soundTimer = 1 / DRILL_SOUND;
-      host.sounds.play('drillTurn');
+      this.host.sounds.play('drillTurn');
     }
-    if (drill.progress < 1) return;
-    const hole = addHole(this.holes, drill.at);
-    this.drill = null;
-    this.working = false;
+  }
+
+  /**
+   * Avanto valmistui: ääni, ilmoitus ja matalassa säikähtävät kalat. `own`:
+   * avanto valmistui omassa selaimessa, eikä palvelin ole vielä kuitannut sitä.
+   */
+  private finished(hole: Vec2, own = true): void {
+    const host = this.host;
     this.hole = hole;
     this.drilled++;
+    this.version++;
+    if (own && host.sharedHoles) this.pending.push({ hole, at: this.clock });
     // Kairauksen painallus ei laske pilkkiä: lasku on oma painalluksensa.
     host.fishing.needRelease = true;
     host.sounds.play('holeDone');
@@ -217,6 +243,34 @@ export class IceController {
       2.5,
       'info',
     );
+  }
+
+  /**
+   * Moninpelissä avannot ovat palvelimen (#140): lista korvataan palvelimen
+   * avannoilla, ja oma juuri valmistunut avanto pysyy mukana, kunnes palvelin
+   * on kuitannut sen.
+   */
+  syncHoles(server: readonly Vec2[], dt: number): void {
+    this.clock += dt;
+    const known = (h: Vec2) => server.some((q) => distance(q, h) < ICE.holeGap);
+    this.pending = this.pending.filter(
+      (p) => this.clock - p.at < PENDING_SECONDS && !known(p.hole),
+    );
+    if (server === this.synced && this.pending.length === this.pendingShown) return;
+    this.synced = server;
+    this.pendingShown = this.pending.length;
+    this.holes.length = 0;
+    for (const h of server) this.holes.push({ x: h.x, y: h.y });
+    for (const p of this.pending) this.holes.push(p.hole);
+    this.version++;
+    // Palvelimen kairaus ehti valmiiksi ennen omaa: oma kairaus päättyy siihen.
+    const mine = this.driller.drill;
+    const done = mine && this.holes.find((h) => distance(h, mine.at) < ICE.holeGap);
+    if (done) {
+      this.driller.drill = null;
+      this.driller.working = false;
+      this.finished(done, false);
+    }
   }
 
   private situation(still: boolean, inWater: boolean): string | null {

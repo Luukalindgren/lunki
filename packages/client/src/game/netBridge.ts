@@ -6,6 +6,7 @@ import {
   removeCaughtFish,
   timeLeft,
   type CompetitionState,
+  type Crack,
   type FishPopulation,
   type FishingState,
   type LakeBottom,
@@ -69,6 +70,12 @@ export interface NetHost {
   resetFishing(): void;
   onStrike(pos: Vec2, hitMe: boolean): void;
   onCapsize(cause: 'wave'): void;
+  /** Jää paukahti (#140); `quiet` = railo oli auki jo liittyessä. */
+  onCrack(crack: Crack, quiet?: boolean): void;
+  /** Jää petti oman kelkan alta kohdassa `hole`. */
+  onIceFall(hole: Vec2): void;
+  /** Jää petti toisen kalastajan alta. */
+  onRemoteIceFall(hole: Vec2): void;
   startFlight(flight: SpoutFlight | null): void;
   showOwnBubble(content: BubbleContent): void;
   speakAt(id: VoiceId, speaker: string, at: Vec2): void;
@@ -159,7 +166,8 @@ export class NetBridge {
       }
       if (this.director) this.spectatorCatch(mark, player);
     };
-    net.world.onRemoteSplash = (pos) => host.sounds.playAt('lureSplash', pos);
+    net.world.onRemoteSplash = (pos, jig) =>
+      host.sounds.playAt(jig ? 'jigDrop' : 'lureSplash', pos);
     net.world.onUntangled = (m) => this.onUntangled(m, net.world.myId);
     net.world.onRecord = (m) => this.onRecord(m, net.world.myId);
     net.world.onRemoteCatch = (tag, angler) => {
@@ -179,6 +187,21 @@ export class NetBridge {
       if (!m.victims.includes(net.world.myId)) return;
       const f = m.flights?.find((x) => x.id === net.world.myId);
       host.startFlight(f ? { from: { x: f.fromX, y: f.fromY }, to: { x: f.toX, y: f.toY } } : null);
+    };
+    // Jään vaarat (#140) ratkaisee palvelin: railot ja jäihin putoamiset.
+    for (const c of net.world.cracks) host.onCrack(c, true);
+    net.world.onCrack = (c) => host.onCrack(c);
+    net.world.onIceFall = (m) => {
+      const ids = m.falls.map((f) => f.id);
+      this.direct('capsize', ids);
+      for (const f of m.falls) {
+        this.logCapsize({ x: f.x, y: f.y });
+        if (f.id === net.world.myId) host.onIceFall({ x: f.x, y: f.y });
+        else {
+          host.onRemoteIceFall({ x: f.x, y: f.y });
+          this.remoteView.plunge(f.id, { x: f.x, y: f.y });
+        }
+      }
     };
     net.world.onCastRejected = () => {
       host.resetFishing();
@@ -334,7 +357,12 @@ export class NetBridge {
   followedState(): string | null {
     const p = this.followed ? this.world.others().find((o) => o.id === this.followed) : undefined;
     return p
-      ? anglerState(p, this.remoteView.isSurfaced(p.id), this.remoteView.isFloatLying(p.id))
+      ? anglerState(
+          p,
+          this.remoteView.isSurfaced(p.id),
+          this.remoteView.isFloatLying(p.id),
+          this.remoteView.ice,
+        )
       : null;
   }
 

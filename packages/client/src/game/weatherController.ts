@@ -351,10 +351,14 @@ export class WeatherController {
     this.onIceFall(fall.hole);
   }
 
-  /** Jää paukahti: railo alkaa revetä varoitusajan päästä (moninpelissä palvelimen viesti). */
-  onCrack(crack: Crack): void {
+  /**
+   * Jää paukahti: railo alkaa revetä varoitusajan päästä (moninpelissä
+   * palvelimen viesti). `quiet`: railo oli auki jo kisaan liittyessä.
+   */
+  onCrack(crack: Crack, quiet = false): void {
     const host = this.host;
     this.cracks.push(crack);
+    if (quiet) return;
     host.sounds.playFrom('iceBoom', crack.at);
     const o = crackOffset(crack, host.tube.pos);
     const close = Math.abs(o.side) < CRACK_ALARM && o.along < crack.ahead + CRACK_ALARM;
@@ -373,6 +377,12 @@ export class WeatherController {
     this.plunge = hole;
     this.iceView.addPlunge(hole, this.host.competition.elapsed);
     this.onCapsize('ice');
+  }
+
+  /** Toinen kalastaja putosi jäihin (moninpeli): aukko näkyviin ja ääni suunnastaan. */
+  onRemoteIceFall(hole: Vec2): void {
+    this.iceView.addPlunge(hole, this.host.competition.elapsed);
+    this.host.sounds.playAt('iceFell', hole);
   }
 
   /** Lähin paukahtanut tai auki oleva railo: matka (m) ja suunta sen lähimpään kohtaan. */

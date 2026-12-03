@@ -118,6 +118,8 @@ export const PlayerState = schema(
     inflateSeed: t.uint32().default(0),
     /** Veneen vesillelasku täyttökisassa (#458, LaunchNet). */
     boatLaunch: LaunchState,
+    /** Kairaus jäällä (#140): 0 = ei kairaa, muuten edistyminen 0–1 + 1. */
+    drill: t.float32().default(0),
   },
   'PlayerState',
 );
@@ -193,6 +195,13 @@ export const DepartedState = schema(
 );
 export type DepartedState = SchemaType<typeof DepartedState>;
 
+/** Avanto jäässä (#140): kaikkien käytössä koko kisan. */
+export const HoleState = schema(
+  { x: t.float32().default(0), y: t.float32().default(0) },
+  'HoleState',
+);
+export type HoleState = SchemaType<typeof HoleState>;
+
 export const LunkiState = schema(
   {
     /** Huonekoodin tunnisteosa, esim. "4F7K". */
@@ -228,6 +237,8 @@ export const LunkiState = schema(
     waiting: t.map('boolean'),
     /** Pelaajien yhteysviive (sessionId → ms) aulaan (#575); asiakas mittaa itse. */
     pings: t.map('uint16'),
+    /** Kisan avannot (#140) kairausjärjestyksessä; tyhjä avovesikausina. */
+    holes: t.array(HoleState),
   },
   'LunkiState',
 );

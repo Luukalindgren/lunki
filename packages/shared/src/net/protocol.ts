@@ -14,7 +14,7 @@ export const ROOM_NAME = 'lunki';
  * uudelleen: asiakas ei lähetä vanhemmalle palvelimelle viestejä, joita se
  * ei tunne. Vanha palvelin ilman kenttää = 1.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 /** Chat tuli versiossa 2. */
 export const CHAT_PROTOCOL = 2;
 /** Maalle juuttuneen vieheen siiman katkaisu (ClientMsg.landCut) tuli versiossa 3. */
@@ -97,6 +97,14 @@ export const SURFACED_PROTOCOL = 18;
  * koho on aina pystyssä.
  */
 export const FLOAT_DEPTH_PROTOCOL = 19;
+
+/**
+ * Talvi ja pilkki (#140): kelkan fysiikka, kairaus (syötteen bitti 64 jäällä),
+ * `LunkiState.holes`, `PlayerState.drill`, ServerMsg.crack ja ServerMsg.iceFall
+ * tulivat versiossa 20. Vanha palvelin ei tunne jäätä, joten aula ei silloin
+ * tarjoa talvea, eikä vanha asiakas pääse talven huoneeseen.
+ */
+export const ICE_PROTOCOL = 20;
 
 /** Oletuspelaajamäärä huoneessa. Rakenne sallii isomman. */
 export const DEFAULT_MAX_PLAYERS = 8;
@@ -320,7 +328,16 @@ export const ServerMsg = {
   surfaced: 'surfaced',
   /** Muiden ongen kohon syvyys (FloatDepthMessage, #822). */
   floatDepth: 'floatDepth',
+  /** Jää paukahti ja railo repeää (Crack, #140); liittyvälle auki olevat railot. */
+  crack: 'crack',
+  /** Jää petti kalastajien alta (IceFallMessage, #140). */
+  iceFall: 'iceFall',
 } as const;
+
+/** Jäihin pudonneet: kuka ja missä aukko on (#140). */
+export interface IceFallMessage {
+  falls: { id: string; x: number; y: number }[];
+}
 
 /**
  * Ongen kohon syvyys (m) kalastajan sessionId:n mukaan (#822): liittyvälle

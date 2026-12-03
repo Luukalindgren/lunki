@@ -8,6 +8,7 @@ import {
   crackSpan,
   iceBreak,
   inCrack,
+  isCrack,
   nearestWeakIce,
   openCrack,
   planCracks,
@@ -148,5 +149,18 @@ describe('railot (#140)', () => {
     expect(inCrack(crack, 20, fall.out)).toBe(false);
     const other = iceBreak([], [crack], 20, { x: 20, y: -0.3 }, { x: 20, y: -0.3 })!;
     expect(other.out.y).toBeCloseTo(-(ICE_CRACK.width / 2 + ICE_BREAK.out));
+  });
+});
+
+describe('railo verkon yli (#140)', () => {
+  it('vain kokonainen railo kelpaa viestiksi', () => {
+    const crack = openCrack({ t: 60, seed: 5 }, [{ x: 0, y: 0 }], water, bounds);
+    expect(isCrack(crack)).toBe(true);
+    expect(isCrack(JSON.parse(JSON.stringify(crack)))).toBe(true);
+    expect(isCrack(null)).toBe(false);
+    expect(isCrack({ ...crack, at: null })).toBe(false);
+    expect(isCrack({ ...crack, dir: 'x' })).toBe(false);
+    expect(isCrack({ ...crack, until: Infinity })).toBe(false);
+    expect(isCrack({ ...crack, at: { x: 1 } })).toBe(false);
   });
 });

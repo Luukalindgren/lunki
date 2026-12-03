@@ -638,11 +638,28 @@ tehdä omaa pelitilaa.
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,
   normaalilla vain pilkistä kiinnostuneet ja realistisella pohja ja pilkki.
   Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`).
-- **Talvi on valittavissa vaiheittain** (`SeasonSpec.rooms`, `isRoomSeason`):
-  yksinpelissä heti, moninpelin aulassa vasta, kun avannot ja kairaus kulkevat
-  palvelimen kautta. Jäällä ei ole venettä, ankkuria, täyttökisaa, lintuja,
-  kalan merkkejä eikä yksinpelin botteja; koodi kysyy tätä `hasIce`-kutsulla
-  tai `IceController.active`ista eikä vertaa kautta itse.
+- **Moninpelissä jään säännöt ratkaisee palvelin samalla koodilla**
+  (protokolla 20, `ICE_PROTOCOL`, [moninpeli.md](moninpeli.md)). Kairaus on
+  jaettu tilakone `stepDriller` (`fishing/ice.ts`), jota ajavat selain
+  (`IceController`) ja palvelin (`stepSims`); iso nappi kulkee syötteen
+  bitissä `main`. Avannot ovat huoneen tilassa (`LunkiState.holes`) ja
+  kaikkien käytössä: selain näyttää palvelimen avannot ja oman juuri
+  valmistuneen, kunnes palvelin kuittaa sen (`IceController.syncHoles`).
+  Heikon jään ja railot ratkaisee palvelin (`ServerMsg.crack`,
+  `ServerMsg.iceFall`). Siimat eivät sotkeudu jäällä. Uusi jään sääntö
+  lisätään jaettuun koodiin, ei erikseen selaimeen ja palvelimelle.
+- **Muiden pelaajien talvihahmo on sama hahmo** (`RemotePlayersView.poseOnIce`,
+  `setSledFigure`, `poseSled`): kelkalla seisominen, kairaus
+  (`PlayerState.drill`), pilkillä istuminen ja jäihin vajoaminen piirretään
+  verkon tilasta, kala nousee avannosta ja väsytyksessä siima kulkee
+  avannosta alas. Katsojan silmin -kuvassa on sama hahmo ilman vartaloa
+  (`sledPoseOf`), ja tilarivi kertoo kairauksen ja pilkin vaiheen
+  (`anglerState(…, ice)`: "Pilkki · kairaa 60 %").
+- **Jäällä ei ole** venettä, ankkuria, täyttökisaa, lintuja, kalan merkkejä,
+  siimasotkuja eikä vielä botteja; koodi kysyy tätä `hasIce`-kutsulla tai
+  `IceController.active`ista eikä vertaa kautta itse. Vanhan palvelimen
+  aulassa Talvi ei ole valittavissa (`LobbyView.canIce`), eikä vanha asiakas
+  pääse talvihuoneeseen.
 
 ### Vesi (PR #339)
 

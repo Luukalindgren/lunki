@@ -21,8 +21,11 @@ export class IceHolesView {
   readonly group = new THREE.Group();
   private readonly water: THREE.InstancedMesh;
   private readonly slush: THREE.InstancedMesh;
-  /** Kesken oleva kairaus: sohjorengas kasvaa edistymisen mukana. */
-  private readonly pending: THREE.Mesh;
+  /** Kesken olevat kairaukset (oma ja muiden): sohjorengas kasvaa edistymisen mukana. */
+  private readonly pending: THREE.Mesh[] = [];
+  private readonly ring: THREE.BufferGeometry;
+  private readonly slushMat: THREE.Material;
+  /** Piirretty avantojen versio. */
   private shown = -1;
   private scale = NaN;
   private readonly m = new THREE.Matrix4();
@@ -49,43 +52,55 @@ export class IceHolesView {
       mesh.frustumCulled = false;
     }
     this.water.renderOrder = 1;
-    this.pending = new THREE.Mesh(ring, slushMat);
-    this.pending.rotation.x = -Math.PI / 2;
-    this.pending.visible = false;
-    this.group.add(this.slush, this.water, this.pending);
+    this.ring = ring;
+    this.slushMat = slushMat;
+    this.group.add(this.slush, this.water);
   }
 
   /**
-   * `holes` = kisan avannot, `drill` = kesken oleva kairaus, `metersPerPixel`
-   * = ylhäältä-näkymän mittakaava tai null järven tasolla.
+   * `holes` = kisan avannot ja `version` niiden muutoslaskuri, `drills` =
+   * kesken olevat kairaukset, `metersPerPixel` = ylhäältä-näkymän mittakaava
+   * tai null järven tasolla.
    */
   update(
     holes: readonly Vec2[],
-    drill: { at: Vec2; progress: number } | null,
+    version: number,
+    drills: readonly { at: Vec2; progress: number }[],
     metersPerPixel: number | null,
   ): void {
     const scale =
       metersPerPixel === null ? 1 : Math.max(1, (HOLE.minPx * metersPerPixel) / ICE.holeRadius);
-    if (holes.length !== this.shown || scale !== this.scale) {
-      this.shown = holes.length;
+    if (version !== this.shown || scale !== this.scale) {
+      this.shown = version;
       this.scale = scale;
       this.s.set(scale, scale, 1);
-      holes.forEach((h, i) => {
+      holes.slice(0, ICE.maxHoles).forEach((h, i) => {
         this.m.compose(this.v.set(h.x, HOLE.y, -h.y), this.q, this.s);
         this.slush.setMatrixAt(i, this.m);
         this.m.compose(this.v.set(h.x, HOLE.y + 0.004, -h.y), this.q, this.s);
         this.water.setMatrixAt(i, this.m);
       });
       for (const mesh of [this.slush, this.water]) {
-        mesh.count = holes.length;
+        mesh.count = Math.min(holes.length, ICE.maxHoles);
         mesh.instanceMatrix.needsUpdate = true;
       }
     }
-    this.pending.visible = drill !== null && drill.progress > 0;
-    if (drill) {
-      this.pending.position.set(drill.at.x, HOLE.y, -drill.at.y);
-      this.pending.scale.setScalar(scale * (0.35 + 0.65 * drill.progress));
+    let used = 0;
+    for (const drill of drills) {
+      if (drill.progress <= 0) continue;
+      let mesh = this.pending[used];
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.ring, this.slushMat);
+        mesh.rotation.x = -Math.PI / 2;
+        this.pending.push(mesh);
+        this.group.add(mesh);
+      }
+      used++;
+      mesh.visible = true;
+      mesh.position.set(drill.at.x, HOLE.y, -drill.at.y);
+      mesh.scale.setScalar(scale * (0.35 + 0.65 * drill.progress));
     }
+    for (let i = used; i < this.pending.length; i++) this.pending[i]!.visible = false;
   }
 
   dispose(): void {
