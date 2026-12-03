@@ -114,6 +114,11 @@ export const SOUNDS = {
   lineCutFree: { effect: 'lost' },
   finished: { effect: 'caught' },
   paddle: { effect: 'paddle' },
+  // Talvi ja pilkki (#140): potku jäällä, kairan rahina, valmis avanto ja pilkin lasku
+  sledKick: { effect: 'lineHiss' },
+  drillTurn: { effect: 'reelClick' },
+  holeDone: { effect: 'splash' },
+  jigDrop: { effect: 'plip' },
   // Sää
   thunder: { effect: (s, d) => s.thunder(d, d / LIGHTNING.soundSpeed) },
   lightningClose: { voice: 'lightning', rumble: 'slam' },

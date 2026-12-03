@@ -582,6 +582,36 @@ tehdä omaa pelitilaa.
 - Saalistahti tarkistetaan simulaatiolla `iceAngler.test.ts`
   (`simulateIceAngler`), kun pilkkien, lajien tai vaikeustasojen arvoja
   muutetaan.
+- **Kisassa jään osa on `IceController`** (`game/iceController.ts`): kisan
+  avannot, kairaus ja kalastajan asento (seisoo jalaksilla, kairaa kelkan
+  edessä, istuu pilkillä). Iso nappi on yksi tilannenappi kuten muillakin
+  tavoilla (`contextActions`, toiminnot `drill`, `jigDrop`, `jig`): liikkeessä
+  painettuna se jarruttaa kelkan ensin pysähdyksiin (`CraftHost.iceHold`) ja
+  kairaa sitten samalla painalluksella. Kairauksen edistyminen on
+  tilanneohjeen palkki, ei oma laatikko.
+- **Talven kalastaja on sama hahmo** (`game/sledFigure.ts`): `setSledFigure`
+  piilottaa renkaan osat ja lisää kelkan, kairan ja talvivaatteet, ja
+  `poseSled` asettaa asennon. Pelaajan värit siirtyvät: renkaan väri on
+  kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja
+  karvalakin. Kalastajan silmin piirretään sama hahmo ilman vartaloa
+  (`showSledBody`), joten kelkka, kaira ja avanto ovat samat joka näkymässä.
+  Uusi talven varuste lisätään tähän hahmoon eikä omaksi mallikseen.
+- **Jää on vesivarjostimen haara** (`uIce`, `world/lakeMesh.ts`): lumi, kinokset
+  ja paljaan jään laikut samassa pinnassa, ilman aaltoja ja kimallusta.
+  Retrossa lumi ottaa valosta vain kirkkauden, koska lämmin valo pyöristyisi
+  paletissa hiekan väriin. Avannot piirtää `game/iceHolesView.ts` yhdellä
+  piirtokutsulla, ja ylhäältä avanto on vähintään muutaman kuvapisteen
+  kokoinen kuten vieheen merkki.
+- **Avannon näyttö on vieheluotain** (`LureSonarFrame.jig`): poikkileikkaus
+  on avannon kohdalta, avanto keskellä. Avut ovat tasoittain
+  (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,
+  normaalilla vain pilkistä kiinnostuneet ja realistisella pohja ja pilkki.
+  Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`).
+- **Talvi on valittavissa vaiheittain** (`SeasonSpec.rooms`, `isRoomSeason`):
+  yksinpelissä heti, moninpelin aulassa vasta, kun avannot ja kairaus kulkevat
+  palvelimen kautta. Jäällä ei ole venettä, ankkuria, täyttökisaa, lintuja,
+  kalan merkkejä eikä yksinpelin botteja; koodi kysyy tätä `hasIce`-kutsulla
+  tai `IceController.active`ista eikä vertaa kautta itse.
 
 ### Vesi (PR #339)
 

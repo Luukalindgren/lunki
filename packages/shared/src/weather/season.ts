@@ -28,8 +28,13 @@ export interface SeasonSpec {
   startHour: Record<TimeOfDay, number>;
   /** Pintaveden lämpö (°C), Etelä-Suomen järvien likiarvo. */
   water: number;
-  /** Pelattavissa; talvi odottaa pilkkikautta. */
+  /** Pelattavissa. */
   available: boolean;
+  /**
+   * Valittavissa moninpelin aulassa. Talvi (#140) on ensin kokeiltavana
+   * yksinpelissä: avannot ja kelkat tulevat palvelimelle myöhemmin.
+   */
+  rooms: boolean;
   /** Järvi on jäässä (#140): potkukelkka, avannot ja pilkki. */
   ice: boolean;
 }
@@ -41,6 +46,7 @@ export const SEASONS: Record<Season, SeasonSpec> = {
     startHour: { morning: 4.15, day: 14.5, evening: 19.5, night: 23.25 },
     water: 7,
     available: true,
+    rooms: true,
     ice: false,
   },
   // 1.7.: yötön yö, aurinko 3.56–23.00 eikä laske yöllä kuin 6° horisontin alle.
@@ -49,6 +55,7 @@ export const SEASONS: Record<Season, SeasonSpec> = {
     startHour: { morning: 2.9, day: 14.5, evening: 20.75, night: 23.5 },
     water: 20,
     available: true,
+    rooms: true,
     ice: false,
   },
   // 1.10.: ruska, aurinko 7.27–18.59 ja korkeimmillaan 26°.
@@ -57,14 +64,17 @@ export const SEASONS: Record<Season, SeasonSpec> = {
     startHour: { morning: 6.5, day: 13.5, evening: 16.75, night: 21 },
     water: 10,
     available: true,
+    rooms: true,
     ice: false,
   },
-  // Paikka pilkkikaudelle: helmikuun puoliväli jäällä.
+  // 15.2.: sydäntalvi, järvi jäässä ja lumen peitossa. Kello on kesäaikaa kuten
+  // muillakin kausilla: aurinko 9.15–18.05 ja korkeimmillaan 16°.
   winter: {
     dayOfYear: 46,
-    startHour: { morning: 7, day: 12.5, evening: 15.5, night: 19 },
+    startHour: { morning: 8.25, day: 13, evening: 16, night: 19.75 },
     water: 1,
-    available: false,
+    available: true,
+    rooms: false,
     ice: true,
   },
 };
@@ -77,8 +87,11 @@ export const isSeason = (v: unknown): v is Season =>
 /** Onko järvi jäässä tällä kaudella (#140). */
 export const hasIce = (season: Season): boolean => SEASONS[season].ice;
 
-/** Kelpaako kausi kisaan (talvi ei vielä). */
+/** Kelpaako kausi kisaan. */
 export const isPlayableSeason = (v: unknown): v is Season => isSeason(v) && SEASONS[v].available;
+
+/** Kelpaako kausi moninpelin huoneeseen (talvi ei vielä, #140). */
+export const isRoomSeason = (v: unknown): v is Season => isPlayableSeason(v) && SEASONS[v].rooms;
 
 /** Kisan kausi asetuksista: puuttuva tai keskeneräinen kausi on kesä. */
 export const seasonOf = (s: { season?: unknown }): Season =>

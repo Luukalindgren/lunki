@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEASONS, SEASON_IDS, isPlayableSeason, isSeason, seasonOf } from './season';
+import { SEASONS, SEASON_IDS, isPlayableSeason, isRoomSeason, isSeason, seasonOf } from './season';
 import {
   START_HOUR,
   TIME_OF_DAY_IDS,
@@ -105,7 +105,8 @@ describe('aurinko ja kuu Lunkinjärvellä', () => {
       const sun = (h: number) => deg(sunAt(h, season).elevation);
       expect(sun(start.morning)).toBeLessThan(0);
       expect(sun(start.morning)).toBeGreaterThan(-9);
-      expect(sun(start.day)).toBeGreaterThan(25);
+      // Sydäntalven aurinko jää matalalle (#140).
+      expect(sun(start.day)).toBeGreaterThan(season === 'winter' ? 14 : 25);
       expect(sun(start.evening)).toBeGreaterThan(5);
       expect(sun(start.evening)).toBeLessThan(20);
       expect(sun(start.night)).toBeLessThan(0);
@@ -148,12 +149,15 @@ it('tunnistaa kelvolliset arvot', () => {
   expect(isTimeOfDay('toString')).toBe(false);
 });
 
-it('talvi on kausi, mutta ei vielä pelattava', () => {
+it('talvi on pelattava kausi, moninpelin huoneessa ei vielä (#140)', () => {
   for (const s of SEASON_IDS) expect(isSeason(s)).toBe(true);
   expect(isSeason('toString')).toBe(false);
   expect(isPlayableSeason('autumn')).toBe(true);
-  expect(isPlayableSeason('winter')).toBe(false);
-  expect(seasonOf({ season: 'winter' })).toBe('summer');
+  expect(isPlayableSeason('winter')).toBe(true);
+  expect(isRoomSeason('autumn')).toBe(true);
+  expect(isRoomSeason('winter')).toBe(false);
+  expect(seasonOf({ season: 'winter' })).toBe('winter');
+  expect(seasonOf({ season: 'monsoon' })).toBe('summer');
   expect(seasonOf({})).toBe('summer');
   expect(seasonOf({ season: 'spring' })).toBe('spring');
 });

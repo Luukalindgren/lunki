@@ -91,5 +91,27 @@ export const SEASON_COLORS: Record<Season, SeasonColors> = {
     reedsTop: ['#e0cf9c', '#b99a68', '#8a6a42', '#f6d04d'],
   },
   // Pilkkikauteen asti kesän värit (talvi ei ole vielä valittavissa).
-  winter: SUMMER,
+  winter: {
+    areas: {
+      forest: 0x8fa397,
+      water: 0xd3dee6,
+      field: 0xe6edf2,
+      residential: 0xcfd6dc,
+      wetland: 0xdfe6ea,
+      reeds: 0xe6dfc0,
+      scrub: 0xcdd6d2,
+      beach: 0xe9eef2,
+      bare: 0xd6dde2,
+    },
+    ground: 0xc9d3d0,
+    island: 0xb7c5bd,
+    treeLine: { dark: 0x24452c, mid: 0x6a8478, birch: 0x8a7f78 },
+    spruce: ['#e4ecf0', '#24452c'],
+    pine: ['#b9c9c0', '#2a5030'],
+    birchLeaf: (r) => (r < 0.3 ? '#e4ecf0' : r < 0.7 ? '#5e432b' : '#8a7a6a'),
+    birchGap: 0.72,
+    reed: (r) => (r < 0.6 ? '#e0cf9c' : '#b99a68'),
+    freshReeds: 0,
+    reedsTop: ['#e0cf9c', '#b99a68', '#8a6a42', '#f2ecd2'],
+  },
 };

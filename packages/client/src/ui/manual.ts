@@ -2,6 +2,8 @@ import {
   COLD_WATER,
   DIFFICULTIES,
   FLY_CAST,
+  ICE,
+  ICE_ROD,
   POLE,
   LINES,
   RODS,
@@ -21,7 +23,8 @@ import { shortDecimal, t, type MsgKey } from '../i18n';
  * näyttävät kosketuksella napit, koneella näppäimet ja peliohjaimella sen
  * napit, ja vaikeustasoa koskevat luvut luetaan `DIFFICULTIES`-taulukosta.
  */
-export type ManualSection = 'start' | 'move' | 'spin' | 'fly' | 'pole' | 'weather' | 'multiplayer';
+export type ManualSection =
+  'start' | 'move' | 'spin' | 'fly' | 'pole' | 'ice' | 'weather' | 'multiplayer';
 
 export const MANUAL_SECTIONS: readonly ManualSection[] = [
   'start',
@@ -29,6 +32,7 @@ export const MANUAL_SECTIONS: readonly ManualSection[] = [
   'spin',
   'fly',
   'pole',
+  'ice',
   'weather',
   'multiplayer',
 ];
@@ -172,6 +176,22 @@ const TOPICS: Record<ManualSection, readonly Topic[]> = {
       vars: () => ({ line: POLE.line }),
     },
   ],
+  // Pilkki (#140): talvella potkukelkka, kaira ja avanto.
+  ice: [
+    { title: 'manual.ice.sled', text: 'manual.ice.sledText' },
+    {
+      title: 'manual.ice.hole',
+      text: 'manual.ice.holeText',
+      vars: () => ({ s: ICE.drillTime, shallow: shortDecimal(ICE.spookDepth) }),
+    },
+    {
+      title: 'manual.ice.jig',
+      text: 'manual.ice.jigText',
+      vars: () => ({ off: pct(ICE_ROD.offBottom), step: pct(ICE_ROD.depthStep) }),
+    },
+    { title: 'manual.ice.find', text: 'manual.ice.findText' },
+    { title: 'manual.ice.fight', text: 'manual.ice.fightText' },
+  ],
   weather: [
     {
       title: 'manual.weather.sky',
@@ -185,6 +205,7 @@ const TOPICS: Record<ManualSection, readonly Topic[]> = {
         spring: SEASONS.spring.water,
         summer: SEASONS.summer.water,
         autumn: SEASONS.autumn.water,
+        winter: SEASONS.winter.water,
         cold: COLD_WATER.below,
       }),
     },

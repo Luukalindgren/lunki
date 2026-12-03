@@ -1,4 +1,4 @@
-import { isFly, isPole, type FishingState } from '@lunki/shared';
+import { isFly, isIce, isPole, type FishingState } from '@lunki/shared';
 import type { PadKind } from '../engine/gamepad';
 import type { Input } from '../engine/input';
 import { hasKey, t, type MsgKey } from '../i18n';
@@ -225,6 +225,28 @@ export const CONTROLS = {
     keys: ['KeyE'],
     touch: 'touch.floatDeeper',
     title: 'touch.floatDeeperTitle',
+    pad: [DPAD.up],
+  },
+  // Pilkki (#140).
+  /**
+   * Jäällä pääkonteksti on sama nappi kuin heitto ja kelaus: pysähdyksissä se
+   * kairaa avannon (pito), avannolla laskee pilkin ja vedessä nykäisee pilkkiä
+   * (lyhyt painallus; tärpissä vastaisku) tai kelaa ylös (pito).
+   */
+  drill: { keys: ['Space'], touch: 'touch.drill', title: 'touch.drillTitle', pad: PAD_MAIN },
+  jigDrop: { keys: ['Space'], touch: 'touch.jigDrop', title: 'touch.jigDropTitle', pad: PAD_MAIN },
+  jig: { keys: ['Space'], touch: 'touch.jig', title: 'touch.jigTitle', pad: PAD_MAIN },
+  /** Pilkin syvyys jarrun näppäimillä, kun kalaa ei ole kiinni. */
+  jigShallower: {
+    keys: ['KeyQ'],
+    touch: 'touch.jigShallower',
+    title: 'touch.jigShallowerTitle',
+    pad: [DPAD.down],
+  },
+  jigDeeper: {
+    keys: ['KeyE'],
+    touch: 'touch.jigDeeper',
+    title: 'touch.jigDeeperTitle',
     pad: [DPAD.up],
   },
   reelSlack: {
@@ -480,6 +502,8 @@ export class Controls {
 
 /** Ison napin toiminto maalla (#457). */
 export type ShoreMain = 'pump' | 'bail' | 'pickUp' | 'putDown' | 'board';
+/** Ison napin toiminto jäällä, kun pilkki on kädessä (#140). */
+export type IceMain = 'drill' | 'jigDrop';
 
 /**
  * Tilannenappien toiminnot kosketuksella: iso nappi, perhon siimanappi ja
@@ -490,7 +514,17 @@ export interface ContextActions {
    * Iso punainen nappi: HEITÄ, KELAA, VETO, ongella NOSTA, nostossa
    * NOSTA/HAAVI ja maalla PUMPPAA/OTA/LASKE/KYYTIIN.
    */
-  main: 'castForward' | 'reel' | 'strip' | 'haul' | 'poleLift' | 'land' | 'landNet' | ShoreMain;
+  main:
+    | 'castForward'
+    | 'reel'
+    | 'strip'
+    | 'haul'
+    | 'poleLift'
+    | 'land'
+    | 'landNet'
+    | 'jig'
+    | IceMain
+    | ShoreMain;
   /** Perhon nappi: SIIMA heitossa, NOSTA vedestä ja tärpissä, KELALLE kalan kanssa. */
   line: 'lineGrip' | 'lift' | 'reelSlack';
   /** KATKO, heiton aikana PERU, virvelin vapaalla vieheellä ja tärpissä NYKÄISE. */
@@ -508,7 +542,18 @@ export function contextActions(
   tangled = false,
   /** Maalla (#457): pääkonteksti renkaalle; null = maalla, mutta rengas ei ulotu. */
   shore?: ShoreMain | null,
+  /** Jäällä (#140) pilkki kädessä: kairaus tai lasku avantoon. */
+  ice: IceMain = 'drill',
 ): ContextActions {
+  if (isIce(f.tackle) && !shore) {
+    const hooked = f.hookedId !== null;
+    return {
+      main: f.landing ? 'land' : f.stage === 'water' ? 'jig' : ice,
+      line: 'lineGrip',
+      // Pilkki vedessä: PERU kelaa sen pois avannosta. Kala kiinni: KATKO.
+      tool: f.stage === 'water' && !hooked ? 'cancel' : 'cut',
+    };
+  }
   const fly = isFly(f.tackle);
   const inHand = fly && !f.onReel;
   const casting = f.stage === 'casting';

@@ -4,6 +4,7 @@ import {
   CRANK_DEPTH_IDS,
   FLIES,
   FLY_IDS,
+  ICE_LURE_IDS,
   JIG_WEIGHTS,
   LURES,
   LURE_IDS,
@@ -138,6 +139,8 @@ export function saveTackleBox(box: TackleBox): void {
 export function boxTackles(t: Tackle, box: TackleBox): Tackle[] {
   // Ongen syötit (#570) ovat aina mukana: mato ja toukka.
   if (t.method === 'pole') return BAIT_IDS.map((bait) => ({ ...t, bait }));
+  // Pilkit (#140) ovat kaikki mukana pilkkirasiassa.
+  if (t.method === 'ice') return ICE_LURE_IDS.map((iceLure) => ({ ...t, iceLure }));
   return t.method === 'fly'
     ? box.flies.map((fly) => ({ ...t, fly }))
     : box.lures.map((slot) => withSlot(t, slot));
@@ -147,6 +150,7 @@ export function boxTackles(t: Tackle, box: TackleBox): Tackle[] {
 export function currentSlot(t: Tackle, box: TackleBox): number {
   if (t.method === 'fly') return box.flies.indexOf(t.fly);
   if (t.method === 'pole') return BAIT_IDS.indexOf(t.bait);
+  if (t.method === 'ice') return ICE_LURE_IDS.indexOf(t.iceLure);
   const here = slotOf(t);
   return box.lures.findIndex((s) => sameSlot(s, here));
 }
@@ -172,6 +176,8 @@ export function loseFromBox(
 ): { box: TackleBox; next: Tackle | null; left: number } {
   // Syöttiä on rasiassa riittämiin, eikä koho jää pohjaan kuten viehe.
   if (t.method === 'pole') return { box, next: null, left: BAIT_IDS.length };
+  // Pilkkirasia ei ole pakin lokeroita: pilkit pysyvät mukana.
+  if (t.method === 'ice') return { box, next: null, left: ICE_LURE_IDS.length };
   const i = currentSlot(t, box);
   const fly = t.method === 'fly';
   const count = fly ? box.flies.length : box.lures.length;

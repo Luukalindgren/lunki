@@ -5,12 +5,14 @@ import {
   FLY,
   POLE,
   FLY_CAST,
+  ICE_ROD,
   REEL,
   breakingStrength,
   distance,
   fishConditions,
   clampFloatDepth,
   isFly,
+  isIce,
   isPole,
   lureInfo,
   recordCatch,
@@ -69,7 +71,7 @@ import type { RaceLog } from './raceLog';
 import { catchJoy, isRaceBest, JOY_SOUNDS } from './catchJoy';
 import { addJournalEntry, loadJournal } from './journal';
 import { baitKey, type Bait } from './raceStatus';
-import { rigChanges, saveTackle, type RigKey } from './tackle';
+import { loadTackle, rigChanges, saveTackle, type RigKey } from './tackle';
 import { slotOf } from './tackleBox';
 import type { TopDownCamera } from './topDownCamera';
 import type { FishShadow } from '../world/fishShadow';
@@ -120,6 +122,8 @@ export interface FishingHost {
   readonly wind: Vec2;
   /** Käsimerkki käynnissä: käsi on varattu. */
   readonly emoteActive: boolean;
+  /** Jää (#140): avanto, jonka ääressä kalastaja on; avovedessä `active` on false. */
+  readonly ice: { readonly active: boolean; readonly hole: Vec2 | null };
   /** Kisan viehepakki: realistisella menetetty viehe poistuu siitä (#365). */
   readonly lurePicker: { lost(tk: Tackle): string | null };
   readonly onSoloCatch: ((entry: Omit<RecordEntry, 'date' | 'at' | 'angler'>) => void) | null;
@@ -203,6 +207,7 @@ export class FishingController {
       bottomTypeAt: (p) => host.bottom.bottomTypeAt(p),
       reedsAt: (p) => host.water.reedsAt(p) !== null,
       wind: host.wind,
+      ...(host.ice.active && { hole: host.ice.hole }),
       fish: {
         pop: host.fish,
         diff: DIFFICULTIES[host.settings.difficulty],
@@ -228,9 +233,11 @@ export class FishingController {
           ? t('game.rigLater')
           : isFly(tk)
             ? t('game.flyLater', { fly: baitName(tk) })
-            : isPole(tk)
-              ? t('game.baitLater')
-              : t('game.lureLater', { lure: baitName(tk) }),
+            : isIce(tk)
+              ? t('game.jigLater', { jig: baitName(tk) })
+              : isPole(tk)
+                ? t('game.baitLater')
+                : t('game.lureLater', { lure: baitName(tk) }),
         1.5,
         'info',
       );
@@ -262,12 +269,15 @@ export class FishingController {
     // Takaa-näkymässä (#691) sormen veto on kameran: perho heitetään rytmissä napista.
     const swipes = touch && !orbitCamera();
     this.collectSwipe(swipes);
-    const castHeld =
-      this.castControl.castHeld(f.stage, {
-        mouse: c.isDown('pointer'),
-        key: c.isDown('castForward'),
-      }) &&
-      (!flyCasting || f.stage === 'charging');
+    // Pilkki (#140) lasketaan avantoon samalla napilla, jolla se nykäistään ja kelataan.
+    const iceGear = isIce(f.tackle);
+    const castHeld = iceGear
+      ? reelHeld
+      : this.castControl.castHeld(f.stage, {
+          mouse: c.isDown('pointer'),
+          key: c.isDown('castForward'),
+        }) &&
+        (!flyCasting || f.stage === 'charging');
     const canCast = !frozen && !capsized && timeOut === 0 && !host.emoteActive && !tangled;
     let startFlyCast = false;
     if (flyCasting && canCast) {
@@ -355,8 +365,21 @@ export class FishingController {
     const simple = simpleControls();
     // Ongessa (#570) ei ole kelaa: sama nappi nostaa vapaa, ja Q/E säätävät kohon syvyyttä.
     const pole = isPole(f.tackle);
-    this.cranking = !pole && !flyHand && !frozen && lureOut && reelHeld;
+    // Pilkillä lyhyt painallus on nykäisy: kampi pyörii vasta pidossa tai kala kiinni.
+    this.cranking =
+      !pole &&
+      !flyHand &&
+      !frozen &&
+      lureOut &&
+      reelHeld &&
+      (!iceGear || f.hookedId !== null || f.charge >= ICE_ROD.holdTime);
     if (pole && !simple) this.readFloatDepth();
+    // Pilkin syvyys jarrun näppäimillä, kun kalaa ei ole kiinni.
+    const jigFree = iceGear && f.hookedId === null;
+    const jigDepth =
+      jigFree && !simple
+        ? (c.wasPressed('jigDeeper') ? 1 : 0) - (c.wasPressed('jigShallower') ? 1 : 0)
+        : 0;
     const world = {
       isWater: (p: Vec2) => host.water.isWater(p),
       depthAt: (p: Vec2) => host.bottom.depthAt(p),
@@ -389,10 +412,18 @@ export class FishingController {
               cancel: c.isDown('cancel') || (f.stage === 'charging' && c.isDown('cancelCharge')),
               // Yksinkertaisella ohjauksella (#638) kelalla on yksi nopeus (3, #653) eikä jarrua säädetä.
               dragDelta:
-                simple || pole
+                simple || pole || jigFree
                   ? 0
                   : (c.wasPressed('dragMore') ? 1 : 0) - (c.wasPressed('dragLess') ? 1 : 0),
-              ...(simple ? (f.gear === SIMPLE_GEAR ? {} : { gear: SIMPLE_GEAR }) : this.readGear()),
+              // Pilkkivavan kelalla on yksi nopeus; pikakelaus on pilkin nosto pois ({cancel}).
+              ...(iceGear
+                ? {}
+                : simple
+                  ? f.gear === SIMPLE_GEAR
+                    ? {}
+                    : { gear: SIMPLE_GEAR }
+                  : this.readGear()),
+              ...(jigDepth !== 0 && { jigDepth }),
               ...(this.pendingTackle ? { tackle: this.pendingTackle } : {}),
               cut: c.wasPressed('cut'),
               // Yksinkertaisella ohjauksella kelaus on myös ison kalan vastaisku (#653).
@@ -415,8 +446,11 @@ export class FishingController {
     if (f.stage !== 'casting') input.unlockPointer();
     this.rod.onEvents(events, f, fly?.rodLift === true);
     this.handleEvents(events, fishEvents.follow !== undefined, reeling, dt);
-    host.fishShadow.update(host.fish.fish, host.tube.pos);
-    host.fishSigns.update(host.fish, conditions, host.tube.pos, host.settings.difficulty, dt);
+    // Jään alla kalojen varjot ja pinnan merkit eivät näy (#140).
+    if (!host.ice.active) {
+      host.fishShadow.update(host.fish.fish, host.tube.pos);
+      host.fishSigns.update(host.fish, conditions, host.tube.pos, host.settings.difficulty, dt);
+    }
     if (fishEvents.shadow !== undefined) host.hud.showMessage(t('game.bigShadow'), 2.5);
     if (fishEvents.spooked !== undefined) host.hud.showMessage(t('game.spooked'), 2.5);
     return { lineHand: fly?.lineHand ?? false };
@@ -521,15 +555,24 @@ export class FishingController {
       hookedId === null ? null : (host.fish.fish.find((x) => x.id === hookedId) ?? null),
     );
     host.guide.onEvents(events, isFly(host.fishing.tackle));
+    const iceGear = isIce(host.fishing.tackle);
     if (events.cast !== undefined) {
       this.strikeDepth = null;
-      sounds.play('cast', events.cast);
+      // Pilkki lasketaan avantoon: heiton viuhahdusta ei ole.
+      if (!iceGear) sounds.play('cast', events.cast);
       this.quietSpot.cast(host.tube.pos);
     }
     if (follow || events.strike) this.quietSpot.noticed();
     if (events.home && this.quietSpot.home())
-      hud.showMessage(controlText(host.inBoat ? 'game.quietBoat' : 'game.quiet'), 4, 'info');
-    if (events.splash) {
+      hud.showMessage(
+        controlText(iceGear ? 'game.quietIce' : host.inBoat ? 'game.quietBoat' : 'game.quiet'),
+        4,
+        'info',
+      );
+    if (events.splash && iceGear) {
+      // Pilkki molskahtaa avantoon: pieni loiske, ei renkaita jäälle.
+      sounds.play('jigDrop');
+    } else if (events.splash) {
       // Perho laskeutuu pienellä roiskeella, popperi isommalla (#236).
       const tk = host.fishing.tackle;
       const big = !isFly(tk) || tk.fly === 'popper';
@@ -588,7 +631,7 @@ export class FishingController {
     }
     if (events.surfaced) {
       sounds.play('surfaced');
-      host.fishingView.startSplash(host.fishing.lure, 0.6);
+      host.fishingView.startSplash(host.fishing.lure, iceGear ? 0.2 : 0.6);
       // Muut piirtävät saman kalan pintaan ja nostoon (#813).
       const f = host.fishing.hookedId;
       const fish = f !== null ? host.fish.fish.find((x) => x.id === f) : undefined;
@@ -596,7 +639,7 @@ export class FishingController {
     }
     if (events.lunged) {
       sounds.play('lunged');
-      host.fishingView.startSplash(host.fishing.lure, 1.2);
+      host.fishingView.startSplash(host.fishing.lure, iceGear ? 0.3 : 1.2);
     }
     if (events.escaped) {
       sounds.play('escaped');
@@ -604,7 +647,9 @@ export class FishingController {
     }
     if (events.tackleChanged) {
       this.pendingTackle = null;
-      saveTackle(host.fishing.tackle);
+      // Jäällä kalastustapa on kauden pilkki: avoveden tapa säilyy profiilissa.
+      const stored = host.fishing.tackle;
+      saveTackle(isIce(stored) ? { ...stored, method: loadTackle().method } : stored);
       net?.sendTackle(host.fishing.tackle);
       const tk = host.fishing.tackle;
       const before = this.tackleBefore;
@@ -615,9 +660,14 @@ export class FishingController {
         hud.showMessage(
           isFly(tk)
             ? t('game.flyChanged', { fly: baitName(tk) })
-            : isPole(tk)
-              ? t('game.baitChanged', { bait: baitName(tk), depth: floatDepthText(tk.floatDepth) })
-              : t('game.lureChanged', { lure: baitName(tk) }),
+            : isIce(tk)
+              ? t('game.jigChanged', { jig: baitName(tk) })
+              : isPole(tk)
+                ? t('game.baitChanged', {
+                    bait: baitName(tk),
+                    depth: floatDepthText(tk.floatDepth),
+                  })
+                : t('game.lureChanged', { lure: baitName(tk) }),
           1.5,
           'info',
           { icon: lureImage(tackleArt(tk), 'calc(var(--u) * 1.5)') },
@@ -742,7 +792,13 @@ export class FishingController {
     }
     if (record) {
       const gear = host.fishing.tackle;
-      const bait = isFly(gear) ? gear.fly : isPole(gear) ? gear.bait : slotOf(gear);
+      const bait = isFly(gear)
+        ? gear.fly
+        : isPole(gear)
+          ? gear.bait
+          : isIce(gear)
+            ? gear.iceLure
+            : slotOf(gear);
       this.baits.set(baitKey(record), bait);
       addJournalEntry({
         species: record.species,
@@ -758,7 +814,7 @@ export class FishingController {
       });
     }
     this.strikeDepth = null;
-    host.fishingView.startSplash(host.fishing.lure);
+    host.fishingView.startSplash(host.fishing.lure, isIce(host.fishing.tackle) ? 0.3 : 1);
     const catches = host.competition.catches;
     const length = lengthText(caught.species, caught.weight);
     const note =

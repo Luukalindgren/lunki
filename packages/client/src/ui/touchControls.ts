@@ -49,6 +49,7 @@ export class TouchControls {
   /** Jarrun napit; ongella (#570) niiden paikalla ovat kohon syvyyden napit. */
   private readonly dragButtons: HTMLButtonElement[];
   private readonly floatButtons: HTMLButtonElement[];
+  private readonly jigButtons: HTMLButtonElement[];
   /** KAM: ruudukossa, yksinkertaisella ohjauksella työkalupinossa tauon alla. */
   private readonly camButton: HTMLButtonElement;
   private readonly helpButton: HTMLButtonElement;
@@ -128,7 +129,8 @@ export class TouchControls {
     emoteButton.classList.add('touch-emote');
     this.dragButtons = [this.tap('dragLess'), this.tap('dragMore')];
     this.floatButtons = [this.tap('floatShallower'), this.tap('floatDeeper')];
-    for (const b of this.floatButtons) b.hidden = true;
+    this.jigButtons = [this.tap('jigShallower'), this.tap('jigDeeper')];
+    for (const b of [...this.floatButtons, ...this.jigButtons]) b.hidden = true;
     const grid = div('touch-grid');
     grid.append(
       this.hold('lure'),
@@ -139,6 +141,7 @@ export class TouchControls {
       emoteButton,
       ...this.dragButtons,
       ...this.floatButtons,
+      ...this.jigButtons,
       this.gearButton,
       this.lineButton.b,
       this.toolButton.b,
@@ -238,10 +241,15 @@ export class TouchControls {
       this.method = method;
       const fly = method === 'fly';
       const pole = method === 'pole';
+      // Jäällä (#140) ei ankkuroida eikä vaihdeta kalastustapaa, pilkkivavan
+      // kelalla on yksi nopeus, ja jarrun paikalla ovat pilkin syvyyden napit.
+      const ice = method === 'ice';
+      this.root.classList.toggle('on-ice', ice);
       this.lineButton.b.hidden = !fly;
-      this.gearButton.hidden = fly || pole;
-      for (const b of this.dragButtons) b.hidden = pole;
+      this.gearButton.hidden = fly || pole || ice;
+      for (const b of this.dragButtons) b.hidden = pole || ice;
       for (const b of this.floatButtons) b.hidden = !pole;
+      for (const b of this.jigButtons) b.hidden = !ice;
       this.paintMethod();
     }
     this.mainButton.set(context.main);

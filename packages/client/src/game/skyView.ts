@@ -434,7 +434,28 @@ function seasonLooks(season: Season): [number, Look][] {
       [24, dark],
     ];
   }
-  // 1.7. (myös talvi pilkkikauteen asti): aurinko 3.56–23.00, yötön yö.
+  if (season === 'winter') {
+    // 15.2.: aurinko 9.15–18.05 (kesäaikaa kuten muillakin kausilla) ja
+    // korkeimmillaan 16°. Valo on koko päivän matalaa ja kylmää, ja lumi
+    // heijastaa sen: päivä on kirkas, mutta sävy on sinertävä.
+    const t = tinted([0.94, 1, 1.1], 0.8);
+    const dark = t(DARK_NIGHT);
+    const day = t(blend(DAY, GOLDEN, 0.12), { clouds: 0.25, horizon: 0xdcebf4, fog: [500, 2600] });
+    return [
+      [0, dark],
+      [7.7, dark],
+      [8.5, t(DAWN, { mist: 0.2 })],
+      [9.3, t(SUNRISE, { mist: 0.1 })],
+      [10.7, day],
+      [16.5, day],
+      [17.2, t(GOLDEN)],
+      [18, t(SUNSET)],
+      [18.8, t(DUSK)],
+      [19.5, dark],
+      [24, dark],
+    ];
+  }
+  // 1.7.: aurinko 3.56–23.00, yötön yö.
   const t = tinted([1.05, 1.02, 0.93], 1.15);
   const night = t(WHITE_NIGHT);
   const day = t(DAY, { clouds: 0.5 });

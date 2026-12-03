@@ -1207,7 +1207,7 @@ startLoop({
     if (game && stepping) game.update(dt);
     if (game) {
       touch?.update(
-        contextActions(game.fishing, game.flyRhythm, game.tangled, game.shoreMain),
+        contextActions(game.fishing, game.flyRhythm, game.tangled, game.shoreMain, game.ice.main),
         game.fishing.tackle.method,
         game.fishing.gear,
       );

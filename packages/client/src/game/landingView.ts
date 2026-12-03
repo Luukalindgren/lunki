@@ -27,6 +27,8 @@ export interface LandedFishPose {
 const LIFT_TIME: Record<Landed['by'], number> = { swing: 0.7, hand: 1.1, net: 1.4 };
 /** Noston kesto (s): punnituskortti odottaa, että kala on kalastajan edessä. */
 export const liftTime = (by: Landed['by']): number => LIFT_TIME[by];
+/** Avannosta (#140) näkyy tämä osuus kalan pituudesta ennen nostoa. */
+const HOLE_SHOWS = 0.4;
 /** Haavi kalan alle tämän osuuden ajasta, sitten nosto. */
 const NET_DIP = 0.35;
 /** Kala näkyy vielä hetken kalastajan edessä ennen punnitusta (s). */
@@ -117,6 +119,7 @@ export class LandingView {
     tip: THREE.Vector3,
     tube: Vec2,
     heading: number,
+    hole: Vec2 | null = null,
   ): void {
     const t = now();
     const front = (d: number, h: number) =>
@@ -178,8 +181,15 @@ export class LandingView {
     }
 
     if (!surfaced) return;
-    // Nostovaihe: väsynyt kala kyljellään pinnassa, iso kala haavi valmiina.
     const wiggle = Math.sin(t * 9) * 0.12;
+    if (hole) {
+      // Avannolla (#140) kalan pää nousee avannosta; loppu on jään alla.
+      const { w } = this.size(surfaced.species, surfaced.weight);
+      const at = toWorld(hole, w * (0.5 - HOLE_SHOWS));
+      this.showFish(surfaced.species, surfaced.weight, at, this.pov ? 1 : 0, wiggle, heading);
+      return;
+    }
+    // Nostovaihe: väsynyt kala kyljellään pinnassa, iso kala haavi valmiina.
     this.showFish(
       surfaced.species,
       surfaced.weight,

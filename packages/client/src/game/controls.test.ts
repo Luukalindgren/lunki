@@ -206,6 +206,27 @@ describe('tilannenapit kosketuksella', () => {
     expect(contextActions(spin({ stage: 'water', onLand: true }), false).tool).toBe('cut');
   });
 
+  it('pilkki (#140): KAIRAA tai LASKE, vedessä NYKÄISE ja kala avannolla NOSTA', () => {
+    const ice = (s: Partial<FishingState> = {}) =>
+      spin({ ...s, tackle: { ...DEFAULT_TACKLE, method: 'ice' } });
+    // Ilman avantoa iso nappi kairaa, avannon ääressä laskee pilkin.
+    expect(contextActions(ice(), false).main).toBe('drill');
+    expect(contextActions(ice(), false, false, undefined, 'jigDrop').main).toBe('jigDrop');
+    // Pilkki vedessä: sama nappi nykäisee ja kelaa, ja työkalunappi kelaa pilkin pois.
+    expect(contextActions(ice({ stage: 'water' }), false)).toEqual({
+      main: 'jig',
+      line: 'lineGrip',
+      tool: 'cancel',
+    });
+    expect(contextActions(ice({ stage: 'water', hookedId: 1 }), false).tool).toBe('cut');
+    expect(
+      contextActions(
+        ice({ stage: 'water', hookedId: 1, landing: { age: 0, net: false, lunge: 0 } }),
+        false,
+      ).main,
+    ).toBe('land');
+  });
+
   it('onki (#570): HEITÄ, vedessä NOSTA, eikä NYKÄISE-nappia', () => {
     const pole = (s: Partial<FishingState> = {}) =>
       spin({ ...s, tackle: { ...DEFAULT_TACKLE, method: 'pole' } });

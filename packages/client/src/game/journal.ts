@@ -1,11 +1,13 @@
 import {
   BAITS,
   FLIES,
+  ICE_LURES,
   isPlayableSeason,
   SPECIES,
   type Season,
   type BaitId,
   type FlyId,
+  type IceLureId,
   type Sky,
   type SpeciesId,
   type TimeOfDay,
@@ -22,7 +24,7 @@ import { parseSlot, sameSlot, type LureSlot } from './tackleBox';
 export interface JournalEntry {
   species: SpeciesId;
   weight: number;
-  /** Viehe säätöineen, perho tai ongen syötti (#570). */
+  /** Viehe säätöineen, perho, ongen syötti (#570) tai pilkki (#140). */
   bait: JournalBait;
   sky: Sky;
   timeOfDay: TimeOfDay;
@@ -51,13 +53,15 @@ export type DepthBand = 0 | 1 | 2 | 3 | 4;
 export const depthBand = (depth: number) =>
   DEPTH_BANDS.filter((edge) => depth >= edge).length as DepthBand;
 
-export type JournalBait = LureSlot | FlyId | BaitId;
+export type JournalBait = LureSlot | FlyId | BaitId | IceLureId;
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 function parseBait(v: unknown): JournalBait | null {
   if (typeof v === 'string')
-    return Object.hasOwn(FLIES, v) || Object.hasOwn(BAITS, v) ? (v as FlyId | BaitId) : null;
+    return Object.hasOwn(FLIES, v) || Object.hasOwn(BAITS, v) || Object.hasOwn(ICE_LURES, v)
+      ? (v as FlyId | BaitId | IceLureId)
+      : null;
   return parseSlot(v);
 }
 

@@ -45,9 +45,9 @@ describe('yksinpelin saaliin tarkistus', () => {
     });
   });
 
-  it('vuodenaika tallentuu, talvi ja tuntematon jätetään pois (#427)', () => {
+  it('vuodenaika tallentuu, tuntematon jätetään pois (#427, #140)', () => {
     expect(parseSoloRecord({ ...valid, season: 'spring' }, now)?.season).toBe('spring');
-    expect(parseSoloRecord({ ...valid, season: 'winter' }, now)?.season).toBeUndefined();
+    expect(parseSoloRecord({ ...valid, season: 'winter' }, now)?.season).toBe('winter');
     expect(parseSoloRecord({ ...valid, season: 'x' }, now)?.season).toBeUndefined();
   });
 

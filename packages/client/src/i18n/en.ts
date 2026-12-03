@@ -251,7 +251,11 @@ export const en: Record<keyof typeof fi, string> = {
   'settings.timeOfDay': 'Time of day',
   'settings.season': 'Season',
   'settings.seasonHint':
-    'Spring is early May, summer the nightless nights of early July and autumn the October foliage. Winter comes later with ice fishing.',
+    'Spring is early May, summer the nightless nights of early July, autumn the October foliage and winter mid-February on the ice.',
+  'settings.seasonRoomHint':
+    'Spring is early May, summer the nightless nights of early July and autumn the October foliage. Winter ice fishing is single player only for now and comes to multiplayer later.',
+  'settings.winterHint':
+    'Winter is mid-February: the lake is frozen, you travel on a kicksled and fish with a jig through a hole you drill yourself. Winter is a solo trial for now: bots, multiplayer, weak ice and snowfall come later.',
   'settings.weather': 'Weather',
   'settings.lightning': 'Lightning',
   'settings.capsize': 'Capsizing',
@@ -342,6 +346,9 @@ export const en: Record<keyof typeof fi, string> = {
   'tackle.beginner': 'Beginner tackle',
   'tackle.lureInRace':
     'In the competition your lures are in the box: {lure} switches to the next, and holding {lure} opens the quick menu. {method} switches between spinning and fly.',
+  'tackle.iceLure': 'Winter jig',
+  'tackle.iceHint':
+    'In winter you fish through a hole with an ice rod, on the same line and leader as the spinning rod. In the competition {lure} changes the jig.',
   'box.title': 'Tackle box',
   'box.flyTitle': 'Fly box',
   'box.count': '{n}/{max}',
@@ -841,13 +848,18 @@ export const en: Record<keyof typeof fi, string> = {
     '{poleLift} = strike when the float goes under, otherwise lift the float out · {floatShallower}/{floatDeeper} = float depth',
   'help.poleFight':
     'Fish on: hold {poleLift} = rod up, release = let the fish pull · {back} = kick away',
+  'help.sledMove': '{forward} = kick the sled · {back} = brake and back up',
+  'help.sledTurn': '{turn} = turn · {sprint} = hard kicks (tiring)',
+  'help.shortSledMove': '{forward} = kick · {back} = brake · {turn} = turn',
   'help.iceDrill':
-    '{castForward} when stopped = drill a hole · at a hole = lower the jig near the bottom',
+    'Hold {drill} = stop and drill a hole · {jigDrop} at a hole = lower the jig near the bottom',
   'help.iceJig':
-    'Jig in the water: tap {reel} = lift (on a bite: set the hook) · hold = reel up · {cancel} = jig out',
-  'help.iceFight': 'Fish on: hold {reel} = reel · at the hole a new press lifts the fish',
-  'help.shortIceDrill': '{castForward} = drill a hole and lower the jig',
-  'help.shortIceJig': 'Tap {reel} = lift · fish on: hold it down',
+    'Jig in the water: tap {jig} = lift (on a bite: set the hook) · hold = reel up · {cancel} = jig out',
+  'help.iceFight': 'Fish on: hold {jig} = reel · at the hole a new press lifts the fish',
+  'help.iceTools':
+    '{lure} = change jig (hold: box) · {jigShallower}/{jigDeeper} = jig depth · {sonar} = finder · {lureSonar} = depth',
+  'help.shortIceDrill': 'Hold {drill} = drill a hole · {jigDrop} = lower the jig',
+  'help.shortIceJig': 'Tap {jig} = lift · fish on: hold it down',
   'help.shortMove': '{forward}/{back} = kick · {turn} = turn',
   'help.shortCast': 'Hold and release {castForward} = cast',
   'help.shortReel': 'Hold {pointer|reel} = reel',
@@ -946,6 +958,7 @@ export const en: Record<keyof typeof fi, string> = {
   'lureSonar.snag': 'Snagged on the bottom!',
   'lureSonar.fouled': 'Weed on the lure',
   'lureSonar.baitDepth': 'Bait\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
+  'lureSonar.jigDepth': 'Jig\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
   'lureSonar.depth': 'Lure\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
 
   // --- Touch controls ---
@@ -993,9 +1006,20 @@ export const en: Record<keyof typeof fi, string> = {
   'touch.floatShallowerTitle': 'Float shallower',
   'touch.floatDeeper': 'FLOAT+',
   'touch.floatDeeperTitle': 'Float deeper',
+  'touch.jigShallower': 'UP',
+  'touch.jigShallowerTitle': 'Jig shallower',
+  'touch.jigDeeper': 'DOWN',
+  'touch.jigDeeperTitle': 'Jig deeper',
   'touch.poleLift': 'LIFT',
   'touch.poleLiftTitle':
     'Lift the rod: strike on a take, otherwise lift the float out, hold while playing a fish',
+  // Ice fishing (#140): the same big button drills, drops the jig and jigs it.
+  'touch.drill': 'DRILL',
+  'touch.drillTitle': 'Drill a hole: hold until it is through',
+  'touch.jigDrop': 'DROP',
+  'touch.jigDropTitle': 'Drop the jig down the hole to just above the bottom',
+  'touch.jig': 'JIG',
+  'touch.jigTitle': 'A short press jigs the lure (sets the hook on a bite), holding reels up',
   'touch.strip': 'STRIP',
   'touch.stripTitle': 'Strip line (haul while casting)',
   'touch.emote': 'EMO',
@@ -1087,6 +1111,7 @@ export const en: Record<keyof typeof fi, string> = {
   'game.barLeft': 'Left',
   'game.barRight': 'Right',
   'game.barFloor': 'Seat',
+  'game.barHole': 'Hole',
   'game.barBow': 'Bow',
   'game.barStern': 'Stern',
   'game.bailScoop': 'Bail {bail}: {part}',
@@ -1141,12 +1166,31 @@ export const en: Record<keyof typeof fi, string> = {
   'game.fastGear': 'fast',
   'game.baitDepth': 'Bait {m} m',
   'game.lureDepth': 'Lure {m} m',
+  'game.jigDepth': 'Jig {m} m',
+  'game.jigLine': 'Depth {m} m',
+  'game.iceDrag': 'Drag {kg} kg',
   'game.bottom': 'Bottom {m} m',
   'game.catches': 'Catch {n} pcs  {total}',
   'game.waves': ' · waves {m} m',
   'game.lightningRisk': ' · lightning risk!',
   'game.noWind': 'no wind',
   'game.quiet': 'Quiet here – kick somewhere else, {sonar} shows the fish',
+  'game.quietIce': 'Quiet here – drill a new hole further away, {sonar} shows the fish',
+  // Ice and holes (#140).
+  'game.iceNoIce': 'This is land: drill on the lake ice',
+  'game.iceHoleNear': 'There is already a hole right here',
+  'game.iceHoleDone': 'Hole through · {m} m of water',
+  'game.iceHoleSpooked':
+    'Hole through · {m} m of water · drilling spooked the fish in the shallows',
+  'game.iceDrilling': 'Drilling a hole',
+  'game.iceDrillResume': 'Hold {drill} = keep drilling',
+  'game.iceDrillHint': 'Hold {drill} = drill a hole',
+  'game.iceDropHint': '{jigDrop} = drop the jig down the hole',
+  'game.methodIce': 'On the ice you fish with a jig',
+  'game.jigSimple':
+    'With simple controls the jig is the vertical jig. Switch the control style in Settings to use the others.',
+  'game.jigLater': '{jig} goes on once the jig is up from the hole',
+  'game.jigChanged': 'Jig: {jig}',
   'game.quietBoat': 'Quiet here – row somewhere else, {sonar} shows the fish',
   'game.strike': 'Bite!',
   'game.strikeBig': 'Heavy bite – twitch ({twitch})!',
@@ -1158,6 +1202,7 @@ export const en: Record<keyof typeof fi, string> = {
   'game.jumped': 'The fish jumps – keep the line tight!',
   'game.escaped': 'The fish got off – keep the line tight',
   'game.landHand': 'Fish at the surface! {land} = lift it aboard',
+  'game.landIce': 'Fish at the hole! {land} = lift it onto the ice',
   'game.landNet': 'Big fish at the surface! {landNet} = net it',
   'game.lunge': 'The fish lunges! Don’t lift now',
   'game.lureChanged': 'Lure: {lure}',
@@ -1303,6 +1348,7 @@ export const en: Record<keyof typeof fi, string> = {
   'manual.section.spin': 'Spinning',
   'manual.section.fly': 'Fly',
   'manual.section.pole': 'Pole',
+  'manual.section.ice': 'Ice fishing',
   'manual.section.weather': 'Weather',
   'manual.section.multiplayer': 'Multiplayer',
   'manual.move.tube': 'Float tube',
@@ -1380,12 +1426,27 @@ export const en: Record<keyof typeof fi, string> = {
   'manual.pole.fight': 'Fight and landing',
   'manual.pole.fightText':
     '{poleLift} held = pole up: the line shortens and the fish comes closer. A big fish can still pull, and a tight line can snap.\nLet go and the pole lowers, so the fish can take at most {line} m of line. It works like a drag.\nKick backwards if the fish takes too much. At the end, with a short line, the pole goes upright and brings the fish in front of your tube. Land a fish at the surface as with spinning.',
+  'manual.ice.sled': 'Kicksled',
+  'manual.ice.sledText':
+    'In winter the lake is frozen and covered in snow, and everyone has a kicksled. The method is ice fishing; spinning, fly and pole wait for summer.\n{forward} = kick. The sled runs the way it points and glides a long way between kicks. {turn} = turn, {back} = brake.\nYour colours carry over: the tube colour is the sled, the fins are the boots and mittens, and the shirt is the winter suit and fur hat.',
+  'manual.ice.hole': 'The hole',
+  'manual.ice.holeText':
+    'Hold {drill} = drill a hole in front of the sled. If the sled is still gliding, the same press brakes it first.\nDrilling takes about {s} seconds and costs stamina; it is slower when you are tired. If you let go, the hole stays unfinished and the same button carries on.\nHoles last the whole competition, and you can return to a finished one: stop with the hole in front of the sled.\nIn water shallower than {shallow} m the auger scares nearby fish for a while.',
+  'manual.ice.jig': 'Jigging',
+  'manual.ice.jigText':
+    '{jigDrop} at a hole = lower the jig. It sinks to {off} cm above the bottom.\n{jig} briefly = twitch. A twitch draws fish in and they mostly bite in the pause after it: twitch, wait a moment and twitch again. A jig that has hung still for long is ignored.\n{jigShallower}/{jigDeeper} = jig up or down {step} cm at a time. Holding {jig} reels the jig up, and {cancel} lifts it out of the hole.\n{lure} = change the jig. The vertical jig is an all-rounder for perch, the balance jig is for big perch and predators, and the mormyshka with a maggot is for roach, bream and wary fish.',
+  'manual.ice.find': 'Finding fish',
+  'manual.ice.findText':
+    'Under the ice fish cannot see you, but they notice the jig only from close by. You find fish by drilling: if nothing happens at a hole, move on and drill a new one.\nThe sonar ({sonar}) shows fish under the sled through the ice. The hole display ({lureSonar}) shows the bottom and the jig; on Easy it also shows fish swimming near the hole and on Normal the ones interested in the jig.\nA fish thrashing under the hole quiets nearby fish for a while, so even a good hole runs dry.',
+  'manual.ice.fight': 'Bite, fight and landing',
+  'manual.ice.fightText':
+    'On a bite, {jig} briefly = set the hook. A fish struck too late gets away.\nFish on: hold {jig} = reel. The line runs straight down under the hole, and the drag gives line when the fish pulls. A thin line snaps if you force a pulling fish.\nWhen the head of the fish is in the hole, {land} lifts it onto the ice.',
   'manual.weather.sky': 'Weather',
   'manual.weather.skyText':
     'The weather changes during the competition according to the chosen weather level: calm, windy, rain, thunder or storm. The weather and wind show under the timer.\nRain and thunder arrive as a front from upwind: a dark wall of cloud rises on the horizon about {front} minutes ahead and closes in. Distant lightning flickers under a thunder front, and its rumble comes from that direction. The rain starts when the front reaches you.\nOn Easy and Normal the change is also announced in text: the sky darkens, the wind picks up or thunder rumbles far away. On Realistic you only see it in the sky and hear the rumble.\nWind bends casts and raises bigger waves on open water than in a cove.',
   'manual.weather.season': 'Seasons',
   'manual.weather.seasonText':
-    'The season is picked in the competition settings: spring, summer or autumn. Winter arrives with ice fishing.\nIn spring (water {spring} °C) the leaves are just opening, fish move shallow near the shore, pike are lively and the birds sing. Windy and rainy.\nIn summer (water {summer} °C) the night stays light. Warm surface water drives cool-water fish deep: big pike lurk on the drop-off edge, trout swim deep near the bottom and burbot are sluggish. Only in summer can thunder spawn a waterspout.\nIn autumn (water {autumn} °C) the day is short and the night dark. Fish feed up for winter and big pike roam, but roach and perch stay deeper. Storms are more common.\nOn a clear spring or autumn night the northern lights may dance in the northern sky.\nIn cold water, below {cold} °C, a capsize keeps you out longer. The season shows in the catch details and the catch journal.',
+    'The season is picked in the competition settings: spring, summer, autumn or winter.\nIn spring (water {spring} °C) the leaves are just opening, fish move shallow near the shore, pike are lively and the birds sing. Windy and rainy.\nIn summer (water {summer} °C) the night stays light. Warm surface water drives cool-water fish deep: big pike lurk on the drop-off edge, trout swim deep near the bottom and burbot are sluggish. Only in summer can thunder spawn a waterspout.\nIn autumn (water {autumn} °C) the day is short and the night dark. Fish feed up for winter and big pike roam, but roach and perch stay deeper. Storms are more common.\nIn winter (water {winter} °C) the lake is frozen: you travel by kicksled and fish through a hole in the ice (see Ice fishing). The day is short and the sun low, and there is no thunder.\nOn a clear spring or autumn night the northern lights may dance in the northern sky.\nIn cold water, below {cold} °C, a capsize keeps you out longer. The season shows in the catch details and the catch journal.',
   'manual.weather.lightning': 'Thunder and lightning',
   'manual.weather.lightningText':
     'Lightning only strikes an angler with the rod up: lure in flight or in the water, or a fish on. With the lure on the reel you are safe.\nThe risk is highest on open water and lowest near the shore.\nA hit burns the line through, and then the competition penalty follows.',

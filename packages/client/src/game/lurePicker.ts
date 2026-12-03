@@ -2,6 +2,7 @@ import { simpleControls } from './controlStyle';
 import {
   OPEN_WATER_METHODS,
   isFly,
+  isIce,
   isPole,
   type Difficulty,
   type FishingState,
@@ -49,8 +50,9 @@ export interface LurePickerHost {
  * Kisassa pakkia ei muokata; se laitetaan kuntoon päävalikon Varusteissa (#383).
  * Kalastustapa vaihdetaan omasta pikavalikosta (M tai VAPA): virveli tai perho.
  */
-/** Yksinkertaisen ohjauksen ainoa viehe (#653). */
+/** Yksinkertaisen ohjauksen ainoa viehe (#653) ja jäällä ainoa pilkki (#140). */
 const SIMPLE_LURE = 'spinner';
+const SIMPLE_JIG = 'vertical';
 
 export class LurePicker {
   box: TackleBox = loadTackleBox();
@@ -98,14 +100,21 @@ export class LurePicker {
     const simple = simpleControls();
     // Vieheenä on aina lippa (#653): yleispätevin viehe, eikä valittavaa ole.
     const tk = this.host.tackle;
-    if (simple && (isFly(tk) || tk.lure !== SIMPLE_LURE) && this.host.fishing.stage === 'idle')
+    // Jäällä (#140) kalastustapa on pilkki: R vaihtaa pilkkiä, eikä tapaa vaihdeta.
+    const ice = isIce(tk);
+    const idle = this.host.fishing.stage === 'idle';
+    if (simple && ice && tk.iceLure !== SIMPLE_JIG && idle)
+      this.host.setTackle({ ...tk, iceLure: SIMPLE_JIG });
+    if (simple && !ice && (isFly(tk) || tk.lure !== SIMPLE_LURE) && idle)
       this.host.setTackle({ ...tk, method: 'spin', lure: SIMPLE_LURE });
     if (simple && c.wasPressed('lure')) {
       this.close();
-      this.host.hud.showMessage(t('game.lureSimple'), 2.5, 'info');
+      this.host.hud.showMessage(t(ice ? 'game.jigSimple' : 'game.lureSimple'), 2.5, 'info');
       return;
     }
-    if (c.wasPressed('method') && simple) {
+    if (c.wasPressed('method') && ice) {
+      this.host.hud.showMessage(t('game.methodIce'), 2.5, 'info');
+    } else if (c.wasPressed('method') && simple) {
       this.host.hud.showMessage(t('game.methodSimple'), 2.5, 'info');
     } else if (c.wasPressed('method')) {
       if (this.methodMenu?.open) this.methodMenu.close();
@@ -197,7 +206,7 @@ export class LurePicker {
    */
   lost(tk: Tackle): string | null {
     // Ongen syöttejä riittää aina (#570): uusi mato pujotetaan koukkuun.
-    if (!this.realistic || isPole(tk)) return null;
+    if (!this.realistic || isPole(tk) || isIce(tk)) return null;
     const { box, next, left } = loseFromBox(tk, this.box);
     if (!next) return currentSlot(tk, this.box) >= 0 ? t('box.lastLure') : null;
     this.box = box;
