@@ -1,8 +1,10 @@
 import {
   LIGHTNING,
   OUT_OF_RACE,
+  hasIce,
   isUntimed,
   penaltyOutcome,
+  seasonOf,
   type CompetitionSettings,
   type CompetitionState,
   type Penalty,
@@ -122,7 +124,14 @@ export class Penalties {
       ...(flying
         ? [{ label: t('game.flying') }]
         : this.capsizeLeft > 0
-          ? [{ label: t('game.capsizedUpright'), seconds: this.capsizeLeft }]
+          ? [
+              {
+                label: t(
+                  hasIce(seasonOf(this.settings)) ? 'game.iceClimb' : 'game.capsizedUpright',
+                ),
+                seconds: this.capsizeLeft,
+              },
+            ]
           : []),
       ...(timeOut === Infinity
         ? [{ label: t('game.penaltyOut') }]

@@ -112,6 +112,8 @@ export const fi = {
   'sky.rain': 'Sade',
   'sky.thunder': 'Ukkonen',
   'sky.storm': 'Myrsky',
+  'sky.snow.rain': 'Lumisade',
+  'sky.snow.storm': 'Lumimyrsky',
   'timeOfDay.morning': 'Aamu',
   'timeOfDay.day': 'Päivä',
   'timeOfDay.evening': 'Ilta',
@@ -260,10 +262,13 @@ export const fi = {
   'settings.seasonRoomHint':
     'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talven pilkkikisa on vasta yksinpelissä ja tulee moninpeliin myöhemmin.',
   'settings.winterHint':
-    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Talvi on vasta kokeiltavana yksinpelissä: botit, moninpeli, heikko jää ja lumisade tulevat myöhemmin.',
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Talvi on vasta kokeiltavana yksinpelissä: botit ja moninpeli tulevat myöhemmin.',
   'settings.weather': 'Sää',
   'settings.lightning': 'Salama',
   'settings.capsize': 'Kaatuminen',
+  'settings.capsizeIce': 'Jäihin putoaminen',
+  'settings.hazardHintIce':
+    'Heikko jää näkyy tummana, märkänä laikkuna ja ritisee, kun sitä lähestyy: sen päällä jää pettää. Kovimmilla säätasoilla jäähän repeää railoja. Aina tyyni -säällä jää kantaa kaikkialla.',
   'settings.lightningCapsize': 'Salama / kaatuminen',
   'settings.land': 'Heitto maalle',
   'settings.hazardHint':
@@ -1165,6 +1170,7 @@ export const fi = {
   'game.tired': 'Puuskutat! Lepää hetki, niin jaksat taas',
   'game.flying': 'Lennät trombin mukana!',
   'game.capsizedUpright': 'Kumossa! Pystyyn',
+  'game.iceClimb': 'Jäissä! Ylös',
   'game.tangleStatus': 'Sotkussa: {name} · {pct} %',
   'game.line': 'Siimaa {m} m',
   'game.drag': 'Jarru {kg} kg · kela {gear}',
@@ -1186,6 +1192,11 @@ export const fi = {
   'game.iceHoleNear': 'Avanto on jo vieressä',
   'game.iceHoleDone': 'Avanto valmis · vettä {m} m',
   'game.iceHoleSpooked': 'Avanto valmis · vettä {m} m · kairaus säikäytti matalan kalat',
+  'game.weakIceNear': 'Jää ritisee! Edessä on heikkoa jäätä: kierrä tumma kohta',
+  'game.crackWarn': 'Jää paukkuu! Railo repeää {dir}',
+  'game.iceFell': 'Jää petti!',
+  'game.iceFellHint': 'Kierrä tummat kohdat ja railot, niin pysyt kuivana',
+  'game.iceFellTimeOut': 'Jäihin putoamisen jäähy',
   'game.iceDrilling': 'Kairataan avantoa',
   'game.iceDrillResume': '{drill} pohjassa = jatka kairausta',
   'game.iceDrillHint': '{drill} pohjassa = kairaa avanto',
@@ -1444,6 +1455,9 @@ export const fi = {
   'manual.ice.fight': 'Tärppi, väsytys ja nosto',
   'manual.ice.fightText':
     'Tärpissä {jig} lyhyesti = vastaisku. Liian myöhään nykäisty kala pääsee irti.\nKala kiinni: {jig} pohjassa = kelaa. Siima on pystysuorassa avannon alla, ja jarru antaa siimaa, kun kala vetää. Ohut siima katkeaa, jos kelaat väkisin vetävää kalaa.\nKun kalan pää on avannossa, {land} nostaa sen jäälle.',
+  'manual.ice.hazards': 'Heikko jää, railot ja lumisade',
+  'manual.ice.hazardsText':
+    'Heikko jää on tumma, märkä laikku lumen keskellä, useimmiten rannan lähellä. Se ritisee, kun sitä lähestyy. Sen päälle ajava putoaa jäihin: ylös kömpiminen vie {s} sekuntia, ja kisan säännöistä riippuen siitä tulee jäähy tai saalis menee. Kierrä tummat kohdat.\nKovimmilla säätasoilla jää paukahtaa ja siihen repeää railo: {warn} sekuntia paukahduksen jälkeen railo aukeaa ja etenee nopeasti. Kompassin merkki näyttää suunnan. Pysy pois railon linjalta; se jäätyy umpeen noin minuutissa.\nSade on talvella lunta, ja lumimyrskyssä näkyvyys lyhenee niin, että vastaranta katoaa. Ukkosta ja aaltoja ei ole. Aina tyyni -säällä jää kantaa kaikkialla.',
   'manual.weather.sky': 'Sää',
   'manual.weather.skyText':
     'Sää vaihtuu kisan aikana valitun säätason mukaan: tyyni, tuulinen, sade, ukkonen tai myrsky. Ajastimen alla näkyy säätila ja tuuli.\nSade ja ukkonen tulevat rintamana tuulen yläpuolelta: tumma pilvivalli nousee taivaanrantaan noin {front} minuuttia ennen ja lähestyy. Ukkosrintaman alla välkkyy kaukaisia salamoita, ja jyrinä kuuluu sen suunnasta. Sade alkaa, kun rintama on kohdalla.\nHelpolla ja normaalilla muutoksesta varoitetaan myös tekstillä: taivas tummuu, tuuli yltyy tai kaukaa kuuluu jyrinää. Realistisella ukkosen tulon näkee vain taivaalta ja kuulee jyrinästä.\nTuuli kaartaa heittoa ja nostaa selällä isompia aaltoja kuin poukamassa.',

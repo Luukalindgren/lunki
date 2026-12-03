@@ -3,6 +3,7 @@ import {
   ICE_LURES,
   UNTIMED,
   fishLengthCm,
+  hasIce,
   BoatSeat,
   LURES,
   lureVariant,
@@ -70,7 +71,11 @@ export const flyRodHint = (id: FlyRodId) => t(`flyRod.${id}.hint`);
 export const flyLineName = (id: FlyLineId) => t(`flyLine.${id}`);
 export const flyLineHint = (id: FlyLineId) => t(`flyLine.${id}.hint`);
 export const flyLeaderName = (id: FlyLeaderId) => t(`flyLeader.${id}`);
-export const skyName = (sky: Sky) => t(`sky.${sky}`);
+/** Säätilan nimi; jäällä (#140) sade on lumisadetta ja myrsky lumimyrsky. */
+export const skyName = (sky: Sky, season?: Season) =>
+  season && hasIce(season) && (sky === 'rain' || sky === 'storm')
+    ? t(`sky.snow.${sky}`)
+    : t(`sky.${sky}`);
 export const timeOfDayName = (v: TimeOfDay) => t(`timeOfDay.${v}`);
 export const seasonName = (v: Season) => t(`season.${v}`);
 export const difficultyName = (d: Difficulty) => t(`difficulty.${d}`);

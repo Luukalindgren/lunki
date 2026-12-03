@@ -108,6 +108,8 @@ export const en: Record<keyof typeof fi, string> = {
   'sky.rain': 'Rain',
   'sky.thunder': 'Thunder',
   'sky.storm': 'Storm',
+  'sky.snow.rain': 'Snowfall',
+  'sky.snow.storm': 'Blizzard',
   'timeOfDay.morning': 'Morning',
   'timeOfDay.day': 'Day',
   'timeOfDay.evening': 'Evening',
@@ -255,10 +257,13 @@ export const en: Record<keyof typeof fi, string> = {
   'settings.seasonRoomHint':
     'Spring is early May, summer the nightless nights of early July and autumn the October foliage. Winter ice fishing is single player only for now and comes to multiplayer later.',
   'settings.winterHint':
-    'Winter is mid-February: the lake is frozen, you travel on a kicksled and fish with a jig through a hole you drill yourself. Winter is a solo trial for now: bots, multiplayer, weak ice and snowfall come later.',
+    'Winter is mid-February: the lake is frozen, you travel on a kicksled and fish with a jig through a hole you drill yourself. Winter is a solo trial for now: bots and multiplayer come later.',
   'settings.weather': 'Weather',
   'settings.lightning': 'Lightning',
   'settings.capsize': 'Capsizing',
+  'settings.capsizeIce': 'Falling through the ice',
+  'settings.hazardHintIce':
+    'Weak ice shows as a dark, wet patch and creaks as you approach it: the ice gives way on top of it. On the roughest weather levels cracks tear open in the ice. In Always calm weather the ice holds everywhere.',
   'settings.lightningCapsize': 'Lightning / capsizing',
   'settings.land': 'Cast onto land',
   'settings.hazardHint':
@@ -1160,6 +1165,7 @@ export const en: Record<keyof typeof fi, string> = {
   'game.tired': 'Out of breath! Rest a moment to get your strength back',
   'game.flying': 'You are flying with the waterspout!',
   'game.capsizedUpright': 'Capsized! Upright in',
+  'game.iceClimb': 'In the water! Out in',
   'game.tangleStatus': 'Tangled: {name} · {pct} %',
   'game.line': 'Line out {m} m',
   'game.drag': 'Drag {kg} kg · reel {gear}',
@@ -1182,6 +1188,11 @@ export const en: Record<keyof typeof fi, string> = {
   'game.iceHoleDone': 'Hole through · {m} m of water',
   'game.iceHoleSpooked':
     'Hole through · {m} m of water · drilling spooked the fish in the shallows',
+  'game.weakIceNear': 'The ice is creaking! Weak ice ahead: go around the dark patch',
+  'game.crackWarn': 'The ice is booming! A crack is tearing open {dir}',
+  'game.iceFell': 'The ice gave way!',
+  'game.iceFellHint': 'Go around dark patches and cracks to stay dry',
+  'game.iceFellTimeOut': 'Ice plunge time-out',
   'game.iceDrilling': 'Drilling a hole',
   'game.iceDrillResume': 'Hold {drill} = keep drilling',
   'game.iceDrillHint': 'Hold {drill} = drill a hole',
@@ -1441,6 +1452,9 @@ export const en: Record<keyof typeof fi, string> = {
   'manual.ice.fight': 'Bite, fight and landing',
   'manual.ice.fightText':
     'On a bite, {jig} briefly = set the hook. A fish struck too late gets away.\nFish on: hold {jig} = reel. The line runs straight down under the hole, and the drag gives line when the fish pulls. A thin line snaps if you force a pulling fish.\nWhen the head of the fish is in the hole, {land} lifts it onto the ice.',
+  'manual.ice.hazards': 'Weak ice, cracks and snowfall',
+  'manual.ice.hazardsText':
+    'Weak ice is a dark, wet patch in the snow, most often near the shore. It creaks as you approach. Ride onto it and you fall through: climbing out takes {s} seconds, and depending on the competition rules it brings a time-out or costs your catch. Go around the dark patches.\nOn the roughest weather levels the ice booms and a crack tears open: {warn} seconds after the boom the crack opens and runs fast. The compass mark shows the direction. Stay off the line of the crack; it freezes over in about a minute.\nIn winter rain falls as snow, and in a blizzard visibility shrinks until the far shore disappears. There is no thunder and there are no waves. In Always calm weather the ice holds everywhere.',
   'manual.weather.sky': 'Weather',
   'manual.weather.skyText':
     'The weather changes during the competition according to the chosen weather level: calm, windy, rain, thunder or storm. The weather and wind show under the timer.\nRain and thunder arrive as a front from upwind: a dark wall of cloud rises on the horizon about {front} minutes ahead and closes in. Distant lightning flickers under a thunder front, and its rumble comes from that direction. The rain starts when the front reaches you.\nOn Easy and Normal the change is also announced in text: the sky darkens, the wind picks up or thunder rumbles far away. On Realistic you only see it in the sky and hear the rumble.\nWind bends casts and raises bigger waves on open water than in a cove.',

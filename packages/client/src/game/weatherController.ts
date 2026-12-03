@@ -2,6 +2,15 @@ import { lakeLevel, type ViewMode } from './chaseCamera';
 import * as THREE from 'three';
 import {
   BIG_WAVE,
+  ICE_CRACK,
+  WEAK_ICE,
+  crackOffset,
+  crackSpan,
+  iceBreak,
+  nearestWeakIce,
+  openCrack,
+  planCracks,
+  planWeakIce,
   isAshore,
   BOAT_WAVE_FACTOR,
   Rng,
@@ -30,6 +39,9 @@ import {
   windVector,
   withoutAnchor,
   type BigWave,
+  type Crack,
+  type CrackEvent,
+  type WeakSpot,
   type CompetitionSettings,
   type CompetitionState,
   type Daylight,
@@ -59,6 +71,7 @@ import { SWELL_GAIN, Swell } from '../world/swell';
 import { WAVE_FACTOR_SCALE, WaveField } from '../world/waveField';
 import { decimal, t } from '../i18n';
 import { BigWaveView } from './bigWaveView';
+import { IceHazardsView } from './iceHazardsView';
 import { LightningView } from './lightningView';
 import { MistView } from './mistView';
 import type { Penalties } from './penalties';
@@ -83,6 +96,8 @@ const DISTANT_BOLT = {
   spread: 0.6,
   flash: 0.08,
 };
+/** Railosta varoitetaan ja sen suunta näkyy kompassissa tätä lähempänä (m). */
+const CRACK_ALARM = 120;
 /** Lähiveden aallokon esiin- ja poishäivytyksen kesto (s). */
 const SWELL_FADE_TIME = 2;
 /** Pohjakuvion ajelehtiminen (m/s) tuulen metriä sekunnissa kohden. */
@@ -185,6 +200,20 @@ export class WeatherController {
   readonly shownRock = { lift: 0, roll: 0, pitch: 0 };
   /** Ohi menevän ison aallon nosto (m) renkaan kohdalla. */
   private bigWaveLift = 0;
+  /** Jään vaarat (#140): heikon jään kohdat, railojen ajat ja jo paukahtaneet railot. */
+  readonly weakIce: WeakSpot[];
+  private readonly crackEvents: CrackEvent[];
+  private nextCrack = 0;
+  readonly cracks: Crack[] = [];
+  private readonly iceView: IceHazardsView;
+  /** Viimeisin jäihin putoaminen: aukon paikka, johon kalastaja vajoaa. */
+  plunge: Vec2 | null = null;
+  /** Kalastajan paikka edellisellä askeleella: heikko jää pettää sille tultaessa. */
+  private icePos: Vec2 | null = null;
+  private creakTimer = 0;
+  private weakWarned: WeakSpot | null = null;
+  /** Varoitukset tekstinä; realistisella vain äänet ja se, mitä jäällä näkyy. */
+  private readonly hazardTexts: boolean;
   /** Ukkonen tai myrsky päällä: vieheen ollessa ulkona tilanneohje kehottaa kelaamaan. */
   thunderNow = false;
 
@@ -211,6 +240,11 @@ export class WeatherController {
     this.bigWaves = planBigWaves(plan, seed, planS);
     this.rings = [map.shore, ...map.islands];
     this.spouts = planWaterspouts(plan, seed, planS, water, map.bounds);
+    this.hazardTexts = settings.difficulty !== 'realistic';
+    this.weakIce = planWeakIce(plan, seed, water, map.bounds);
+    // Moninpelissä palvelin ratkaisee railojen paikat (`onCrack`).
+    this.crackEvents = host.netWorld ? [] : planCracks(plan, seed, planS);
+    this.iceView = new IceHazardsView(this.weakIce);
     this.spoutRng = new Rng(seed ^ 0x51ed270b);
     this.distantRng = new Rng(seed ^ 0x7f4a0c15);
     this.waves = new WaveField(map);
@@ -228,7 +262,13 @@ export class WeatherController {
 
   /** Säänäkymän osat kohtaukseen (sadepisarat, salama, aallot, trombit). */
   get groups(): THREE.Object3D[] {
-    return [this.view.group, this.lightning.group, this.bigWaveView.group, this.spoutView.group];
+    return [
+      this.view.group,
+      this.lightning.group,
+      this.bigWaveView.group,
+      this.spoutView.group,
+      this.iceView.group,
+    ];
   }
 
   /** Lähiveden aaltoileva pinta ja lentävän renkaan varjo. */
@@ -261,6 +301,96 @@ export class WeatherController {
     this.lightning.update(dt);
     this.updateBigWaves();
     this.updateSpouts(dt);
+    this.updateIce(dt);
+  }
+
+  /**
+   * Jään vaarat (#140): railot paukahtavat auki kisan kellon mukaan, heikko
+   * jää ritisee lähestyttäessä, ja yksinpelissä jään pettäminen ratkaistaan
+   * täällä (moninpelissä palvelin).
+   */
+  private updateIce(dt: number): void {
+    const host = this.host;
+    const now = host.competition.elapsed;
+    const pos = host.tube.pos;
+    const from = this.icePos ?? pos;
+    this.icePos = pos;
+    // Paikka ratkeaa, kun jää paukahtaa: railo kulkee kalastajan läheltä.
+    while (
+      this.nextCrack < this.crackEvents.length &&
+      this.crackEvents[this.nextCrack]!.t - ICE_CRACK.warning <= now
+    )
+      this.onCrack(
+        openCrack(this.crackEvents[this.nextCrack++]!, [pos], host.water, host.map.bounds),
+      );
+    if (this.weakIce.length === 0 && this.cracks.length === 0) return;
+    if (host.competition.finished || host.penalties.capsizeLeft > 0) return;
+    this.creakTimer -= dt;
+    const near = nearestWeakIce(this.weakIce, pos);
+    if (near && near.edge > 0 && near.edge < WEAK_ICE.creak) {
+      const before = Math.hypot(from.x - near.spot.pos.x, from.y - near.spot.pos.y) - near.spot.r;
+      if (before > near.edge + 1e-4) {
+        if (this.creakTimer <= 0) {
+          this.creakTimer = 0.9;
+          host.sounds.playFrom('iceCreak', near.spot.pos);
+        }
+        if (this.hazardTexts && this.weakWarned !== near.spot) {
+          this.weakWarned = near.spot;
+          host.hud.showMessage(t('game.weakIceNear'), 2.5, 'alert');
+        }
+      }
+    } else if (!near || near.edge > WEAK_ICE.creak * 2) this.weakWarned = null;
+    if (host.netWorld || isAshore(host.tube)) return;
+    const fall = iceBreak(this.weakIce, this.cracks, now, from, pos);
+    if (!fall) return;
+    // Ylös kömmitään kantavalle jäälle; rannan vieressä jäädään paikalleen.
+    const out = host.water.isWater(fall.out) ? fall.out : from;
+    host.tube = { ...host.tube, pos: out, vel: { x: 0, y: 0 }, angVel: 0 };
+    this.icePos = out;
+    host.penalties.capsizedUntil = now + BIG_WAVE.recover;
+    this.onIceFall(fall.hole);
+  }
+
+  /** Jää paukahti: railo alkaa revetä varoitusajan päästä (moninpelissä palvelimen viesti). */
+  onCrack(crack: Crack): void {
+    const host = this.host;
+    this.cracks.push(crack);
+    host.sounds.playFrom('iceBoom', crack.at);
+    const o = crackOffset(crack, host.tube.pos);
+    const close = Math.abs(o.side) < CRACK_ALARM && o.along < crack.ahead + CRACK_ALARM;
+    if (this.hazardTexts && close && o.along > -crack.behind - CRACK_ALARM)
+      host.hud.showMessage(
+        t('game.crackWarn', {
+          dir: compassIn(Math.atan2(crack.at.y - host.tube.pos.y, crack.at.x - host.tube.pos.x)),
+        }),
+        3,
+        'alert',
+      );
+  }
+
+  /** Oma kalastaja putosi jäihin kohdassa `hole` (heikko jää tai railo). */
+  onIceFall(hole: Vec2): void {
+    this.plunge = hole;
+    this.iceView.addPlunge(hole, this.host.competition.elapsed);
+    this.onCapsize('ice');
+  }
+
+  /** Lähin paukahtanut tai auki oleva railo: matka (m) ja suunta sen lähimpään kohtaan. */
+  private nearestCrack(): { d: number; angle: number } | null {
+    const now = this.host.competition.elapsed;
+    const pos = this.host.tube.pos;
+    let best: { d: number; angle: number } | null = null;
+    for (const c of this.cracks) {
+      if (now >= c.until) continue;
+      // Ennen repeämistä merkki osoittaa alkukohtaan, sitten auki olevan osan lähimpään kohtaan.
+      const span = crackSpan(c, now) ?? { ahead: 0, behind: 0 };
+      const along = Math.max(-span.behind, Math.min(span.ahead, crackOffset(c, pos).along));
+      const p = { x: c.at.x + Math.cos(c.dir) * along, y: c.at.y + Math.sin(c.dir) * along };
+      const d = distance(p, pos);
+      if (d < CRACK_ALARM && (!best || d < best.d))
+        best = { d, angle: Math.atan2(p.y - pos.y, p.x - pos.x) };
+    }
+    return best;
   }
 
   /**
@@ -422,21 +552,29 @@ export class WeatherController {
     return flightPose(f, k, this.host.tube.pos);
   }
 
-  /** Oma rengas kaatui ison aallon tai trombin takia. */
-  onCapsize(cause: 'wave' | 'spout'): void {
+  /** Oma rengas kaatui ison aallon tai trombin takia, tai jää petti kelkan alta (#140). */
+  onCapsize(cause: 'wave' | 'spout' | 'ice'): void {
     const host = this.host;
     host.penalties.capsizedAt = host.competition.elapsed;
     host.raceStatsCounter.capsize(cause === 'spout' && this.flight !== null);
     // Moninpelissä kaatumiset kirjataan palvelimen viesteistä kaikille.
     if (!host.netWorld) host.logEvent('capsize', this.flight?.from ?? host.tube.pos);
-    host.sounds.play(cause === 'spout' ? 'spoutCapsized' : 'capsized');
+    host.sounds.play(
+      cause === 'ice' ? 'iceFell' : cause === 'spout' ? 'spoutCapsized' : 'capsized',
+    );
     const kind = host.settings.capsizePenalty ?? 'none';
     const season = seasonOf(host.settings);
-    const penalty = host.punish(kind, t('game.capsizeTimeOut'), capsizeTimeOut(season));
+    const penalty = host.punish(
+      kind,
+      t(cause === 'ice' ? 'game.iceFellTimeOut' : 'game.capsizeTimeOut'),
+      capsizeTimeOut(season),
+    );
     // Syy ja ohje kumossa-ajastimen alle; jäähy näkyy omana rivinään, ja
     // kylmä vesi (#427) kertoo, miksi se on tavallista pidempi.
     host.penalties.setNote(
-      `${t(cause === 'wave' ? 'game.capsized' : this.flight ? 'game.spoutGrabbed' : 'game.spoutTipped')} ${t(cause === 'wave' ? (host.inBoat ? 'game.capsizeHintBoat' : 'game.capsizeHint') : this.flight ? 'game.flightHint' : 'game.spoutHint')}`,
+      cause === 'ice'
+        ? `${t('game.iceFell')} ${t('game.iceFellHint')}`
+        : `${t(cause === 'wave' ? 'game.capsized' : this.flight ? 'game.spoutGrabbed' : 'game.spoutTipped')} ${t(cause === 'wave' ? (host.inBoat ? 'game.capsizeHintBoat' : 'game.capsizeHint') : this.flight ? 'game.flightHint' : 'game.spoutHint')}`,
       kind === 'lose-catch'
         ? penalty
         : kind === 'time-out' && isColdWater(season)
@@ -548,14 +686,18 @@ export class WeatherController {
       },
     );
     this.distantLightning(dt);
-    this.thunderNow = w.sky === 'thunder' || w.sky === 'storm';
+    const frozen = hasIce(seasonOf(host.settings));
+    // Lumimyrskyssä (#140) ei salamoi, joten vavasta ei varoiteta.
+    this.thunderNow = !frozen && (w.sky === 'thunder' || w.sky === 'storm');
+    this.sky.snow = frozen ? this.view.rain : 0;
     this.updateSky(dt);
     this.applyLight();
     // Jäällä (#140) ei ole aallokkoa: pinta ei liiku eikä kelkka keinu.
-    const waveWind = hasIce(seasonOf(host.settings)) ? 0 : w.windSpeed;
+    const waveWind = frozen ? 0 : w.windSpeed;
     this.updateWaves(dt, waveWind, w.windDir);
     const hs = this.waves.heightAt(host.tube.pos, waveWind);
     const spout = this.nearestSpout();
+    const crack = this.nearestCrack();
     // Lisätiedot toiselle riville, jotta kapeallakin ruudulla rivi mahtuu.
     const extra = (
       (hs >= 0.05 ? t('game.waves', { m: decimal(hs, 1) }) : '') +
@@ -565,7 +707,7 @@ export class WeatherController {
     // Tuulen nuoli (#838): silmin ja takaa kalastajan suunnan mukaan, ylhäältä pohjoinen ylös.
     const up = lakeLevel(host.viewMode) ? host.facing : Math.PI / 2;
     host.hud.setWeather(
-      weatherLine(w) + (extra ? `\n${extra}` : ''),
+      weatherLine(w, seasonOf(host.settings)) + (extra ? `\n${extra}` : ''),
       Math.round(w.windSpeed) > 0 ? w.windDir - up : null,
     );
     // Vaarojen suunnat kompassinauhaan (#852): varoitettu iso aalto ja lähin trombi.
@@ -574,6 +716,7 @@ export class WeatherController {
         ? [{ kind: 'wave' as const, bearing: bearingDeg(this.waveFrom) }]
         : []),
       ...(spout ? [{ kind: 'spout' as const, bearing: bearingDeg(spout.angle) }] : []),
+      ...(crack ? [{ kind: 'crack' as const, bearing: bearingDeg(crack.angle) }] : []),
     ]);
   }
 
@@ -699,6 +842,11 @@ export class WeatherController {
     // Tyynellä lähivesi on tasainen, joten pohjan kivet ja sävyt näkyvät kuten ennenkin.
     const rough = this.waterWaves.uSwellFade.value > 0;
     placeSwellPatch(this.swellPatch, this.waterWaves, pov && rough ? pos : null);
+    this.iceView.update(
+      this.cracks,
+      this.host.competition.elapsed,
+      pov ? null : this.host.view.metersPerPixel,
+    );
     this.flightShadow.visible = air !== null && !pov;
     if (air) {
       this.flightShadow.position.copy(toWorld(air.pos, 0.05));

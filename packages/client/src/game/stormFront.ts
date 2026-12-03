@@ -1,4 +1,4 @@
-import { SKY_EFFECTS, type Vec2, type WeatherNow, type WeatherPlan } from '@lunki/shared';
+import { SKY_EFFECTS, hasIce, type Vec2, type WeatherNow, type WeatherPlan } from '@lunki/shared';
 
 /**
  * Ukkosrintama (#414): taivasta tummentava säämuutos ei tule tasaisesti
@@ -47,7 +47,8 @@ export function stormFront(plan: WeatherPlan, t: number, now: WeatherNow): Storm
     distance: FRONT.speed * (now.untilChange - FRONT.pass),
     darkness: b.darkness,
     rain: b.rain,
-    thunder: b.severity >= 3 && a.severity < 3,
+    // Talven lumimyrskyssä (#140) ei salamoi.
+    thunder: b.severity >= 3 && a.severity < 3 && !(plan.season && hasIce(plan.season)),
   };
 }
 
