@@ -16,12 +16,15 @@ import {
 import {
   DEFAULT_TACKLE,
   FLY_CAST_FACTOR,
+  ICE_LURES,
+  ICE_ROD,
   POLE,
   baitOf,
   biteOffRate,
   breakingStrength,
   RODS,
   isFly,
+  isIce,
   isPole,
   rodPower,
   tackleCastFactor,
@@ -46,6 +49,7 @@ import {
   tackleTip,
   type LureFlight,
 } from './cast';
+import { hookSpook } from './ice';
 
 /**
  * Kalastuksen vaiheet: vapa valmiina, heiton lataus, viehe ilmassa, viehe
@@ -93,6 +97,8 @@ export interface FishingInput {
   land?: boolean;
   /** Perho: vavan liike ja siimakäsi heiton aikana. */
   flyCast?: FlyCastInput;
+  /** Pilkki (#140): syvyyden säätö tällä askeleella, -1 ylemmäs ja +1 alemmas. */
+  jigDepth?: number;
 }
 
 export interface FishingState {
@@ -200,6 +206,11 @@ export interface FishingContext {
   structureAt?(p: Vec2): Structure | null;
   /** Pohjan laatu: liejussa jigi tarttuu kevyesti, kivikossa se kolisee. */
   bottomTypeAt?(p: Vec2): BottomType;
+  /**
+   * Pilkki (#140): avanto, jonka ääressä kalastaja seisoo paikallaan
+   * (`holeInReach`); null tai puuttuu, kun avantoa ei ole ulottuvilla.
+   */
+  hole?: Vec2 | null;
   /** Kalat: ilman tätä kalastetaan tyhjää järveä (testit, harjoittelu). */
   fish?: {
     pop: FishPopulation;
@@ -492,6 +503,8 @@ export function lureInfo(s: FishingState, ctx: FishingContext): LureInfo | null 
     fishable: s.hookedId === null,
     // Ongen kärki on kohon lähellä, joten kala säikkyy kalastajaa itseään.
     tip: isPole(s.tackle) ? { ...ctx.tubePos } : tackleTip(s.tackle, ctx.tubePos, ctx.heading),
+    // Jään alla kala ei näe kalastajaa (#140).
+    ...(isIce(s.tackle) && { covered: true }),
     tackle: s.tackle,
     fouled: s.fouled,
     snagged: s.snag !== null,
@@ -530,6 +543,10 @@ export function stepFishing(
   const tip = tackleTip(s.tackle, ctx.tubePos, ctx.heading);
   s.dragSlipping = false;
   s.fingerSlip = false;
+  if (isIce(s.tackle)) {
+    stepIce(s, input, ctx, tip, events, dt);
+    return events;
+  }
 
   switch (s.stage) {
     case 'idle':
@@ -1074,7 +1091,7 @@ export function needsTwitch(
  * kova suu korostaa eroa, joten kevyellä vavalla hauki pääsee useammin irti.
  */
 export function rodHookMiss(t: Tackle, species: SpeciesId): number {
-  if (isFly(t) || isPole(t)) return 1;
+  if (isFly(t) || isPole(t) || isIce(t)) return 1;
   const miss = RODS[t.rod].hookMiss;
   return species === 'pike' ? miss * miss : miss;
 }
@@ -1318,6 +1335,167 @@ function stepBite(
   return true;
 }
 
+/** Pilkin lepokohta laskettaessa (m): hieman pohjan yläpuolella. */
+export const jigRest = (bottom: number): number =>
+  Math.max(Math.min(ICE_ROD.minDepth, bottom), bottom - ICE_ROD.offBottom);
+
+/**
+ * Pilkki (#140). Kalastaja seisoo avannon ääressä (`ctx.hole`), ja pilkki kulkee
+ * vain pystysuunnassa: `lineLength` on säädetty syvyys ja `depth` pilkin
+ * syvyys nyt. Heittonappi laskee pilkin avantoon pohjan tuntumaan. Vedessä
+ * lyhyt painallus (tai nykäisy) nostaa pilkkiä ja toimii vastaiskuna, pito
+ * kelaa ylös, ja peruutus kelaa pilkin pikakelauksella pois avannosta.
+ * Väsytys ja nosto ovat virvelin: kela, jarru ja oma nostopainallus.
+ */
+function stepIce(
+  s: FishingState,
+  input: FishingInput,
+  ctx: FishingContext,
+  tip: Vec2,
+  events: FishingEvents,
+  dt: number,
+): void {
+  const hole = ctx.hole ?? null;
+  const fish = ctx.fish;
+  s.lureSpeed = 0;
+  if (s.stage !== 'water') {
+    // Pilkki kädessä: avannolla heittonappi laskee sen veteen.
+    s.stage = 'idle';
+    s.flight = null;
+    s.flyCast = null;
+    s.lure = tip;
+    s.depth = 0;
+    s.lineLength = 0;
+    s.tension = 0;
+    if (!input.castHeld) s.needRelease = false;
+    else if (!s.needRelease && hole) {
+      s.stage = 'water';
+      s.lure = { ...hole };
+      s.lineLength = jigRest(ctx.depthAt(hole));
+      // Laskun painallus ei ole nykäisy eikä kelausta.
+      s.needRelease = true;
+      s.liftWas = true;
+      s.charge = 0;
+      s.twitchAge = Infinity;
+      s.stillTime = 0;
+      straightenLine(s.line, tip, s.lure);
+      events.cast = 0;
+      events.splash = { ...hole };
+    }
+    return;
+  }
+  if (!hole) {
+    // Kalastaja ei ole enää avannolla: pilkki nousee, ja kala pääsee irti.
+    const lost = s.hookedId !== null;
+    resetFishing(s, fish);
+    if (lost) events.escaped = true;
+    events.home = true;
+    return;
+  }
+  if (!input.reel && !input.castHeld) s.needRelease = false;
+  const held = input.reel && !s.needRelease && !input.cancel;
+  const press = held && !s.liftWas;
+  s.liftWas = held;
+  s.charge = held ? s.charge + dt : 0;
+  const tap = press || input.twitch === true;
+  straightenLine(s.line, tip, hole);
+
+  const hooked =
+    s.hookedId !== null && fish ? fish.pop.fish.find((f) => f.id === s.hookedId) : undefined;
+  if (hooked && fish) {
+    if (s.gear === REEL.fastGear) s.gear = s.gearBeforeFast;
+    if (held) s.lineLength = Math.max(FIGHT.minLine, s.lineLength - ICE_ROD.reelSpeed * dt);
+    fight(
+      s,
+      hooked,
+      hole,
+      ctx,
+      fish,
+      events,
+      dt,
+      s.drag,
+      input.land === true,
+      hole,
+      ICE_ROD.landReach,
+      true,
+    );
+    // Avannosta kala nostetaan käsin, isokin: haavi ei mahdu avantoon.
+    if (s.landing) s.landing.net = false;
+    if (events.landed?.by === 'net') events.landed.by = 'hand';
+    return;
+  }
+
+  const bottom = ctx.depthAt(hole);
+  const jig = ICE_LURES[s.tackle.iceLure];
+  if (input.jigDepth) {
+    const want = s.lineLength + Math.sign(input.jigDepth) * ICE_ROD.depthStep;
+    s.lineLength = Math.max(Math.min(ICE_ROD.minDepth, bottom), want);
+  }
+  s.lineLength = Math.min(bottom, s.lineLength);
+  // Peruutus kelaa pilkin pois avannosta pikakelauksella, vaikka nappi päästetään.
+  if (input.cancel && s.gear !== REEL.fastGear) {
+    s.gearBeforeFast = s.gear;
+    s.gear = REEL.fastGear;
+  }
+  const fast = s.gear === REEL.fastGear;
+  if (fast || (held && s.charge >= ICE_ROD.holdTime)) {
+    s.lineLength -= (fast ? ICE_ROD.fastReel : ICE_ROD.reelSpeed) * dt;
+    s.depth = Math.min(s.depth, Math.max(0, s.lineLength));
+    s.stillTime = 0;
+    if (s.lineLength <= (fast ? 0 : ICE_ROD.minDepth - ICE_ROD.depthStep)) {
+      liftJig(s, fish, events);
+      return;
+    }
+  }
+  s.twitchAge += dt;
+  if (tap && !fast && s.struckId === null && s.twitchAge >= ICE_ROD.twitchCooldown) {
+    // Nykäisy nostaa pilkkiä; pohjasta nostettu pilkki kopauttaa kivikkoa.
+    if (s.depth >= bottom - 0.05 && ctx.bottomTypeAt?.(hole) === 'rock') events.rattle = true;
+    s.depth = Math.max(0, s.depth - jig.lift);
+    s.twitchAge = 0;
+    s.stillTime = 0;
+    events.twitch = true;
+  }
+  if (fish && s.struckId === null && fish.strike !== undefined) {
+    s.struckId = fish.strike;
+    s.strikeAge = 0;
+    s.strikeBig = false;
+    events.strike = true;
+  }
+  if (fish && s.struckId !== null) {
+    resolveStrike(s, tap, 1, false, fish, events, dt);
+    // Väsytys alkaa kalan syvyydestä siima kireänä. Matalastakaan kala ei
+    // nouse avantoon saman tien: se ehtii ensin riuhtaista.
+    if (s.hookedId !== null) {
+      s.lineLength = Math.max(FIGHT.minLine, s.depth);
+      s.landCooldown = LANDING.cooldown;
+      if (s.gear === REEL.fastGear) s.gear = s.gearBeforeFast;
+      // Avannon alla riuhtova kala hiljentää parven hetkeksi.
+      hookSpook(fish.pop, hole, fish.rng);
+      return;
+    }
+  }
+  // Nykäisyn jälkeen pilkki palaa paikalleen `settle` sekunnissa, muuten se vajoaa.
+  const rest = Math.max(0, s.lineLength);
+  const sink = s.twitchAge < jig.settle ? jig.lift / jig.settle : jig.sinkRate;
+  if (s.depth < rest - 1e-3) {
+    s.depth = Math.min(rest, s.depth + sink * dt);
+    s.stillTime = 0;
+  } else {
+    s.depth = rest;
+    s.stillTime += dt;
+  }
+  s.tension = 0;
+}
+
+/** Pilkki nousee avannosta: valmis siirtymään tai laskemaan uudelleen. */
+function liftJig(s: FishingState, fish: FishingContext['fish'], events: FishingEvents): void {
+  const fast = s.gear === REEL.fastGear;
+  resetFishing(s, fish);
+  if (fast) s.gear = s.gearBeforeFast;
+  events.home = true;
+}
+
 /** Ongen koho nostetaan vedestä: valmis uuteen heittoon. */
 function liftOut(s: FishingState, events: FishingEvents): void {
   resetFishing(s);
@@ -1339,6 +1517,12 @@ function fight(
   landAt: Vec2 = tip,
   /** Nostossa kala pysyy näin lähellä nostopaikkaa (m). */
   landReach: number = FIGHT.landDistance,
+  /**
+   * Pilkki (#140): siima kulkee avannosta suoraan alas, joten kireys lasketaan
+   * kalan etäisyydestä avannon suulta syvyys mukaan lukien ja kelaus nostaa
+   * kalaa. Muuten siima on vaakasuora ja syvyys seuraa sen pituutta.
+   */
+  vertical = false,
 ): void {
   const { diff, rng } = fish;
   const world = { isWater: ctx.isWater, depthAt: ctx.depthAt };
@@ -1364,7 +1548,7 @@ function fight(
   const outward = Math.max(0.25, Math.cos(f.heading - away));
   let raw = res.pull * outward;
 
-  const d = distance(next, tip);
+  const d = vertical ? Math.hypot(distance(next, tip), f.depth) : distance(next, tip);
   let tension = 0;
   if (d > s.lineLength) {
     const pulledSpeed = (d - s.lineLength) / dt;
@@ -1383,13 +1567,15 @@ function fight(
         x: tip.x + ((next.x - tip.x) / d) * s.lineLength,
         y: tip.y + ((next.y - tip.y) / d) * s.lineLength,
       };
+      // Pystysuora siima nostaa kalaa samassa suhteessa kuin tuo sitä avannolle.
+      if (vertical) f.depth *= s.lineLength / d;
       tension = raw;
     }
   }
   s.tension = tension;
   f.pos = next;
   // Siiman pituus rajaa syvyyttä: lähelle kelattu kala nousee.
-  f.depth = Math.min(f.depth, s.lineLength * 0.7);
+  if (!vertical) f.depth = Math.min(f.depth, s.lineLength * 0.7);
   s.lure = { ...f.pos };
   s.depth = f.depth;
   s.lureSpeed = 0;
@@ -1421,11 +1607,11 @@ function fight(
     return;
   }
 
-  if (
-    distance(f.pos, landAt) <= FIGHT.landDistance &&
-    f.depth <= FIGHT.landDepth &&
-    s.landCooldown === 0
-  ) {
+  // Avannolla kala on nostettavissa, kun siima on kelattu loppuun eikä kala vie sitä.
+  const near = vertical
+    ? s.lineLength <= FIGHT.minLine
+    : distance(f.pos, landAt) <= FIGHT.landDistance && f.depth <= FIGHT.landDepth;
+  if (near && s.landCooldown === 0) {
     // Pintaan noussut kala odottaa aina erillistä nostopainallusta: pohjassa
     // pidetty kelaus ei nosta pientäkään kalaa.
     s.landing = { age: 0, net: landingBy(f.species, f.weight) === 'net', lunge: 0 };

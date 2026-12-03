@@ -542,6 +542,47 @@ Koodi: `packages/shared/src/weather/season.ts`, asiakkaalla
 - Uusi kaudesta riippuva asia lukee kauden näistä eikä tee omia
   päivämäärätarkistuksia.
 
+### Talvi ja pilkki (#140)
+
+Koodi: `packages/shared/src/fishing/ice.ts`, `physics/sled.ts`, pilkki
+`fishing/gear.ts`:ssä (`ICE_LURES`, `ICE_ROD`) ja `fishing/fishing.ts`:ssä
+(`stepIce`). Talvi on kausi muiden joukossa: kun kausi on jäällinen
+(`hasIce(season)`), samat järjestelmät vaihtavat sisältönsä, eikä talvelle
+tehdä omaa pelitilaa.
+
+- **Kulkupeli on potkukelkka kaikilla** (`craftFor(craft, season)`): sama
+  `stepTube` kelkan vakioilla (`SLED_PHYSICS`: kulkee menosuuntaan, jalakset
+  pitävät sivuttain, vastapotku jarruttaa, pysähtyy kokonaan). Koodi, joka
+  tarvitsee kulkupelin fysiikan tai törmäysmuodon, kysyy sen `craftFor`illa
+  eikä `CRAFTS`-taulukosta.
+- **Kalastustapa on pilkki** (`Method` `'ice'`, `seasonTackle(tackle, season)`):
+  pelaajan avovesivarusteet säilyvät, ja jäällä käytössä ovat pilkki
+  (`Tackle.iceLure`), siima ja peruke. Pilkkejä on kolme (`ICE_LURES`); uusi
+  pilkki on rivi taulukkoon, kuva `ui/lureArt.ts`:ään ja nimi sanakirjaan.
+- **Avannot** (`ICE`, `drillSpot`, `holeInReach`, `drillBlock`, `stepDrill`,
+  `addHole`): avanto kairataan vavan kärjen alle pysähdyksissä, kairaus vie
+  aikaa ja kuntoa, ja avannot ovat kaikkien käytössä koko kisan. Kalastus saa
+  avannon `FishingContext.hole`ssa; ilman avantoa pilkkiä ei voi laskea.
+- **Pilkin ohjaus on kalastuksen syötteissä** (`FishingInput`): painallus
+  avannolla laskee pilkin pohjan tuntumaan (`jigRest`), lyhyt painallus tai
+  `twitch` nykäisee (tärpissä vastaisku), pito kelaa ylös, `cancel` kelaa
+  pilkin pois ja `jigDepth` säätää syvyyttä. Kala väsytetään samalla
+  `fight`-koodilla pystysuoralla siimalla ja nostetaan avannosta omalla
+  painalluksella, aina käsin.
+- **Kala ottaa nostelun rytmistä** (`jigAppeal`): nykäisy herättää, tauko on
+  paras hetki ja pitkään paikallaan ollut pilkki kiinnostaa vain syötin
+  verran. Jään alla kala ei näe kalastajaa (`LureInfo.covered`), huomaa pilkin
+  lähempää (`ICE_SENSE`) ja ottaa harvemmin (`ICE_BITE`). Matalan veden
+  kairaus (`drillSpook`) ja avannon alla riuhtova kala (`hookSpook`)
+  hiljentävät lähikalat hetkeksi, joten hyvä avanto ehtyy ja kalaa etsitään
+  kairaamalla. Lajien talvi on `SeasonHabit`eissa kuten muutkin kaudet.
+- **Talven sää** tulee samasta suunnitelmasta (`SEASON_WEATHER.winter`):
+  ukkosta, salamoita ja isoja aaltoja ei ole, sade on lumisadetta ja myrsky
+  lumimyrsky. Tuuli ja myrsky eivät vaikuta kaloihin jään alla.
+- Saalistahti tarkistetaan simulaatiolla `iceAngler.test.ts`
+  (`simulateIceAngler`), kun pilkkien, lajien tai vaikeustasojen arvoja
+  muutetaan.
+
 ### Vesi (PR #339)
 
 Koodi: `packages/client/src/world/lakeMesh.ts`.

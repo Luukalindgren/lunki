@@ -71,6 +71,10 @@ export const BOAT_PHYSICS: CraftPhysics = {
   turnDrag: 3,
   windPush: 0.0005,
   shoreBounce: 0.1,
+  thrustDir: -1,
+  lateralDrag: 0,
+  stopSpeed: 0,
+  brake: 0,
 };
 
 /** Aluksen runko, paino ja liike. */

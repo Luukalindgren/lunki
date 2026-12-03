@@ -56,6 +56,18 @@ export const en: Record<keyof typeof fi, string> = {
   'method.spin': 'Spinning',
   'method.fly': 'Fly',
   'method.pole': 'Pole',
+  'method.ice': 'Ice jig',
+  'iceLure.vertical': 'Vertical jig',
+  'iceLure.vertical.hint':
+    'The all-round perch jig: lift, let it sink and pause. Fish take on the pause',
+  'iceLure.balance': 'Balance jig',
+  'iceLure.balance.hint':
+    'Swims out in an arc on each lift and draws big perch, zander and pike. It does not fish standing still',
+  'iceLure.mormyshka': 'Mormyshka and maggot',
+  'iceLure.mormyshka.hint':
+    'A small tungsten drop with a maggot: for roach, ruffe and whitefish, and it works even at rest',
+  iceRod: 'Ice rod',
+  'iceRod.hint': 'A short rod and a small reel: the jig goes straight down through the hole',
   'bait.worm': 'Worm',
   'bait.worm.hint': 'A treat for perch, ruffe and burbot. A pike may swallow it: use a leader',
   'bait.maggot': 'Maggots',
@@ -829,6 +841,13 @@ export const en: Record<keyof typeof fi, string> = {
     '{poleLift} = strike when the float goes under, otherwise lift the float out · {floatShallower}/{floatDeeper} = float depth',
   'help.poleFight':
     'Fish on: hold {poleLift} = rod up, release = let the fish pull · {back} = kick away',
+  'help.iceDrill':
+    '{castForward} when stopped = drill a hole · at a hole = lower the jig near the bottom',
+  'help.iceJig':
+    'Jig in the water: tap {reel} = lift (on a bite: set the hook) · hold = reel up · {cancel} = jig out',
+  'help.iceFight': 'Fish on: hold {reel} = reel · at the hole a new press lifts the fish',
+  'help.shortIceDrill': '{castForward} = drill a hole and lower the jig',
+  'help.shortIceJig': 'Tap {reel} = lift · fish on: hold it down',
   'help.shortMove': '{forward}/{back} = kick · {turn} = turn',
   'help.shortCast': 'Hold and release {castForward} = cast',
   'help.shortReel': 'Hold {pointer|reel} = reel',

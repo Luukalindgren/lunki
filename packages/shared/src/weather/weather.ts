@@ -155,7 +155,9 @@ export const SEASON_WEATHER: Record<
   summer: { weights: {}, wind: 1 },
   // Syysmyrskyt ja pitkät sateet, ukkosta tuskin lainkaan.
   autumn: { weights: { calm: 0.8, rain: 1.5, thunder: 0.1, storm: 2 }, wind: 1.15 },
-  winter: { weights: {}, wind: 1 },
+  // Pakkaspäivä (#140): tyyntä tai tuulista, välillä lumisadetta (`rain`) ja
+  // lumimyrsky (`storm`). Ukkosta ei ole.
+  winter: { weights: { calm: 1.2, rain: 0.9, thunder: 0, storm: 0.7 }, wind: 1 },
 };
 
 const seasonWeights = (w: Partial<Record<Sky, number>>, season: Season) => {

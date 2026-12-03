@@ -6,6 +6,7 @@ import {
   FLY_LEADERS,
   FLY_LINES,
   FLY_RODS,
+  ICE_LURES,
   LINES,
   LURES,
   METHODS,
@@ -20,6 +21,7 @@ import {
   type FlyLeaderId,
   type FlyLineId,
   type FlyRodId,
+  type IceLureId,
   type JigWeightId,
   type LineId,
   type LureId,
@@ -75,6 +77,8 @@ export interface RecordEntry {
   /** Ongen syötti ja kohon syvyys (m, #847). */
   bait?: BaitId;
   floatDepth?: number;
+  /** Pilkki (#140); siima ja peruke kuten virvelissä. */
+  iceLure?: IceLureId;
   /** Kalastajan ulkonäkö punnituskorttiin (lokakuusta 2026 alkaen). */
   appearance?: Appearance;
   /** Kulkupeli punnituskorttiin (#857): vain vene tallennetaan, puuttuva on rengas. */
@@ -146,6 +150,7 @@ export function recordTackle(
   | 'flyLeader'
   | 'bait'
   | 'floatDepth'
+  | 'iceLure'
 > {
   if (t.method === 'fly')
     return {
@@ -164,6 +169,9 @@ export function recordTackle(
       line: t.line,
       leader: t.leader,
     };
+  // Pilkki (#140): vapa on kaikilla sama, joten vain pilkki, siima ja peruke.
+  if (t.method === 'ice')
+    return { method: 'ice', iceLure: t.iceLure, line: t.line, leader: t.leader };
   const variant = lureVariant(t);
   return {
     method: 'spin',
@@ -219,9 +227,13 @@ export function parseSoloRecord(v: unknown, now = new Date()): RecordEntry | nul
       const depth = num(o.floatDepth, POLE.minDepth, POLE.maxDepth);
       if (depth !== undefined) e.floatDepth = clampFloatDepth(depth);
     }
-    if (has(LURES, o.lure)) e.lure = o.lure;
-    if (isLureVariant(o.lureVariant)) e.lureVariant = o.lureVariant;
-    if (has(RODS, o.rod)) e.rod = o.rod;
+    if (e.method === 'ice') {
+      if (has(ICE_LURES, o.iceLure)) e.iceLure = o.iceLure;
+    } else {
+      if (has(LURES, o.lure)) e.lure = o.lure;
+      if (isLureVariant(o.lureVariant)) e.lureVariant = o.lureVariant;
+      if (has(RODS, o.rod)) e.rod = o.rod;
+    }
     if (has(LINES, o.line)) e.line = o.line;
     if (typeof o.leader === 'boolean') e.leader = o.leader;
   }

@@ -2,6 +2,7 @@ import { BOAT_WAVE_FACTOR } from '../physics/boat';
 import { Rng } from '../rng';
 import type { Vec2 } from '../vec2';
 import { fetchDistance, waveHeight } from './waves';
+import { hasIce } from './season';
 import type { Sky, WeatherPlan } from './weather';
 
 export const BIG_WAVE = {
@@ -47,6 +48,8 @@ export function planBigWaves(plan: WeatherPlan, seed: number, durationS: number)
   // Suunnat omasta jonostaan, jotta aaltojen ajat pysyvät ennallaan.
   const dirs = new Rng(seed ^ 0x68e31da4);
   const waves: BigWave[] = [];
+  // Jäällä (#140) ei ole aaltoja.
+  if (plan.season && hasIce(plan.season)) return waves;
   plan.segments.forEach((seg, i) => {
     const mean = BIG_WAVE.interval[seg.sky];
     const end = Math.min(durationS, plan.segments[i + 1]?.start ?? durationS);

@@ -1,9 +1,11 @@
 import {
   BAIT_IDS,
   FLY_IDS,
+  ICE_LURE_IDS,
   LURE_IDS,
   type BaitId,
   type FlyId,
+  type IceLureId,
   type LureId,
   type Method,
   type Tackle,
@@ -21,8 +23,8 @@ import { fineOutline, lookArt, paintPixels } from './lookArt';
  * animaatio ei tarvitse JavaScript-silmukkaa.
  */
 
-/** Vieheet, perhot ja ongen syötit (#570). */
-export type LureArtId = LureId | FlyId | BaitId;
+/** Vieheet, perhot, ongen syötit (#570) ja pilkit (#140). */
+export type LureArtId = LureId | FlyId | BaitId | IceLureId;
 /** Kalastustavan vapa: virvelivapa kelalla tai perhovapa siimalenkkeineen. */
 export type RodArtId = `${Method}Rod`;
 type ArtId = LureArtId | RodArtId;
@@ -454,6 +456,118 @@ function poleRod(frame: number): Shape {
   };
 }
 
+/** Pystypilkki (#140): kapea metallilapa kieppuu, ja ketjukoukun helmi heiluu perässä. */
+function vertical(frame: number): Shape {
+  const phase = (frame / LURE_FRAMES) * Math.PI * 2;
+  const c = Math.cos(phase);
+  const ry = 3.4 * Math.max(0.35, Math.abs(c));
+  const front = c >= 0;
+  // Ketju roikkuu lavan päästä ja heilahtaa.
+  const hx = 26 + tri(frame) * 0.6;
+  const hy = 9.5 + Math.abs(tri(frame)) * 1.2;
+  return (x, y) => {
+    if (Math.abs(Math.hypot(x - 3.5, y - 7.5) - 1.3) < 0.5) return 0x8e99a4;
+    // Lapa on paksuin takaosasta ja kapenee siimaa kohti.
+    const k = (x - 5) / 16;
+    if (k >= 0 && k <= 1) {
+      const r = ry * (0.45 + 0.55 * Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.62));
+      if (Math.abs(y - 7.5) <= r) {
+        if (!front) return y < 7.5 ? 0xf08a2c : 0x8c1c1c;
+        if (frame === 0 && k > 0.5 && k < 0.7 && y < 7.5) return 0xeef2f3;
+        return y < 7.5 ? 0xc3cbd2 : 0x8e99a4;
+      }
+    }
+    // Ketju, punainen helmi ja koukku.
+    if (segDist(x, y, 21, 7.5, hx - 1.5, hy - 1) < 0.5)
+      return Math.floor(x) % 2 ? 0x8e99a4 : 0x5f6b78;
+    if (Math.hypot(x - (hx - 0.8), y - (hy - 0.4)) < 1.1) return 0xd23a2a;
+    if (segDist(x, y, hx, hy, hx + 2.2, hy + 1.6) < 0.5) return 0x8e99a4;
+    if (Math.abs(Math.hypot(x - (hx + 1.2), y - (hy + 3)) - 1.6) < 0.5 && y > hy + 2.6)
+      return 0x8e99a4;
+    return -1;
+  };
+}
+
+/** Tasapainopilkki (#140): kalan muotoinen runko ui kaarta, koukku keulassa, perässä ja vatsan alla. */
+function balance(frame: number): Shape {
+  const sway = tri(frame);
+  return rotate(
+    (x, y) => {
+      // Siimalenkki selässä: pilkki riippuu vaakasuorassa.
+      if (segDist(x, y, 15.5, 1.5, 15.5, 4.2) < 0.5) return 0xeef2f3;
+      if (Math.abs(Math.hypot(x - 15.5, y - 4.6) - 1) < 0.5 && y < 5) return 0x8e99a4;
+      // Läpikuultava pyrstöevä.
+      if (x > 23 && x < 28.5 && Math.abs(y - 7.5) < (x - 23) * 0.75) return 0xeef2f3;
+      if (inEllipse(x, y, 15, 7.6, 9, 2.7)) {
+        if (Math.hypot(x - 8.6, y - 7) < 0.8) return EYE;
+        if (y < 6.6) return Math.floor(x / 2) % 2 === 0 ? 0x24502c : 0x6a9a3e;
+        return y < 8.4 ? 0xa3c45a : 0xf08a2c;
+      }
+      // Koukut: keulassa ylöspäin, perässä ylöspäin ja kolmihaara vatsan alla.
+      if (segDist(x, y, 6, 7.6, 3.6, 7) < 0.5 || segDist(x, y, 3.6, 7, 3.2, 4.6) < 0.5)
+        return 0x8e99a4;
+      if (segDist(x, y, 28, 7.5, 29.3, 5) < 0.5) return 0x8e99a4;
+      return treble(x, y, 15, 10.2, 3) ? 0x8e99a4 : -1;
+    },
+    sway * 0.16,
+    15.5,
+    5,
+  );
+}
+
+/** Morri (#140): volframipisara ja koukku, jossa toukka kiemurtelee. */
+function mormyshka(frame: number): Shape {
+  const phase = (frame / LURE_FRAMES) * Math.PI * 2;
+  const dy = Math.sin(phase) * 0.8;
+  return (x, y) => {
+    // Siima ylös.
+    if (segDist(x, y, 12, 1.5, 12, 4.5 + dy) < 0.5) return 0xeef2f3;
+    // Pisara: kirkas yläpinta, tumma vatsa.
+    if (inEllipse(x, y, 10.5, 7.5 + dy, 4.8, 3.2)) {
+      if (Math.hypot(x - 8.6, y - (6.4 + dy)) < 0.9) return 0xeef2f3;
+      return y < 7.8 + dy ? 0xf6d04d : 0xf08a2c;
+    }
+    // Koukku pisaran perästä.
+    if (segDist(x, y, 15, 7.5 + dy, 19.5, 8.5 + dy) < 0.5) return 0x8e99a4;
+    if (Math.abs(Math.hypot(x - 19.5, y - (10.4 + dy)) - 1.9) < 0.5 && x > 19.3) return 0x8e99a4;
+    // Toukka koukussa: pää tumma, renkaat vaaleat.
+    const a = Math.sin(phase + 1) * 0.35;
+    const gx = (x - 22.5) * Math.cos(a) + (y - (11 + dy)) * Math.sin(a);
+    const gy = -(x - 22.5) * Math.sin(a) + (y - (11 + dy)) * Math.cos(a);
+    if (inEllipse(gx, gy, 0, 0, 4.6, 1.9)) {
+      if (gx > 3.4) return 0x3b2a1e;
+      return Math.floor(gx + 6) % 2 === 0 ? 0xe0cf9c : 0xeef2f3;
+    }
+    return -1;
+  };
+}
+
+/** Pilkkivapa (#140): lyhyt vapa, korkkikahva ja pyörivä kela; pilkki nousee ja laskee. */
+function iceRod(frame: number): Shape {
+  const phase = (frame / LURE_FRAMES) * Math.PI * 2;
+  const lift = Math.sin(phase);
+  const pts = rodPoints(2.5, 8.5, 22, 4.5 - lift * 1.2, 0.5);
+  const [tx, ty] = pts[pts.length - 1]!;
+  const jy = 11.8 - lift * 1.4;
+  const spoke = phase;
+  return (x, y) => {
+    // Pilkki siiman päässä.
+    if (inEllipse(x, y, tx, jy, 1, 1.9)) return y < jy ? 0xc3cbd2 : 0xd23a2a;
+    if (segDist(x, y, tx, ty, tx, jy - 1.5) < 0.5) return 0xeef2f3;
+    // Avokela kahvan alla, puola pyörii.
+    const r = Math.hypot(x - 9.5, y - 11.2);
+    if (r < 2.4) {
+      if (segDist(x, y, 9.5, 11.2, 9.5 + Math.cos(spoke) * 2, 11.2 + Math.sin(spoke) * 2) < 0.5)
+        return 0xeef2f3;
+      return r > 1.5 ? 0x5f6b78 : 0x8e99a4;
+    }
+    const k = onRod(x, y, pts, (k) => (k < 0.42 ? 1.25 : 0.5));
+    if (k < 0) return -1;
+    if (k < 0.42) return Math.floor(x) % 3 === 0 ? 0x8a6a42 : 0xb99a68;
+    return k > 0.9 ? 0xd23a2a : 0xf6d04d;
+  };
+}
+
 const SHAPES: Record<ArtId, (frame: number) => Shape> = {
   spoon,
   wobbler,
@@ -483,17 +597,27 @@ const SHAPES: Record<ArtId, (frame: number) => Shape> = {
   weedlessStreamer,
   worm,
   maggot,
+  vertical,
+  balance,
+  mormyshka,
   spinRod,
   flyRod,
   poleRod,
+  iceRod,
 };
 
-export const LURE_ART_IDS: LureArtId[] = [...LURE_IDS, ...FLY_IDS, ...BAIT_IDS];
-export const ROD_ART_IDS: RodArtId[] = ['spinRod', 'flyRod', 'poleRod'];
+export const LURE_ART_IDS: LureArtId[] = [...LURE_IDS, ...FLY_IDS, ...BAIT_IDS, ...ICE_LURE_IDS];
+export const ROD_ART_IDS: RodArtId[] = ['spinRod', 'flyRod', 'poleRod', 'iceRod'];
 
-/** Käytössä olevan vieheen, perhon tai ongen syötin kuva. */
+/** Käytössä olevan vieheen, perhon, ongen syötin tai pilkin kuva. */
 export const tackleArt = (t: Tackle): LureArtId =>
-  t.method === 'fly' ? t.fly : t.method === 'pole' ? t.bait : t.lure;
+  t.method === 'fly'
+    ? t.fly
+    : t.method === 'pole'
+      ? t.bait
+      : t.method === 'ice'
+        ? t.iceLure
+        : t.lure;
 
 export interface LurePixels {
   width: number;

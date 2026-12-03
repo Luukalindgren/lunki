@@ -1,6 +1,6 @@
 import { wrapAngle } from '../physics/tube';
 import type { Vec2 } from '../vec2';
-import { POLE, isPole, type Tackle } from './gear';
+import { ICE_ROD, POLE, isIce, isPole, type Tackle } from './gear';
 
 /** Heiton ja vieheen lennon vakiot. */
 export const CAST = {
@@ -46,13 +46,16 @@ export function rodTip(tubePos: Vec2, heading: number, reach: number = CAST.rodR
   };
 }
 
-/** Kärjen etäisyys kalastajasta näillä varusteilla: onkivapa on pitkä (#570). */
+/**
+ * Kärjen etäisyys kalastajasta näillä varusteilla: onkivapa on pitkä (#570)
+ * ja pilkkivapa lyhyt (#140).
+ */
 export const tipReach = (t: Tackle | undefined): number =>
-  t && isPole(t) ? POLE.reach : CAST.rodReach;
+  t && isPole(t) ? POLE.reach : t && isIce(t) ? ICE_ROD.reach : CAST.rodReach;
 
 /** Kärjen korkeus vedenpinnasta näillä varusteilla. */
 export const tipHeight = (t: Tackle | undefined): number =>
-  t && isPole(t) ? POLE.tipHeight : CAST.tipHeight;
+  t && isPole(t) ? POLE.tipHeight : t && isIce(t) ? ICE_ROD.tipHeight : CAST.tipHeight;
 
 /** Vavan kärki käytössä olevilla varusteilla. */
 export const tackleTip = (t: Tackle | undefined, tubePos: Vec2, heading: number): Vec2 =>
