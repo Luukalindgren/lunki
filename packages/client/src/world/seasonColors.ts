@@ -90,7 +90,7 @@ export const SEASON_COLORS: Record<Season, SeasonColors> = {
     freshReeds: 0,
     reedsTop: ['#e0cf9c', '#b99a68', '#8a6a42', '#f6d04d'],
   },
-  // Pilkkikauteen asti kesän värit (talvi ei ole vielä valittavissa).
+  // Jääkausi (#140): luminen maa ja lehdettömät puut.
   winter: {
     areas: {
       forest: 0x8fa397,

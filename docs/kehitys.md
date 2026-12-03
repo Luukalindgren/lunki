@@ -593,9 +593,11 @@ tehdä omaa pelitilaa.
 - **Lumisade on pelin sade** (`WeatherView.snow`, `SNOW`): samat viivat
   (`rain`, `userData.snow`) piirretään hiutaleina, jotka putoavat hitaasti,
   pysyvät paikallaan kelkan liikkuessa ja venyvät tuulessa lyhyiksi viiruiksi.
-  Taivas menee lumisateessa umpipilveen ja vaalenee lumen väriin, ja näkyvyys
+  Taivas menee lumisateessa umpipilveen ja vaihtuu pyryn harmaaseen, ja näkyvyys
   lyhenee samasta sävytyksestä (`SkyView.snow`, `SNOW_SKY`): lumimyrskyssä
-  vastaranta katoaa. Säärivi ja sään vaihdon ilmoitus sanovat Lumisade ja
+  vastaranta katoaa. Pyryn harmaan kirkkaus tulee kaukosumun sävystä
+  (`snowSkyColor`, #888), koska taivas ohittaa kuvan sävytyksen: kiinteä vaalea
+  väri oli yöllä päivänvaalea. Säärivi ja sään vaihdon ilmoitus sanovat Lumisade ja
   Lumimyrsky (`skyName(sky, season)`). Jyrinää, ukkosvaroitusta ja rintaman
   salamoita ei jäällä ole. Modernissa hiutaleet ovat sateen juovien haara
   (`modern/rain.ts`, `FLAKE`) ilman renkaita.
@@ -629,8 +631,9 @@ tehdä omaa pelitilaa.
   edessä, istuu pilkillä). Iso nappi on yksi tilannenappi kuten muillakin
   tavoilla (`contextActions`, toiminnot `drill`, `jigDrop`, `jig`): liikkeessä
   painettuna se jarruttaa kelkan ensin pysähdyksiin (`CraftHost.iceHold`) ja
-  kairaa sitten samalla painalluksella. Kairauksen edistyminen on
-  tilanneohjeen palkki, ei oma laatikko.
+  kairaa sitten samalla painalluksella. Kun kala on kiinni, nappi on KELAA
+  kuten virvelillä, koska sitä pidetään pohjassa (#889). Kairauksen
+  edistyminen on tilanneohjeen palkki, ei oma laatikko.
 - **Pilkkiopastus on opastuksen askelia** (`game/guide.ts`, `GuideView.ice`):
   kairaa avanto, laske pilkki, nostele (nykäisy ja tauko), vastaisku ja väsytys,
   ja ensimmäisen pilkkikalan jälkeen vinkki uuden avannon kairaamisesta.
@@ -655,7 +658,9 @@ tehdä omaa pelitilaa.
   Retrossa lumi ottaa valosta vain kirkkauden, koska lämmin valo pyöristyisi
   paletissa hiekan väriin. Avannot piirtää `game/iceHolesView.ts` yhdellä
   piirtokutsulla, ja ylhäältä avanto on vähintään muutaman kuvapisteen
-  kokoinen kuten vieheen merkki.
+  kokoinen kuten vieheen merkki. Jää on läpinäkymätön: veden pinnan alle
+  piirrettävät osat (pohjan kivet, kasvit ja uppopuut, kalan varjo ja merkit)
+  ovat jäällisessä kisassa piilossa (#887).
 - **Avannon näyttö on vieheluotain** (`LureSonarFrame.jig`): poikkileikkaus
   on avannon kohdalta, avanto keskellä. Avut ovat tasoittain
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,

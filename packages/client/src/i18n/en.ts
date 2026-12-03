@@ -858,7 +858,7 @@ export const en: Record<keyof typeof fi, string> = {
     'Ice guide 3/4: twitch and wait until a fish bites · if nothing happens, drill a new hole elsewhere',
   'guide.iceStrike': 'Ice guide 3/4: bite! Twitch right away ({jig}) to hook the fish',
   'guide.iceFight':
-    'Ice guide 4/4: fish on! Hold {jig} and reel the fish to the hole · ease off when the fish thrashes',
+    'Ice guide 4/4: fish on! Hold {reel} and reel the fish to the hole · ease off when the fish thrashes',
   'guide.tipIce':
     'Tip: a good hole runs dry, so find fish by drilling · drilling in the shallows spooks the fish for a while',
   'help.thunder': 'In thunder, reel your lure in and stay close to the shore',
@@ -900,7 +900,7 @@ export const en: Record<keyof typeof fi, string> = {
     'Hold {drill} = stop and drill a hole · {jigDrop} at a hole = lower the jig near the bottom',
   'help.iceJig':
     'Jig in the water: tap {jig} = lift (on a bite: set the hook) · hold = reel up · {cancel} = jig out',
-  'help.iceFight': 'Fish on: hold {jig} = reel · at the hole a new press lifts the fish',
+  'help.iceFight': 'Fish on: hold {reel} = reel · at the hole a new press lifts the fish',
   'help.iceTools':
     '{lure} = change jig (hold: box) · {jigShallower}/{jigDeeper} = jig depth · {sonar} = finder · {lureSonar} = depth',
   'help.shortIceDrill': 'Hold {drill} = drill a hole · {jigDrop} = lower the jig',

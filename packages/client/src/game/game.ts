@@ -398,11 +398,13 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     this.scene.add(swellPatch);
     this.weather.updateSky(0);
     this.weather.applyLight();
-    this.scene.add(createBottomMesh(this.bottom, this.waterWaves));
+    const bed = createBottomMesh(this.bottom, this.waterWaves);
+    this.scene.add(bed);
     this.scene.add(this.fishShadow.mesh, this.fishSigns.group, this.birds.group);
     if (this.ice.active) {
       // Jään alla uivat kalat eivät näy, eikä vesilintuja ole: tilalla ovat avannot.
-      for (const o of [this.fishShadow.mesh, this.fishSigns.group, this.birds.group])
+      // Pohjan kivet, kasvit ja uppopuut eivät näy lumisen jään läpi (#887).
+      for (const o of [bed, this.fishShadow.mesh, this.fishSigns.group, this.birds.group])
         o.visible = false;
       this.scene.add(this.iceHoles.group);
       setSledFigure(this.tubeMesh, true, this.appearance);

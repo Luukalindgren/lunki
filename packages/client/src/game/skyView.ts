@@ -336,11 +336,45 @@ function cloudy(look: Look, darkness: number): (hex: number) => THREE.Color {
 
 /**
  * Lumisateen taivas (#140): pilvisyys sateen sakeudesta (pohja ja lisä),
- * kuinka paljon vähemmän pyry synkentää kuvaa kuin vesisade ja kuinka paljon
- * taivas vaalenee lumen väriin (`SNOW_PALE`).
+ * kuinka paljon vähemmän pyry synkentää kuvaa kuin vesisade, kuinka paljon
+ * taivas vaihtuu pyryn sävyyn (`pale`), sävyn kirkkaus usvan pohjasävystä
+ * (`sky`) ja kuinka paljon sävy harmaantuu lumipilven viileään harmaaseen
+ * (`grey`, `tint`; ks. `snowSkyColor`).
  */
-const SNOW_SKY = { cover: [0.25, 0.5], bright: 0.6, pale: 0.85 } as const;
-const SNOW_PALE = new THREE.Color(0xc4ccd5);
+const SNOW_SKY = {
+  cover: [0.25, 0.5],
+  bright: 0.6,
+  pale: 0.85,
+  sky: 0.92,
+  grey: 0.75,
+  tint: [0.95, 0.99, 1.04],
+} as const;
+/** Usva ja kaukosumu ovat taivaanrannan sävyä näin paljon tätä vaaleaa kohti. */
+const MIST_PALE = { color: 0xe8ecf0, amount: 0.35 } as const;
+
+/** Usvan ja kaukosumun pohjasävy sRGB-arvoina: taivaanranta vaalennettuna. */
+function mistTone(horizon: number, out: THREE.Color): THREE.Color {
+  return out
+    .setHex(horizon, THREE.LinearSRGBColorSpace)
+    .lerp(mistPale.setHex(MIST_PALE.color, THREE.LinearSRGBColorSpace), MIST_PALE.amount);
+}
+const mistPale = new THREE.Color();
+
+/**
+ * Pyrytaivaan väri (#888): kaukosumun sävyn kirkkaus, jotta taivaanranta katoaa
+ * pyryyn joka vuorokaudenaikana, ja väri enimmäkseen lumipilven harmaata, ettei
+ * illan lämmin taivaanranta värjää koko taivasta. Kiinteä vaalea väri oli
+ * yökisassa päivänvaalea, koska taivas ohittaa kuvan sävytyksen.
+ */
+export function snowSkyColor(horizon: number, out = new THREE.Color()): THREE.Color {
+  mistTone(horizon, out);
+  const luma = 0.2126 * out.r + 0.7152 * out.g + 0.0722 * out.b;
+  const [r, g, b] = SNOW_SKY.tint;
+  out.lerp(snowGrey.setRGB(luma * r, luma * g, luma * b), SNOW_SKY.grey);
+  out.multiplyScalar(SNOW_SKY.sky);
+  return out.setRGB(out.r, out.g, out.b, THREE.SRGBColorSpace);
+}
+const snowGrey = new THREE.Color();
 
 /** Pilvipeite 0–0,95 taivaan tummuuden mukaan. */
 const cloudCover = (look: Look, darkness: number) => Math.min(0.95, look.clouds + darkness * 1.1);
@@ -856,6 +890,7 @@ export class SkyView {
    * lumimyrskyssä vastaranta katoaa.
    */
   snow = 0;
+  private readonly snowSky = new THREE.Color();
 
   /**
    * Päivittää ilmeen pelikellon (tuntia 0–24), pilvisyyden (taivaan tummuus 0–1)
@@ -897,7 +932,8 @@ export class SkyView {
     const cloudDim = cloudy(look, darkness);
     // Pyryssä taivas vaalenee lumen väriin, jolloin taivaanranta katoaa sumuun.
     const pale = SNOW_SKY.pale * this.snow;
-    const dim = (hex: number) => (pale > 0 ? cloudDim(hex).lerp(SNOW_PALE, pale) : cloudDim(hex));
+    const snowSky = pale > 0 ? snowSkyColor(look.horizon, this.snowSky) : null;
+    const dim = (hex: number) => (snowSky ? cloudDim(hex).lerp(snowSky, pale) : cloudDim(hex));
     (u.uZenith!.value as THREE.Color).copy(dim(look.zenith));
     (u.uMid!.value as THREE.Color).copy(dim(look.mid));
     (u.uHorizon!.value as THREE.Color).copy(dim(look.horizon));
@@ -985,10 +1021,7 @@ export class SkyView {
     mix(look.add, 1, FLASH_ADD, g.add);
     g.sat = lerp(look.sat * (1 - 0.4 * darkness), FLASH_SAT, flash);
     // Usva saa taivaanrannan sävyn vaalennettuna; sRGB-arvot sellaisinaan jälkikäsittelyyn.
-    g.mist
-      .setHex(look.horizon, THREE.LinearSRGBColorSpace)
-      .lerp(new THREE.Color().setHex(0xe8ecf0, THREE.LinearSRGBColorSpace), 0.35)
-      .multiplyScalar(1 - 0.3 * cloud);
+    mistTone(look.horizon, g.mist).multiplyScalar(1 - 0.3 * cloud);
   }
 
   /** Taivas kameran ympärille. */

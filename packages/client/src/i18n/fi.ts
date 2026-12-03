@@ -860,7 +860,7 @@ export const fi = {
     'Pilkkiopastus 3/4: nykäise ja odota, kunnes kala ottaa · jos kalaa ei kuulu, kairaa uusi avanto muualle',
   'guide.iceStrike': 'Pilkkiopastus 3/4: tärppi! Nykäise heti ({jig}), niin kala tarttuu',
   'guide.iceFight':
-    'Pilkkiopastus 4/4: kala kiinni! Pidä {jig} pohjassa ja kelaa kala avannolle · hellitä, kun kala riuhtoo',
+    'Pilkkiopastus 4/4: kala kiinni! Pidä {reel} pohjassa ja kelaa kala avannolle · hellitä, kun kala riuhtoo',
   'guide.tipIce':
     'Vinkki: hyvä avanto ehtyy, joten kalaa etsitään kairaamalla · matalassa kairaus säikäyttää kalat hetkeksi',
   'help.thunder': 'Ukkosella kelaa viehe sisään ja pysy rannan lähellä',
@@ -902,7 +902,7 @@ export const fi = {
     '{drill} pohjassa = pysähdy ja kairaa avanto · {jigDrop} avannolla = laske pilkki pohjan tuntumaan',
   'help.iceJig':
     'Pilkki vedessä: {jig} lyhyesti = nykäisy (tärpissä vastaisku) · pohjassa = kelaa ylös · {cancel} = pilkki pois',
-  'help.iceFight': 'Kala kiinni: {jig} pohjassa = kelaa · avannolla uusi painallus nostaa kalan',
+  'help.iceFight': 'Kala kiinni: {reel} pohjassa = kelaa · avannolla uusi painallus nostaa kalan',
   'help.iceTools':
     '{lure} = vaihda pilkki (pohjassa: rasia) · {jigShallower}/{jigDeeper} = pilkin syvyys · {sonar} = luotain · {lureSonar} = syvyys',
   'help.shortIceDrill': '{drill} pohjassa = kairaa avanto · {jigDrop} = laske pilkki',
