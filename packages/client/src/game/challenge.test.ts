@@ -103,6 +103,24 @@ describe('haastelinkki (#413)', () => {
     expect(decodeChallenge(parts.join('.'), anyStart)).toBeNull();
   });
 
+  it('täyttökisan ja yhteislähdön alku kulkee linkissä (#894)', () => {
+    const shore = { ...challenge, settings: { ...challenge.settings, inflate: true } };
+    const link = encodeChallenge(shore);
+    expect(link.split('.')[1]).toHaveLength(10);
+    const back = decodeChallenge(link, anyStart)?.settings;
+    expect(back?.inflate).toBe(true);
+    expect(back?.season).toBe('summer');
+    const winter = {
+      ...challenge,
+      settings: { ...challenge.settings, inflate: true, season: 'winter' as const },
+    };
+    const ice = decodeChallenge(encodeChallenge(winter), anyStart)?.settings;
+    expect(ice?.inflate).toBe(true);
+    expect(ice?.season).toBe('winter');
+    // Vesilähtö ei lisää merkkiä, joten vanhat linkit pysyvät ennallaan.
+    expect(decodeChallenge(encodeChallenge(challenge), anyStart)?.settings.inflate).toBeUndefined();
+  });
+
   it('vertailu grammaan pyöristettynä', () => {
     expect(challengeOutcome(4.8, 4.35)).toBe('won');
     expect(challengeOutcome(1, 4.35)).toBe('lost');
