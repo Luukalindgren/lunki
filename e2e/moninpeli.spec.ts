@@ -291,7 +291,9 @@ test('iso näyttö: ?lahetys-osoite liittyy katsojaksi ja ohjaaja näyttää kis
   await screen.getByLabel('Huonekoodi').fill(code);
   await screen.getByRole('button', { name: 'Iso näyttö' }).click();
   await expect(screen).toHaveURL(/lahetys=LUNKI-/);
-  await expect(screen.locator('.room-code')).toHaveText(code);
+  // Nappi lataa koko sivun uudelleen lähetystilaan. CI:n ohjelmistorenderöinnillä
+  // ja rinnakkaisten moninpelitestien kuormassa lataus voi viedä yli 20 s.
+  await expect(screen.locator('.room-code')).toHaveText(code, { timeout: 60_000 });
   await expect(host.locator('.choice-label', { hasText: 'Pelaajat 1/' })).toBeVisible();
   await expect(host.locator('.player-list')).toContainText('Iso näyttö');
   await expect(
