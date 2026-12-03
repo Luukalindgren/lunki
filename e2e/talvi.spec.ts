@@ -47,6 +47,32 @@ test('talvi: avanto kairataan ja pilkki lasketaan siihen', async ({ page, isMobi
 });
 
 /**
+ * Talven yhteislähtö (#140): kelkat ovat rivissä rannan edessä, botit vieressä,
+ * ja pilkkiopastus neuvoo ensimmäiseksi kairaamaan avannon.
+ */
+test('talvi: yhteislähtö rannasta bottien kanssa', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(soloUrl());
+  await page.getByRole('button', { name: 'Pelaa' }).click();
+  await page.getByRole('button', { name: 'Yksinpeli' }).click();
+  await page
+    .locator('.choice', { has: page.locator('.choice-label', { hasText: 'Vuodenaika' }) })
+    .getByRole('button', { name: 'Talvi' })
+    .click();
+  await page.getByRole('button', { name: 'Yhteislähtö rannasta' }).click();
+  await page
+    .locator('.choice', { has: page.locator('.choice-label', { hasText: 'Botit' }) })
+    .getByRole('button', { name: '3', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Aloita kisa' }).click();
+  await raceRunning(page);
+  await expect(page.locator('.hud-situation')).toContainText('Pilkkiopastus 1/4');
+  // Botit ovat rivissä vieressä, joten kyltit näkyvät heti.
+  await expect(page.locator('.name-tag')).not.toHaveCount(0);
+  errors.check();
+});
+
+/**
  * Moninpelissä (#140) talvi on huoneen asetus: palvelin ajaa kelkkaa ja
  * kairausta samalla koodilla, ja avanto on huoneen yhteinen.
  */
@@ -69,7 +95,12 @@ test('talvi moninpelissä: huoneen avanto kairataan palvelimen kautta', async ({
   // Talven säännöt aulassa: yhteiset avannot, jäihin putoaminen kaatumisen tilalla.
   await expect(page.locator('.hint', { hasText: 'Avannot ovat yhteisiä' })).toBeVisible();
   await expect(page.locator('.choice-label', { hasText: 'Jäihin putoaminen' })).toBeVisible();
-  await expect(page.locator('.choice-label', { hasText: 'Kisan alku' })).toHaveCount(0);
+  // Täyttökisan tilalla on talvella yhteislähtö rannasta.
+  const launch = page.locator('.choice', {
+    has: page.locator('.choice-label', { hasText: 'Kisan alku' }),
+  });
+  await expect(launch.getByRole('button', { name: 'Yhteislähtö rannasta' })).toBeVisible();
+  await expect(launch.getByRole('button', { name: 'Täyttökisa rannalta' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Aloita kisa' }).click();
   await raceRunning(page);
 

@@ -331,6 +331,10 @@ export const en: Record<keyof typeof fi, string> = {
   'launch.inflate': 'Inflation contest on shore',
   'settings.launchHint':
     'In the inflation contest everyone starts in a row on the shore with a flat float tube: pump the pontoons full, carry the tube into the water and jump in. Boat crews bail their boat empty on the shore and push it into the water. The clock runs while you pump.',
+  'launch.ice': 'On the ice',
+  'launch.massStart': 'Mass start from the shore',
+  'settings.launchHintIce':
+    'In a mass start the kicksleds line up on the ice in front of the shore and everyone leaves from the same line. On the ice, anglers start spread out around the starting spot.',
   'settings.start': 'Starting spot',
   'settings.startRandom': 'Random',
   'settings.startPick': 'Pick on the map',
@@ -355,6 +359,8 @@ export const en: Record<keyof typeof fi, string> = {
   'tackle.leader': 'Steel leader',
   'tackle.hint':
     'Thin line casts further but snaps more easily. A pike can bite through the line without a leader.',
+  'tackle.hintIce':
+    'Thin line snaps more easily. A pike can bite through the line without a leader.',
   'tackle.beginner': 'Beginner tackle',
   'tackle.lureInRace':
     'In the competition your lures are in the box: {lure} switches to the next, and holding {lure} opens the quick menu. {method} switches between spinning and fly.',
@@ -635,6 +641,8 @@ export const en: Record<keyof typeof fi, string> = {
   'pause.tackleNow': 'In use: {tackle}',
   'pause.tackleHint':
     'On the lake you can change the line and leader. Lures switch from the box ({lure}) and the method from the {method} quick menu. The rod is set up in Tackle in the main menu.',
+  'pause.tackleHintIce':
+    'On the ice you can change the line and leader. The jig switches from the box ({lure}) once it is up from the hole.',
   'pause.flyLeaderHint':
     'Fluorocarbon is hard to see in the water and tempts best. Steel stands up to pike teeth, but other fish are wary of it.',
   'fullscreen.enter': 'Full screen',
@@ -840,6 +848,19 @@ export const en: Record<keyof typeof fi, string> = {
     'Fly guide 3/3: a take! Strip line ({strip}) or lift the rod ({lift}) to set the hook',
   'guide.flyFight':
     'Fly guide 3/3: fish on! {reelSlack} = slack onto the reel, then reel and tire it with the drag',
+  'guide.iceMove':
+    'Ice guide 1/4: kick the sled to a fishing spot ({forward}) · hold {drill} = stop and drill a hole',
+  'guide.iceDrill': 'Ice guide 1/4: hold {drill} = stop and drill a hole',
+  'guide.iceDrop': 'Ice guide 2/4: {jigDrop} = drop the jig down the hole',
+  'guide.iceJig':
+    'Ice guide 3/4: twitch the jig with a short press ({jig}) and pause · fish bite on the pause',
+  'guide.iceWait':
+    'Ice guide 3/4: twitch and wait until a fish bites · if nothing happens, drill a new hole elsewhere',
+  'guide.iceStrike': 'Ice guide 3/4: bite! Twitch right away ({jig}) to hook the fish',
+  'guide.iceFight':
+    'Ice guide 4/4: fish on! Hold {jig} and reel the fish to the hole · ease off when the fish thrashes',
+  'guide.tipIce':
+    'Tip: a good hole runs dry, so find fish by drilling · drilling in the shallows spooks the fish for a while',
   'help.thunder': 'In thunder, reel your lure in and stay close to the shore',
   'help.move': '{back} = kick back first (fastest) · {forward} = kick forward',
   'help.turn': '{turn} = turn · {sprint} = sprint kick (tiring) · {anchor} = anchor',
@@ -1214,8 +1235,6 @@ export const en: Record<keyof typeof fi, string> = {
   'game.iceFellTimeOut': 'Ice plunge time-out',
   'game.iceDrilling': 'Drilling a hole',
   'game.iceDrillResume': 'Hold {drill} = keep drilling',
-  'game.iceDrillHint': 'Hold {drill} = drill a hole',
-  'game.iceDropHint': '{jigDrop} = drop the jig down the hole',
   'game.methodIce': 'On the ice you fish with a jig',
   'game.jigSimple':
     'With simple controls the jig is the vertical jig. Switch the control style in Settings to use the others.',
@@ -1462,7 +1481,7 @@ export const en: Record<keyof typeof fi, string> = {
     '{poleLift} held = pole up: the line shortens and the fish comes closer. A big fish can still pull, and a tight line can snap.\nLet go and the pole lowers, so the fish can take at most {line} m of line. It works like a drag.\nKick backwards if the fish takes too much. At the end, with a short line, the pole goes upright and brings the fish in front of your tube. Land a fish at the surface as with spinning.',
   'manual.ice.sled': 'Kicksled',
   'manual.ice.sledText':
-    'In winter the lake is frozen and covered in snow, and everyone has a kicksled. The method is ice fishing; spinning, fly and pole wait for summer.\n{forward} = kick. The sled runs the way it points and glides a long way between kicks. {turn} = turn, {back} = brake.\nYour colours carry over: the tube colour is the sled, the fins are the boots and mittens, and the shirt is the winter suit and fur hat.',
+    'In winter the lake is frozen and covered in snow, and everyone has a kicksled. The method is ice fishing; spinning, fly and pole wait for summer.\n{forward} = kick. The sled runs the way it points and glides a long way between kicks. {turn} = turn, {back} = brake.\nIn winter the competition starts on the ice or as a mass start from the shore: in a mass start the sleds line up in front of the shore and everyone leaves from the same line. A guide of its own takes you to your first fish through the ice: drill, drop the jig, twitch and fight.\nYour colours carry over: the tube colour is the sled, the fins are the boots and mittens, and the shirt is the winter suit and fur hat.',
   'manual.ice.hole': 'The hole',
   'manual.ice.holeText':
     'Hold {drill} = drill a hole in front of the sled. If the sled is still gliding, the same press brakes it first.\nDrilling takes about {s} seconds and costs stamina; it is slower when you are tired. If you let go, the hole stays unfinished and the same button carries on.\nHoles last the whole competition, and you can return to a finished one: stop with the hole in front of the sled. In multiplayer the holes are shared, and you may fish from a hole someone else drilled.\nIn water shallower than {shallow} m the auger scares nearby fish for a while.',

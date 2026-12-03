@@ -17,7 +17,9 @@ import { findLaunchPoint } from '../map/geometry';
 import {
   canStand,
   fullInflateRow,
+  fullSledRow,
   inflateRow,
+  SLED_ROW,
   shoreActionAt,
   shoreFromNet,
   shoreToNet,
@@ -131,6 +133,35 @@ describe('täyttökisan rivi ja kulku Lunkinjärvellä', () => {
         ...row.flatMap((a) => row.map((b) => Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y))),
       );
       expect(span, `siemen ${seed}`).toBeLessThan(100);
+    }
+  });
+
+  it('talven yhteislähtö: kelkat rivissä jäällä rannan edessä, keula järvelle', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const rng = new Rng(seed);
+      const near = () => findLaunchPoint(water, LUNKINJARVI.bounds, () => rng.next());
+      const row = fullSledRow(water, near, 12);
+      expect(row, `siemen ${seed}`).toHaveLength(12);
+      for (const t of row) {
+        expect(water.isWater(t.pos)).toBe(true);
+        expect(water.reedsAt(t.pos)).toBeNull();
+        expect(t.shore).toBeUndefined();
+        const shore = water.closestShorePoint(t.pos)!;
+        expect(shore.distance).toBeGreaterThan(SLED_ROW.room);
+        expect(shore.distance).toBeLessThan(SLED_ROW.out + 0.5);
+        // Keula osoittaa rannasta poispäin, ja edessä on jäätä.
+        const ahead = {
+          x: t.pos.x + Math.cos(t.heading) * 10,
+          y: t.pos.y + Math.sin(t.heading) * 10,
+        };
+        expect(water.isWater(ahead)).toBe(true);
+      }
+      for (const a of row)
+        for (const b of row)
+          if (a !== b)
+            expect(Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)).toBeGreaterThanOrEqual(
+              SLED_ROW.spacing * 0.8,
+            );
     }
   });
 

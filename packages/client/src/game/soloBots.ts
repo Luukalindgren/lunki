@@ -85,6 +85,8 @@ export interface SoloBotsHost extends TangleNoticeHost {
   readonly bottom: LakeBottom;
   readonly map: LakeMap;
   readonly raceLog: RaceLog;
+  /** Talven yhteislähdön rivi (#140): oma kelkka ensimmäisenä, sitten botit. */
+  readonly startRow: readonly TubeState[];
   /** Oma kulkupeli: botin tönäisy siirtää sitä. */
   tube: TubeState;
   readonly inBoat: boolean;
@@ -156,10 +158,14 @@ export class SoloBots {
     const random = () => rng.next();
     const { water, bottom, map, settings } = host;
     for (let i = 0; i < count; i++) {
+      // Yhteislähdössä botti on rivissä pelaajan vieressä; muuten joka toinen
+      // aloittaa läheltä ja joka toinen muualta järveltä.
+      const slot = host.startRow[i + 1];
       const start =
-        i % 2 === 0
+        slot?.pos ??
+        (i % 2 === 0
           ? findStartNear(water, host.tube.pos, NEAR_START, random)
-          : findLaunchPoint(water, map.bounds, random);
+          : findLaunchPoint(water, map.bounds, random));
       const shore = water.closestShorePoint(start)?.point ?? start;
       const look = new Rng(0x62077 + i);
       this.bots.push({
@@ -173,9 +179,13 @@ export class SoloBots {
           water,
           bottom,
           pop: structuredClone(host.fish),
-          ...(host.ice.active && { ice: true, weakIce: host.iceHazards.weakIce }),
+          ...(host.ice.active && {
+            ice: true,
+            weakIce: host.iceHazards.weakIce,
+            lineStart: slot !== undefined,
+          }),
         }),
-        tube: createTube(start, Math.atan2(start.y - shore.y, start.x - shore.x)),
+        tube: slot ?? createTube(start, Math.atan2(start.y - shore.y, start.x - shore.x)),
         input: REST,
         appearance: randomAppearance(() => look.next()),
         catches: [],

@@ -8,6 +8,7 @@ import { LUNKINJARVI, LUNKINJARVI_BOTTOM } from '../map/lunkinjarvi';
 import { WaterBody } from '../map/waterBody';
 import { LureStage } from '../net/protocol';
 import { NET_DT, stepPlayerTube } from '../net/tubeSync';
+import { sledRow } from '../physics/shore';
 import { SLED_CRAFT } from '../physics/sled';
 import { createTube, type TubeInput } from '../physics/tube';
 import { Rng } from '../rng';
@@ -106,6 +107,8 @@ function simulateIce(
     weakIce?: (start: Vec2) => WeakSpot[];
     /** Lähtöpaikan etäisyys rannasta (m); oletuksena rannan tuntumasta kuten kisassa. */
     offshore?: number;
+    /** Talven yhteislähtö: botti lähtee rantaviivan rivistä. */
+    lineStart?: boolean;
   } = {},
 ) {
   const pop = createFishPopulation(
@@ -117,7 +120,9 @@ function simulateIce(
     'winter',
   );
   const startRng = new Rng(seed ^ 0x5bd1e995);
-  const start = findLaunchPoint(water, LUNKINJARVI.bounds, () => startRng.next(), o.offshore);
+  const launch = findLaunchPoint(water, LUNKINJARVI.bounds, () => startRng.next(), o.offshore);
+  const slot = o.lineStart ? sledRow(water, launch, 1)[0] : undefined;
+  const start = slot?.pos ?? launch;
   const weakIce = o.weakIce?.(start) ?? [];
   const bot = new BotAngler({
     index: seed % 7,
@@ -129,8 +134,9 @@ function simulateIce(
     pop,
     ice: true,
     weakIce,
+    ...(o.lineStart && { lineStart: true }),
   });
-  let tube = createTube(start);
+  let tube = slot ?? createTube(start);
   const others = o.shared?.(start) ?? [];
   const holes = [...others];
   const driller = newDriller();
@@ -139,6 +145,7 @@ function simulateIce(
   let moved = 0;
   let dry = 0;
   let drilled = 0;
+  let firstHole: Vec2 | null = null;
   let input: TubeInput = { kick: 0, turn: 0, sprint: false };
   let held = false;
   let stage = bot.lureStage;
@@ -162,6 +169,7 @@ function simulateIce(
     held = main;
     tube = d.tube;
     if (d.hole) drilled++;
+    if (d.hole) firstHole ??= d.hole;
     moved += distance(before, tube.pos);
     if (!water.isWater(tube.pos)) dry++;
     const fall = out ? null : iceBreak(weakIce, [], now, before, tube.pos);
@@ -198,7 +206,7 @@ function simulateIce(
     if (ev.caught) r.caught++;
     if (ev.escaped || ev.lineBroken || ev.bitOff) r.lost++;
   }
-  return { ...r, moved, dry, drilled };
+  return { ...r, moved, dry, drilled, start, firstHole };
 }
 
 describe('bottipelaaja (#624)', () => {
@@ -265,6 +273,18 @@ describe('botit jäällä (#140)', () => {
     }
     expect(caught).toBeGreaterThan(5);
   }, 120_000);
+
+  it('yhteislähdössä botti potkii rantaviivalta kalapaikalle ennen ensimmäistä avantoa', () => {
+    for (const skill of BOT_SKILLS) {
+      const r = simulateIce(skill, 31, 2, { lineStart: true });
+      expect(r.dry).toBe(0);
+      expect(r.firstHole).not.toBeNull();
+      expect(distance(r.firstHole!, r.start)).toBeGreaterThan(8);
+      // Ilman yhteislähtöä ensimmäinen avanto kairataan lähtöpaikalle.
+      const still = simulateIce(skill, 31, 1);
+      expect(distance(still.firstHole!, still.start)).toBeLessThan(3);
+    }
+  }, 60_000);
 
   it('aloittelija tulee toisen kairaamalle avannolle, konkari kairaa omansa', () => {
     // Valmiita avantoja lähtöpaikan ympärillä.

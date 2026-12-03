@@ -20,6 +20,7 @@ import {
   beachedBoat,
   createBailer,
   fullInflateRow,
+  fullSledRow,
   isAshore,
   launchToNet,
   shoreToNet,
@@ -1397,9 +1398,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.seatAskUntil.clear();
     const aboard = (p: PlayerState) => p.boat > 0 && p.seat !== BoatSeat.rower;
     // Täyttökisa (#458): renkaat ja veneet riviin lähtörannalle.
-    // Botit eivät pumppaa: ne aloittavat vesiltä.
+    // Botit eivät pumppaa: ne aloittavat vesiltä. Talven yhteislähdössä (#140)
+    // kelkat ovat rivissä jäällä rannan edessä, ja botit ovat rivissä mukana.
+    const sleds = this.onIce;
     const crafts = [...this.state.players.entries()]
-      .filter(([id, p]) => !p.spectator && !aboard(p) && !isBotId(id))
+      .filter(([id, p]) => !p.spectator && !aboard(p) && (sleds || !isBotId(id)))
       .map(([, p]) => p);
     // Ensin isännän paikka tai arvottu ranta, sitten lähistöä, kunnes kaikki mahtuvat.
     let first = true;
@@ -1408,9 +1411,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       first = false;
       return near;
     };
-    // Jäällä lähdetään kelkalla suoraan: täyttökisaa ei ole (#140).
-    const row =
-      set.inflate && !this.onIce ? fullInflateRow(water, rowNear, crafts.length, seed) : [];
+    const row = !set.inflate
+      ? []
+      : sleds
+        ? fullSledRow(water, rowNear, crafts.length)
+        : fullInflateRow(water, rowNear, crafts.length, seed);
     const crews = new Map<number, [string, PlayerState][]>();
     this.state.players.forEach((p, id) => {
       if (!p.spectator && aboard(p)) crews.set(p.boat, [...(crews.get(p.boat) ?? []), [id, p]]);
@@ -1420,7 +1425,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       const bot = isBotId(id);
       // Joka toinen botti aloittaa muualta järveltä: isossa kisassa koko järvi on käytössä.
       const far = bot && botIndex(id) % 2 === 1;
-      const slot = bot ? undefined : row.shift();
+      const slot = bot && !sleds ? undefined : row.shift();
       if (slot && p.boat === 0) {
         taken.push(slot.pos);
         this.placeTube(id, p, slot.pos, 0, slot);
@@ -2003,7 +2008,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
           bottom: lakeBottom(),
           pop: structuredClone(this.stock),
           // Jäällä (#140) botti kulkee kelkalla, kairaa ja pilkkii.
-          ...(this.onIce && { ice: true, weakIce: this.weakIce }),
+          ...(this.onIce && {
+            ice: true,
+            weakIce: this.weakIce,
+            lineStart: st.settings.inflate,
+          }),
         }),
         seq: 0,
         input: FROZEN,

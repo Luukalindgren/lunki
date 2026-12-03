@@ -631,6 +631,18 @@ tehdä omaa pelitilaa.
   painettuna se jarruttaa kelkan ensin pysähdyksiin (`CraftHost.iceHold`) ja
   kairaa sitten samalla painalluksella. Kairauksen edistyminen on
   tilanneohjeen palkki, ei oma laatikko.
+- **Pilkkiopastus on opastuksen askelia** (`game/guide.ts`, `GuideView.ice`):
+  kairaa avanto, laske pilkki, nostele (nykäisy ja tauko), vastaisku ja väsytys,
+  ja ensimmäisen pilkkikalan jälkeen vinkki uuden avannon kairaamisesta.
+  Askeleet ovat omiaan (`iceDrill`…`iceCatch`), joten avovedellä kalan saanut
+  saa ne silti. `IceController.hint` kertoo vain kesken olevan kairauksen;
+  uusi jäällä opastettava asia on askel opastukseen, ei jään oma ohje.
+- **Kisan alku on talvella jäältä tai yhteislähtö rannasta** (`settings.inflate`
+  jäällisessä kisassa, `launchName`): yhteislähdössä kelkat ovat rivissä jäällä
+  rantaviivan edessä keula järvelle (`sledRow`, `fullSledRow`, `SLED_ROW`,
+  `physics/shore.ts`; sama rivin haku kuin täyttökisassa, `shoreRow`). Botit
+  ovat rivissä mukana ja potkivat siitä ensin kalapaikalle
+  (`BotOptions.lineStart`). Yksinpelissä rivin laskee selain (`Game.startRow`).
 - **Talven kalastaja on sama hahmo** (`game/sledFigure.ts`): `setSledFigure`
   piilottaa renkaan osat ja lisää kelkan, kairan ja talvivaatteet, ja
   `poseSled` asettaa asennon. Pelaajan värit siirtyvät: renkaan väri on
@@ -692,7 +704,7 @@ tehdä omaa pelitilaa.
     (`ICE_TITLES`, `ICE_DETAILS`: Avantouimari, Ahkerin pilkkijä, Avannon
     vartija) ja jättää pois rivit, joita jäällä ei ole (`NOT_ON_ICE`). Uusi
     palkinto tai tilastorivi, joka ei päde jäällä, lisätään näihin.
-- **Jäällä ei ole** venettä, ankkuria, täyttökisaa, lintuja, kalan merkkejä
+- **Jäällä ei ole** venettä, ankkuria, täyttökisan pumppausta, lintuja, kalan merkkejä
   eikä siimasotkuja; koodi kysyy tätä `hasIce`-kutsulla tai
   `IceController.active`ista eikä vertaa kautta itse. Vanhan palvelimen
   aulassa Talvi ei ole valittavissa (`LobbyView.canIce`), eikä vanha asiakas

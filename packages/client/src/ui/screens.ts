@@ -23,6 +23,7 @@ import {
   FLY_ROD_IDS,
   OPEN_WATER_METHODS,
   isFly,
+  isIce,
   isPole,
   POLE,
   BAIT_IDS,
@@ -713,11 +714,9 @@ export class Screens {
         String(settings.durationMinutes),
         (v) => (settings.durationMinutes = Number(v)),
       ),
-      // Talvella (#140) lähdetään kelkalla jäältä: täyttökisaa, ukkosta, maalle
-      // heittoa ja kulkupelin valintaa ei ole.
-      ...(winter
-        ? []
-        : this.launchChoice(!!settings.inflate, (inflate) => (settings.inflate = inflate))),
+      // Talvella (#140) täyttökisan tilalla on yhteislähtö rannasta, eikä
+      // ukkosta, maalle heittoa ja kulkupelin valintaa ole.
+      ...this.launchChoice(!!settings.inflate, (inflate) => (settings.inflate = inflate), winter),
       this.startChoice(
         settings.start ?? null,
         () => (settings.start = null),
@@ -2255,6 +2254,7 @@ export class Screens {
   showPauseTackle(tackle: TackleBinding, onBack: () => void): void {
     const tk = { ...tackle.current };
     const fly = isFly(tk);
+    const ice = isIce(tk);
     const now = h('p', '', 'hint');
     const lineHint = h('p', '', 'hint');
     const update = () => {
@@ -2283,8 +2283,9 @@ export class Screens {
       h('h2', t('menu.tackle')),
       rig,
       now,
-      h('p', t(fly ? 'pause.flyLeaderHint' : 'tackle.hint'), 'hint'),
-      h('p', controlText('pause.tackleHint'), 'hint'),
+      // Pilkillä (#140) ei heitetä eikä kalastustapaa vaihdeta.
+      h('p', t(fly ? 'pause.flyLeaderHint' : ice ? 'tackle.hintIce' : 'tackle.hint'), 'hint'),
+      h('p', controlText(ice ? 'pause.tackleHintIce' : 'pause.tackleHint'), 'hint'),
       this.buttons([[t('common.back'), onBack]]),
     );
     this.show(panel, { back: onBack, focusFirst: true });
@@ -2899,19 +2900,26 @@ export class Screens {
     return row;
   }
 
-  /** Kisan alku (#458): vesiltä tai täyttökisa rannalta, ja selitys. */
-  private launchChoice(inflate: boolean, onChange: (inflate: boolean) => void): HTMLElement[] {
+  /**
+   * Kisan alku (#458): vesiltä tai täyttökisa rannalta, ja selitys. Talvella
+   * (#140) sama valinta on jäältä tai yhteislähtö rannasta.
+   */
+  private launchChoice(
+    inflate: boolean,
+    onChange: (inflate: boolean) => void,
+    winter: boolean,
+  ): HTMLElement[] {
     return [
       this.choice(
         t('settings.launch'),
         [
-          ['water', t('launch.water')],
-          ['inflate', t('launch.inflate')],
+          ['water', launchName(false, winter)],
+          ['inflate', launchName(true, winter)],
         ],
         inflate ? 'inflate' : 'water',
         (v) => onChange(v === 'inflate'),
       ),
-      h('p', t('settings.launchHint'), 'hint'),
+      h('p', t(winter ? 'settings.launchHintIce' : 'settings.launchHint'), 'hint'),
     ];
   }
 
@@ -2928,15 +2936,15 @@ export class Screens {
   ): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings';
-    // Talvella (#140) lähdetään kelkalla jäältä: täyttökisaa, ukkosta ja maalle
-    // heittoa ei ole, ja kaatumisen tilalla on jäihin putoaminen.
+    // Talvella (#140) täyttökisan tilalla on yhteislähtö rannasta, ukkosta ja
+    // maalle heittoa ei ole, ja kaatumisen tilalla on jäihin putoaminen.
     const winter = hasIce(s.season);
     box.append(
       this.choice(t('settings.duration'), durationOptions(), String(s.durationMinutes), (v) =>
         change({ durationMinutes: Number(v) }),
       ),
-      ...(canInflate && !winter
-        ? this.launchChoice(!!s.inflate, (inflate) => change({ inflate }))
+      ...(canInflate
+        ? this.launchChoice(!!s.inflate, (inflate) => change({ inflate }), winter)
         : []),
       this.startChoice(s.start ?? null, () => change({ start: null }), pickStart),
       this.choice(
@@ -3395,7 +3403,7 @@ export class Screens {
   private settingsSummary(s: RoomSettings): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings-summary';
-    // Jäällä (#140) ei ole ukkosta, maalle heittoa eikä täyttökisaa.
+    // Jäällä (#140) ei ole ukkosta eikä maalle heittoa.
     const winter = hasIce(s.season);
     const rows: [string, string][] = [
       [t('settings.duration'), t('common.minutes', { n: s.durationMinutes })],
@@ -3425,14 +3433,7 @@ export class Screens {
       [t('settings.lateJoin'), lateJoinName(s.lateJoin)],
       [t('settings.species'), s.species.map(speciesName).join(', ')],
       [t('settings.start'), startText(s.start ?? null)],
-      ...(winter
-        ? []
-        : [
-            [t('settings.launch'), t(s.inflate ? 'launch.inflate' : 'launch.water')] as [
-              string,
-              string,
-            ],
-          ]),
+      [t('settings.launch'), launchName(!!s.inflate, winter)],
     ];
     for (const [k, v] of rows) {
       const row = document.createElement('div');
@@ -3776,3 +3777,15 @@ function h(tag: string, text: string, className?: string): HTMLElement {
   if (className) e.className = className;
   return e;
 }
+
+/** Kisan alun nimi: talvella (#140) jäältä tai yhteislähtö rannasta. */
+const launchName = (inflate: boolean, winter: boolean): string =>
+  t(
+    winter
+      ? inflate
+        ? 'launch.massStart'
+        : 'launch.ice'
+      : inflate
+        ? 'launch.inflate'
+        : 'launch.water',
+  );

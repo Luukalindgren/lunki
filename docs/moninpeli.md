@@ -197,7 +197,9 @@ muut pelaajat: SnapshotBuffer, piirretään 120 ms menneisyydestä
   asetus kuten muutkin, ja jäällisessä kisassa palvelin vaihtaa samat osat
   kuin selain: jokaisen aluksen laji on potkukelkka (`craftOf` palauttaa
   `SLED_CRAFT`in, kun pelaajalla on `Sim.driller`), eikä ankkuria,
-  rantautumista, veneitä eikä täyttökisaa ole. Botit ovat mukana: palvelin
+  rantautumista, veneitä eikä täyttökisaa ole. Asetus `inflate` on jäällä
+  yhteislähtö rannasta: palvelin asettaa pelaajat ja botit riviin jäälle
+  rantaviivan eteen (`fullSledRow`). Botit ovat mukana: palvelin
   ajaa botin kelkan ja kairauksen samassa `stepSims`-askeleessa kuin
   pelaajan (botin syötteen bitti `main`), ja botin avanto on huoneen avanto.
   - **Kairaus** kulkee syötteissä: bitti 64 (`main`) on "kairan nappi

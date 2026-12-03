@@ -319,6 +319,11 @@ export interface BotOptions {
   ice?: boolean;
   /** Kisan heikon jään kohdat: taitava botti kiertää ne. */
   weakIce?: readonly WeakSpot[];
+  /**
+   * Talven yhteislähtö: lähtöviiva on rantamatalassa, joten botti potkii
+   * ensin kalapaikalle eikä kairaa ensimmäistä avantoa lähtöpaikalle.
+   */
+  lineStart?: boolean;
 }
 
 export class BotAngler {
@@ -361,6 +366,7 @@ export class BotAngler {
   private started = false;
   private readonly ice: boolean;
   private readonly weakIce: readonly WeakSpot[];
+  private readonly lineStart: boolean;
   /** Jäihin pudonnut varoo jatkossa heikkoa jäätä, aloittelijakin. */
   private wary = false;
   /** Kairausta yritetty tässä näin kauan (s); 0 = ei kairata. */
@@ -386,6 +392,7 @@ export class BotAngler {
     this.fishRng = new Rng((o.seed ^ Math.imul(o.index + 1, 0x85ebca6b)) >>> 0);
     this.ice = o.ice ?? false;
     this.weakIce = o.weakIce ?? [];
+    this.lineStart = o.lineStart ?? false;
     this.fishing = createFishing(
       o.tackle ?? (this.ice ? botIceTackle(o.index) : botTackle(o.index)),
     );
@@ -612,6 +619,8 @@ export class BotAngler {
       this.started = true;
       this.settle(sn, null);
       this.wait = rng.range(0.3, 4);
+      // Yhteislähdössä lähtöviivalta potkitaan ensin kalapaikalle.
+      if (this.lineStart) this.leaving = true;
     }
     this.greet(sn, dt, out);
     this.wait = Math.max(0, this.wait - dt);

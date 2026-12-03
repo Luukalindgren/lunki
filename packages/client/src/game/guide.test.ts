@@ -97,3 +97,57 @@ describe('opastus ensimmäiseen kalaan (#370)', () => {
     expect(g.update(0.1, view(createFishing()))).toBe('guide.move');
   });
 });
+
+describe('pilkkiopastus jäällä (#140)', () => {
+  const onIce = (fishing: FishingState, hole = false, over: Partial<GuideView> = {}) =>
+    view(fishing, { ice: { hole }, ...over });
+
+  it('vie kairaamaan, laskemaan pilkin, nostelemaan ja väsyttämään', () => {
+    const saved: GuideProgress[] = [];
+    const g = new Guide(freshGuide(), (p) => saved.push(p));
+    const f = createFishing();
+    expect(g.update(0.1, onIce(f))).toBe('guide.iceMove');
+    expect(g.update(0.1, onIce(f, false, { pos: { x: 6, y: 0 } }))).toBe('guide.iceDrill');
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.iceDrop');
+    f.stage = 'water';
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.iceJig');
+    g.onEvents({ twitch: true }, false, true);
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.iceWait');
+    f.struckId = 3;
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.iceStrike');
+    f.struckId = null;
+    f.hookedId = 3;
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.iceFight');
+    f.hookedId = null;
+    f.stage = 'idle';
+    g.onEvents({ caught: { species: 'perch', name: 'Ahven', weight: 0.2 } }, false, true);
+    expect(g.update(0.1, onIce(f, true))).toBe('guide.tipIce');
+    g.update(8, onIce(f, true));
+    expect(g.update(0.1, onIce(f, true))).toBeNull();
+    expect(saved.at(-1)!.done).toEqual(
+      expect.arrayContaining(['iceDrill', 'iceDrop', 'iceJig', 'iceCatch', 'tipIce']),
+    );
+    // Avoveden opastus on yhä tekemättä.
+    expect(saved.at(-1)!.done).not.toContain('catch');
+  });
+
+  it('avoveden kalan saanut saa silti pilkkiopastuksen, ja toisin päin', () => {
+    const summer = new Guide(
+      { off: false, done: ['move', 'cast', 'reel', 'catch', 'tipLure', 'tipSonar'] },
+      () => {},
+    );
+    expect(summer.update(0.1, onIce(createFishing()))).toBe('guide.iceDrill');
+    const winter = new Guide(
+      { off: false, done: ['move', 'iceDrill', 'iceDrop', 'iceJig', 'iceCatch', 'tipIce'] },
+      () => {},
+    );
+    expect(winter.update(0.1, view(createFishing()))).toBe('guide.cast');
+  });
+
+  it('pilkin lasku ei ole heitto: avoveden askeleet eivät täyty jäällä', () => {
+    const saved: GuideProgress[] = [];
+    const g = new Guide(freshGuide(), (p) => saved.push(p));
+    g.onEvents({ cast: 1, splash: { x: 0, y: 0 } }, false, true);
+    expect(saved).toEqual([]);
+  });
+});

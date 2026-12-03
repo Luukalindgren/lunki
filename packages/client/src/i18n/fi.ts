@@ -336,6 +336,10 @@ export const fi = {
   'launch.inflate': 'Täyttökisa rannalta',
   'settings.launchHint':
     'Täyttökisassa kaikki aloittavat rivistä rannalta tyhjällä renkaalla: pumppaa ponttoonit täyteen, kanna rengas veteen ja hyppää kyytiin. Venekunta äyskäröi rannalla olevan veneen tyhjäksi ja työntää sen vesille. Kello käy jo pumpatessa.',
+  'launch.ice': 'Jäältä',
+  'launch.massStart': 'Yhteislähtö rannasta',
+  'settings.launchHintIce':
+    'Yhteislähdössä kelkat ovat rivissä jäällä rannan edessä, ja kaikki lähtevät samalta viivalta. Jäältä-lähdössä kalastajat ovat valmiiksi hajallaan aloituspaikan ympärillä.',
   'settings.start': 'Aloituspaikka',
   'settings.startRandom': 'Satunnainen',
   'settings.startPick': 'Valitse kartalta',
@@ -360,6 +364,7 @@ export const fi = {
   'tackle.leader': 'Teräsperuke',
   'tackle.hint':
     'Ohut siima heittyy pidemmälle mutta katkeaa helpommin. Hauki voi purra siiman poikki ilman peruketta.',
+  'tackle.hintIce': 'Ohut siima katkeaa helpommin. Hauki voi purra siiman poikki ilman peruketta.',
   'tackle.beginner': 'Aloittelijan varusteet',
   'tackle.lureInRace':
     'Kisassa vieheet ovat pakissa: {lure} vaihtaa seuraavaan, ja {lure} pohjassa avaa pikavalikon. {method} vaihtaa virvelin ja perhon välillä.',
@@ -638,6 +643,8 @@ export const fi = {
   'pause.tackleNow': 'Käytössä: {tackle}',
   'pause.tackleHint':
     'Järvellä vaihdat siiman ja perukkeen. Vieheet vaihtuvat pakista ({lure}) ja kalastustapa {method}-pikavalikosta. Vapa laitetaan kuntoon päävalikon Varusteissa.',
+  'pause.tackleHintIce':
+    'Jäällä vaihdat siiman ja perukkeen. Pilkki vaihtuu rasiasta ({lure}), kun se on nostettu avannosta.',
   'pause.flyLeaderHint':
     'Fluorohiili näkyy vedessä huonosti ja houkuttaa parhaiten. Teräs kestää hauen hampaat, mutta muut kalat arkailevat sitä.',
   'fullscreen.enter': 'Koko näyttö',
@@ -843,6 +850,19 @@ export const fi = {
     'Perho-opastus 3/3: tärppi! Vedä siimaa ({strip}) tai nosta vapaa ({lift}), niin koukku tarttuu',
   'guide.flyFight':
     'Perho-opastus 3/3: kala kiinni! {reelSlack} = löysät kelalle, sitten kelaa ja väsytä jarrulla',
+  'guide.iceMove':
+    'Pilkkiopastus 1/4: potki kelkalla kalapaikalle ({forward}) · pidä {drill} pohjassa = pysähdy ja kairaa avanto',
+  'guide.iceDrill': 'Pilkkiopastus 1/4: pidä {drill} pohjassa = pysähdy ja kairaa avanto',
+  'guide.iceDrop': 'Pilkkiopastus 2/4: {jigDrop} = laske pilkki avantoon',
+  'guide.iceJig':
+    'Pilkkiopastus 3/4: nykäise pilkkiä lyhyellä painalluksella ({jig}) ja pidä tauko · kala ottaa tauolla',
+  'guide.iceWait':
+    'Pilkkiopastus 3/4: nykäise ja odota, kunnes kala ottaa · jos kalaa ei kuulu, kairaa uusi avanto muualle',
+  'guide.iceStrike': 'Pilkkiopastus 3/4: tärppi! Nykäise heti ({jig}), niin kala tarttuu',
+  'guide.iceFight':
+    'Pilkkiopastus 4/4: kala kiinni! Pidä {jig} pohjassa ja kelaa kala avannolle · hellitä, kun kala riuhtoo',
+  'guide.tipIce':
+    'Vinkki: hyvä avanto ehtyy, joten kalaa etsitään kairaamalla · matalassa kairaus säikäyttää kalat hetkeksi',
   'help.thunder': 'Ukkosella kelaa viehe sisään ja pysy rannan lähellä',
   'help.move': '{back} = potki selkä edellä (nopein) · {forward} = potki eteenpäin',
   'help.turn': '{turn} = käänny · {sprint} = pikapotku (vie kuntoa) · {anchor} = ankkuri',
@@ -1218,8 +1238,6 @@ export const fi = {
   'game.iceFellTimeOut': 'Jäihin putoamisen jäähy',
   'game.iceDrilling': 'Kairataan avantoa',
   'game.iceDrillResume': '{drill} pohjassa = jatka kairausta',
-  'game.iceDrillHint': '{drill} pohjassa = kairaa avanto',
-  'game.iceDropHint': '{jigDrop} = laske pilkki avantoon',
   'game.methodIce': 'Jäällä kalastetaan pilkillä',
   'game.jigSimple':
     'Yksinkertaisella ohjauksella pilkkinä on pystypilkki. Muut pilkit saa käyttöön vaihtamalla ohjaustavan Asetuksista.',
@@ -1465,7 +1483,7 @@ export const fi = {
     '{poleLift} pohjassa = vapa pystyssä: siima lyhenee ja kala tulee lähemmäs. Iso kala jaksaa silti vetää, ja kireä siima voi katketa.\nKun päästät irti, vapa laskee ja kala saa viedä siimaa enintään {line} m. Se toimii kuin jarru.\nPotki taaksepäin, jos kala vie liikaa. Lopuksi lyhyellä siimalla vapa nousee pystyyn ja tuo kalan renkaan eteen. Pintaan tullut kala nostetaan kuten virvelillä.',
   'manual.ice.sled': 'Potkukelkka',
   'manual.ice.sledText':
-    'Talvella järvi on jäässä ja lumen peitossa, ja jokaisella on potkukelkka. Kalastustapa on pilkki; virveli, perho ja onki odottavat kesää.\n{forward} = potki. Kelkka kulkee menosuuntaan ja liukuu pitkään potkujen välissä. {turn} = käänny, {back} = jarruta.\nVärisi siirtyvät talveen: renkaan väri on kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja karvalakin.',
+    'Talvella järvi on jäässä ja lumen peitossa, ja jokaisella on potkukelkka. Kalastustapa on pilkki; virveli, perho ja onki odottavat kesää.\n{forward} = potki. Kelkka kulkee menosuuntaan ja liukuu pitkään potkujen välissä. {turn} = käänny, {back} = jarruta.\nKisan alku on talvella jäältä tai yhteislähtö rannasta: yhteislähdössä kelkat ovat rivissä rannan edessä, ja kaikki lähtevät samalta viivalta. Ensimmäiseen pilkkikalaan vie oma opastus: kairaa, laske pilkki, nostele ja väsytä.\nVärisi siirtyvät talveen: renkaan väri on kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja karvalakin.',
   'manual.ice.hole': 'Avanto',
   'manual.ice.holeText':
     '{drill} pohjassa = kairaa avanto kelkan eteen. Jos kelkka vielä liukuu, sama painallus jarruttaa sen ensin.\nKairaus kestää noin {s} sekuntia ja vie kuntoa; väsyneenä se on hitaampaa. Jos päästät irti, reikä jää kesken ja sama nappi jatkaa siitä.\nAvannot pysyvät koko kisan, ja valmiille avannolle voi palata: pysähdy niin, että avanto on kelkan edessä. Moninpelissä avannot ovat yhteisiä, ja toisen kairaamasta avannosta saa pilkkiä.\nAlle {shallow} metrin vedessä kairan ääni säikäyttää lähikalat hetkeksi.',
