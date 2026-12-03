@@ -785,6 +785,7 @@ const HELP = {
   spin: ['help.castForward', 'help.cast', 'help.reel', 'help.gear', 'help.tools'],
   fly: ['help.flyCast', 'help.flyCast2', 'help.flyStrip', 'help.flyReel', 'help.tools'],
   pole: ['help.poleCast', 'help.poleLift', 'help.poleFight', 'help.tools'],
+  ice: ['help.iceDrill', 'help.iceJig', 'help.iceFight', 'help.tools'],
   spectator: ['help.spectate'],
   shore: ['help.walk', 'help.shoreAct'],
   race: ['help.shoreRace'],
@@ -799,6 +800,7 @@ const SHORT_HELP = {
   spin: ['help.shortCast', 'help.shortReel'],
   fly: ['help.shortFly', 'help.shortFlyStrip'],
   pole: ['help.shortPoleCast', 'help.shortPoleLift'],
+  ice: ['help.shortIceDrill', 'help.shortIceJig'],
 } as const satisfies Record<Method, readonly MsgKey[]>;
 
 type HelpLevel = 'short' | 'full' | 'off';

@@ -1,3 +1,4 @@
+import { hasIce, type Season } from '../weather/season';
 import type { SpeciesId } from './fish';
 
 /** Vieheet: uppoaminen, uinti, heitettävyys ja houkuttelevuus lajeittain. */
@@ -386,12 +387,22 @@ export const RODS: Record<RodId, Rod> = {
 export const ROD_IDS = Object.keys(RODS) as RodId[];
 
 /**
- * Kalastustapa: virveli (heittovapa ja viehe), perho (#234) tai onki (#570):
- * kelaton onkivapa, koho ja syötti.
+ * Kalastustapa: virveli (heittovapa ja viehe), perho (#234), onki (#570:
+ * kelaton onkivapa, koho ja syötti) tai pilkki (#140: lyhyt vapa ja pilkki
+ * avannosta). Jäällä kalastetaan vain pilkillä ja avovedessä muilla
+ * (`seasonTackle`).
  */
-export type Method = 'spin' | 'fly' | 'pole';
+export type Method = 'spin' | 'fly' | 'pole' | 'ice';
 
-export const METHODS: Record<Method, string> = { spin: 'Virveli', fly: 'Perho', pole: 'Onki' };
+export const METHODS: Record<Method, string> = {
+  spin: 'Virveli',
+  fly: 'Perho',
+  pole: 'Onki',
+  ice: 'Pilkki',
+};
+
+/** Avoveden kalastustavat: näistä pelaaja valitsee kisassa (M). */
+export const OPEN_WATER_METHODS: readonly Method[] = ['spin', 'fly', 'pole'];
 
 /** Ongen syötit (#570): mato kiinnostaa ahventa ja kiiskeä, toukka särkikaloja. */
 export type BaitId = 'worm' | 'maggot';
@@ -511,6 +522,191 @@ export function clampFloatDepth(d: number): number {
     Math.min(POLE.maxDepth, Number.isFinite(step) ? step : POLE.defaultDepth),
   );
 }
+
+/**
+ * Pilkit (#140). Pilkkiä ei uiteta vaan nostellaan: nykäisy nostaa sen,
+ * se vajoaa takaisin (`settle` s) ja jää hetkeksi paikalleen. Kala kiinnostuu
+ * liikkeestä (`moveAppeal`) ja ottaa useimmin nykäisyn jälkeisellä tauolla
+ * (`pauseAppeal`, `pauseTime` s). Pitkään paikallaan ollut pilkki kiinnostaa
+ * vain, jos siinä on syötti (`stillAppeal`).
+ */
+export type IceLureId = 'vertical' | 'balance' | 'mormyshka';
+
+export interface IceLure {
+  id: IceLureId;
+  name: string;
+  /** Vajoaminen avannosta alas (m/s). */
+  sinkRate: number;
+  /** Nykäisyn nosto (m) ja aika, jossa pilkki palaa takaisin paikalleen (s). */
+  lift: number;
+  settle: number;
+  moveAppeal: number;
+  pauseAppeal: number;
+  /** Tauko houkuttaa näin kauan (s), sitten kiinnostus hiipuu `stillAppeal`iin. */
+  pauseTime: number;
+  stillAppeal: number;
+  /** Houkuttelevuus lajeittain (kerroin, 1 = tavallinen). */
+  appeal: Record<SpeciesId, number>;
+  /** Suurkalojen kiinnostus (kerroin). */
+  bigFish: number;
+  /** Hauen puraisun riski ilman peruketta (#512). */
+  biteRisk: number;
+}
+
+export const ICE_LURES: Record<IceLureId, IceLure> = {
+  // Yleispilkki: välkkyy vajotessaan, kelpaa ahvenelle ja mateelle.
+  vertical: {
+    id: 'vertical',
+    name: 'Pystypilkki',
+    sinkRate: 1.2,
+    lift: 0.5,
+    settle: 0.6,
+    moveAppeal: 0.55,
+    pauseAppeal: 1,
+    pauseTime: 5,
+    stillAppeal: 0.12,
+    appeal: {
+      perch: 1.2,
+      pike: 0.7,
+      roach: 0.5,
+      zander: 0.8,
+      trout: 0.9,
+      bream: 0.3,
+      ruffe: 0.8,
+      burbot: 1.2,
+      ide: 0.5,
+      rainbow: 0.9,
+      carp: 0.1,
+      whitefish: 0.7,
+    },
+    bigFish: 1,
+    biteRisk: 0.9,
+  },
+  // Tasapainopilkki liukuu nykäisystä kaaressa sivulle ja palaa avannon alle:
+  // isojen ahventen ja petokalojen pilkki, joka ottaa lyhyellä tauolla.
+  balance: {
+    id: 'balance',
+    name: 'Tasapainopilkki',
+    sinkRate: 1,
+    lift: 0.6,
+    settle: 1.1,
+    moveAppeal: 0.75,
+    pauseAppeal: 1.15,
+    pauseTime: 3,
+    stillAppeal: 0.06,
+    appeal: {
+      perch: 1.25,
+      pike: 1,
+      roach: 0.2,
+      zander: 1.2,
+      trout: 1.1,
+      bream: 0.1,
+      ruffe: 0.4,
+      burbot: 0.5,
+      ide: 0.4,
+      rainbow: 1,
+      carp: 0,
+      whitefish: 0.5,
+    },
+    bigFish: 1.3,
+    biteRisk: 1.2,
+  },
+  // Morri ja toukka: pieni värisevä pilkki, joka kelpaa särkikaloille ja
+  // kiiskelle ja toimii syötin ansiosta paikallaankin.
+  mormyshka: {
+    id: 'mormyshka',
+    name: 'Morri ja toukka',
+    sinkRate: 0.5,
+    lift: 0.15,
+    settle: 0.3,
+    moveAppeal: 0.8,
+    pauseAppeal: 1,
+    pauseTime: 8,
+    stillAppeal: 0.5,
+    appeal: {
+      perch: 1,
+      pike: 0.15,
+      roach: 1.3,
+      zander: 0.3,
+      trout: 0.8,
+      bream: 1,
+      ruffe: 1.3,
+      burbot: 0.6,
+      ide: 0.9,
+      rainbow: 0.8,
+      carp: 0.3,
+      whitefish: 1.2,
+    },
+    bigFish: 0.6,
+    biteRisk: 0.4,
+  },
+};
+
+export const ICE_LURE_IDS = Object.keys(ICE_LURES) as IceLureId[];
+
+/**
+ * Kuinka herkästi laji ottaa pilkkiin (#140, kerroin kuten `lureInterest`):
+ * ahven, kiiski ja made ovat talven pilkkikaloja, särkikalat ottavat morriin
+ * ja hauki tarttuu pilkkiin harvoin.
+ */
+export const ICE_INTEREST: Record<SpeciesId, number> = {
+  perch: 1,
+  pike: 0.25,
+  roach: 1.1,
+  zander: 0.6,
+  trout: 0.6,
+  bream: 0.3,
+  ruffe: 0.9,
+  burbot: 0.9,
+  ide: 0.4,
+  rainbow: 0.6,
+  carp: 0.05,
+  whitefish: 0.7,
+};
+
+/**
+ * Pilkki pysyy yhdessä kohdassa, joten kala ehtii tutkia sitä: se lähtee
+ * perään ja iskee harvemmin kuin ohi uivaan vieheeseen. Kerroin lajin
+ * `ICE_INTEREST`-arvolle; viritetty pilkkijäsimulaatiolla (`iceAngler.test.ts`).
+ */
+export const ICE_BITE = 0.4;
+
+/**
+ * Paikallaan nouseva ja laskeva pilkki näkyy ja kuuluu lähemmäs kuin järven
+ * halki uiva viehe: kerroin kalan havaintoetäisyydelle. Vaikeustason
+ * havaintokerroin (`senseRange`) vaikuttaa lievempänä (potenssiin 0,75), jotta
+ * avannon paikka ratkaisee helpollakin ja kalaa etsitään kairaamalla.
+ */
+export const ICE_SENSE = 0.8;
+
+/**
+ * Pilkkivapa (#140): lyhyt vapa ja pieni kela. Kalastaja on avannon vieressä,
+ * ja siima kulkee suoraan alas.
+ */
+export const ICE_ROD = {
+  name: 'Pilkkivapa',
+  /** Vavan kärki on näin kaukana kalastajasta katsesuuntaan (m). */
+  reach: 0.9,
+  /** Kärjen korkeus jäästä (m). */
+  tipHeight: 0.6,
+  /** Vavan jousto (siiman kestävyyden kerroin) ja väsytysvoima. */
+  flex: 1.15,
+  power: 0.7,
+  /** Kelaus (m/s) ja pikakelaus, kun pilkki nostetaan pois avannosta. */
+  reelSpeed: 0.9,
+  fastReel: 4,
+  /** Pilkin syvyyden säätö (m): matalin kohta ja askel. */
+  minDepth: 0.5,
+  depthStep: 0.25,
+  /** Laskettaessa pilkki pysähtyy näin paljon pohjan yläpuolelle (m). */
+  offBottom: 0.3,
+  /** Uusi nykäisy aikaisintaan näin pian (s). */
+  twitchCooldown: 0.25,
+  /** Napin pito tätä pidempään kelaa pilkkiä ylös; lyhyempi painallus on nykäisy (s). */
+  holdTime: 0.35,
+  /** Nostettava kala on näin lähellä avantoa (m). */
+  landReach: 0.3,
+} as const;
 
 /**
  * Perhovavat luokittain: luokka määrää, kuinka isoa perhoa vapa kääntää ja
@@ -817,6 +1013,8 @@ export interface Tackle {
   /** Onki (#570): syötti ja kohon syvyys (m). Siima ja peruke ovat virvelin. */
   bait: BaitId;
   floatDepth: number;
+  /** Pilkki (#140). Siima ja peruke ovat virvelin. */
+  iceLure: IceLureId;
 }
 
 /**
@@ -837,6 +1035,7 @@ export const DEFAULT_TACKLE: Tackle = {
   fly: 'pikeStreamer',
   bait: 'worm',
   floatDepth: POLE.defaultDepth,
+  iceLure: 'vertical',
 };
 
 export const isFly = (t: Tackle) => t.method === 'fly';
@@ -844,15 +1043,32 @@ export const isFly = (t: Tackle) => t.method === 'fly';
 /** Onki (#570): kelaton vapa, koho ja syötti. */
 export const isPole = (t: Tackle) => t.method === 'pole';
 
+/** Pilkki (#140): lyhyt vapa ja pilkki avannosta. */
+export const isIce = (t: Tackle) => t.method === 'ice';
+
+/**
+ * Kauden varusteet (#140): jäällä kalastetaan pilkillä ja avovedessä pelaajan
+ * valitsemalla tavalla. Muut varusteet (siima, peruke, vieheet) säilyvät, joten
+ * kauden vaihto ei hukkaa pelaajan valintoja.
+ */
+export function seasonTackle(t: Tackle, season: Season): Tackle {
+  if (hasIce(season)) return isIce(t) ? t : { ...t, method: 'ice' };
+  return isIce(t) ? { ...t, method: 'spin' } : t;
+}
+
 /** Siiman (perhossa perukkeen) todellinen kestävyys (kg) vavan jousto huomioiden. */
 export const breakingStrength = (t: Tackle) =>
   isFly(t)
     ? FLY_LEADERS[t.flyLeader].strength * FLY_RODS[t.flyRod].flex
-    : LINES[t.line].strength * (isPole(t) ? POLE.flex : RODS[t.rod].flex);
+    : LINES[t.line].strength * (isPole(t) ? POLE.flex : isIce(t) ? ICE_ROD.flex : RODS[t.rod].flex);
 
 /** Vavan väsytysvoima. */
 export const rodPower = (t: Tackle) =>
-  isPole(t) ? POLE.power : (isFly(t) ? FLY_RODS[t.flyRod] : RODS[t.rod]).power;
+  isPole(t)
+    ? POLE.power
+    : isIce(t)
+      ? ICE_ROD.power
+      : (isFly(t) ? FLY_RODS[t.flyRod] : RODS[t.rod]).power;
 
 /** Teräsperuke karkottaa muita kuin haukea hieman. */
 export const LEADER_SHYNESS = 0.85;
@@ -872,7 +1088,9 @@ export function biteOffRate(t: Tackle, stamina: number): number {
     ? FLIES[t.fly].biteRisk
     : isPole(t)
       ? BAITS[t.bait].biteRisk
-      : LURES[t.lure].biteRisk;
+      : isIce(t)
+        ? ICE_LURES[t.iceLure].biteRisk
+        : LURES[t.lure].biteRisk;
   return guard * (stamina > BITE_OFF.early ? risk * BITE_OFF.rate : BITE_OFF.late);
 }
 
@@ -935,6 +1153,23 @@ export function fitsCastWeight(t: Tackle): boolean {
 
 /** Käytössä olevan vieheen tai perhon ominaisuudet. */
 export function baitOf(t: Tackle): Bait {
+  if (isIce(t)) {
+    // Pilkki kulkee vain pystysuunnassa; liike ja tauot lasketaan `ICE_LURES`ista.
+    const l = ICE_LURES[t.iceLure];
+    return {
+      sinkRate: l.sinkRate,
+      lift: 0,
+      maxDepth: Infinity,
+      castFactor: 0,
+      stillAppeal: l.stillAppeal,
+      pauseAppeal: l.pauseAppeal,
+      snagRisk: 0,
+      weedGuard: 0,
+      bigFish: l.bigFish,
+      surface: false,
+      drag: 1,
+    };
+  }
   if (isPole(t))
     // Koho pitää syötin paikallaan säädetyssä syvyydessä (pohja voi tulla vastaan).
     return {
@@ -1001,6 +1236,10 @@ export function tackleAppeal(t: Tackle, species: SpeciesId): number {
     const leader = t.leader && species !== 'pike' ? LEADER_SHYNESS : 1;
     return BAITS[t.bait].appeal[species] * LINES[t.line].appeal * leader;
   }
+  if (isIce(t)) {
+    const leader = t.leader && species !== 'pike' ? LEADER_SHYNESS : 1;
+    return ICE_LURES[t.iceLure].appeal[species] * LINES[t.line].appeal * leader;
+  }
   const leader = t.leader && species !== 'pike' ? LEADER_SHYNESS : 1;
   const tuning = lureTuning(t).appeal[species] ?? 1;
   return LURES[t.lure].appeal[species] * tuning * LINES[t.line].appeal * leader;
@@ -1047,7 +1286,8 @@ export function isTackle(v: unknown): v is Tackle {
     isKey(FLIES, t.fly) &&
     isKey(BAITS, t.bait) &&
     typeof t.floatDepth === 'number' &&
-    clampFloatDepth(t.floatDepth) === t.floatDepth
+    clampFloatDepth(t.floatDepth) === t.floatDepth &&
+    isKey(ICE_LURES, t.iceLure)
   );
 }
 
@@ -1075,6 +1315,7 @@ export function parseTackle(v: unknown): Tackle | null {
     fly: t.fly,
     bait: t.bait,
     floatDepth: t.floatDepth,
+    iceLure: t.iceLure,
   };
 }
 
@@ -1106,6 +1347,8 @@ function lureLabel(t: Tackle): string {
 
 /** Varusteet lyhyesti HUD:iin. */
 export function describeTackle(t: Tackle): string {
+  if (isIce(t))
+    return `${ICE_LURES[t.iceLure].name} · ${LINES[t.line].name}${t.leader ? ' · peruke' : ''}`;
   if (isPole(t))
     return `${BAITS[t.bait].name} · koho ${fmtDepth(t.floatDepth)} m · ${LINES[t.line].name}${t.leader ? ' · peruke' : ''}`;
   if (isFly(t))
@@ -1115,7 +1358,13 @@ export function describeTackle(t: Tackle): string {
 
 /** Varusteet kokonaan, vapa mukaan lukien (aula ja tulostaulu). */
 export function describeFullTackle(t: Tackle): string {
-  const rod = isPole(t) ? POLE.name : isFly(t) ? FLY_RODS[t.flyRod].name : RODS[t.rod].name;
+  const rod = isIce(t)
+    ? ICE_ROD.name
+    : isPole(t)
+      ? POLE.name
+      : isFly(t)
+        ? FLY_RODS[t.flyRod].name
+        : RODS[t.rod].name;
   return `${rod} · ${describeTackle(t)}`;
 }
 

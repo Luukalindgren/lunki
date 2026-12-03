@@ -59,6 +59,18 @@ export const fi = {
   'method.spin': 'Virveli',
   'method.fly': 'Perho',
   'method.pole': 'Onki',
+  'method.ice': 'Pilkki',
+  'iceLure.vertical': 'Pystypilkki',
+  'iceLure.vertical.hint':
+    'Ahvenen yleispilkki: nosta, anna vajota ja pidä tauko. Kala ottaa tauolla',
+  'iceLure.balance': 'Tasapainopilkki',
+  'iceLure.balance.hint':
+    'Ui nykäisystä kaaren sivulle ja houkuttelee isoa ahventa, kuhaa ja haukea. Paikallaan se ei kalasta',
+  'iceLure.mormyshka': 'Morri ja toukka',
+  'iceLure.mormyshka.hint':
+    'Pieni pisara ja toukka: särjen, kiisken ja siian pilkki, joka kelpaa paikallaankin',
+  iceRod: 'Pilkkivapa',
+  'iceRod.hint': 'Lyhyt vapa ja pieni kela: pilkki lasketaan avannosta suoraan alas',
   'bait.worm': 'Mato',
   'bait.worm.hint': 'Ahvenen, kiisken ja mateen herkku. Hauki voi niellä sen: käytä peruketta',
   'bait.maggot': 'Toukka',
@@ -832,6 +844,13 @@ export const fi = {
     '{poleLift} = vastaisku, kun koho painuu, muulloin koho pois vedestä · {floatShallower}/{floatDeeper} = kohon syvyys',
   'help.poleFight':
     'Kala kiinni: {poleLift} pohjassa = vapa pystyyn, irti = anna kalan vetää · {back} = potki kauemmas',
+  'help.iceDrill':
+    '{castForward} pysähdyksissä = kairaa avanto · avannolla = laske pilkki pohjan tuntumaan',
+  'help.iceJig':
+    'Pilkki vedessä: {reel} lyhyesti = nykäisy (tärpissä vastaisku) · pohjassa = kelaa ylös · {cancel} = pilkki pois',
+  'help.iceFight': 'Kala kiinni: {reel} pohjassa = kelaa · avannolla uusi painallus nostaa kalan',
+  'help.shortIceDrill': '{castForward} = kairaa avanto ja laske pilkki',
+  'help.shortIceJig': '{reel} lyhyesti = nykäisy · kala kiinni: pidä pohjassa',
   'help.shortMove': '{forward}/{back} = potki · {turn} = käänny',
   'help.shortCast': '{castForward} pohjassa ja päästä = heitto',
   'help.shortReel': '{pointer|reel} pohjassa = kelaa',

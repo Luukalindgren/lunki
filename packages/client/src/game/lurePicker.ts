@@ -1,6 +1,6 @@
 import { simpleControls } from './controlStyle';
 import {
-  METHODS,
+  OPEN_WATER_METHODS,
   isFly,
   isPole,
   type Difficulty,
@@ -174,7 +174,8 @@ export class LurePicker {
       captionClass: 'method-caption',
       closeKeys: [...CONTROLS.method.keys, ...CONTROLS.pause.keys],
     });
-    const methods = Object.keys(METHODS) as Method[];
+    // Pilkki (#140) ei ole valinta: se on käytössä jäällä kauden mukaan.
+    const methods = OPEN_WATER_METHODS;
     this.methodMenu.onPick = (i) => {
       const next = this.withMethod(methods[i]!);
       if (next.method !== this.host.tackle.method) this.host.setTackle(next);

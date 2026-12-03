@@ -2,10 +2,21 @@ import type { Structure } from '../map/bottom';
 import { wrapAngle } from '../physics/tube';
 import { Rng } from '../rng';
 import { distance, type Vec2 } from '../vec2';
-import { DEFAULT_SEASON, type Season } from '../weather/season';
+import { DEFAULT_SEASON, hasIce, type Season } from '../weather/season';
 import type { WeatherNow } from '../weather/weather';
 import type { DifficultyParams } from './difficulty';
-import { baitOf, isFly, isPole, tackleAppeal, type Tackle } from './gear';
+import {
+  ICE_BITE,
+  ICE_SENSE,
+  ICE_INTEREST,
+  ICE_LURES,
+  baitOf,
+  isFly,
+  isIce,
+  isPole,
+  tackleAppeal,
+  type Tackle,
+} from './gear';
 
 export type SpeciesId =
   | 'perch'
@@ -207,6 +218,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
         spring: { activity: 1.1, depth: [0.6, 2.5] },
         // Paras pyyntiaika syksyllä (ahven.net, #535).
         autumn: { activity: 1.2, depth: [4, 8] },
+        // Sydäntalvi (#140): talven pääsaalis, parvet syvempien rinteiden reunoilla.
+        winter: { activity: 0.9, depth: [3, 7] },
       },
     },
   },
@@ -262,6 +275,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
       season: {
         spring: { activity: 1.4, weight: 0.9 },
         autumn: { activity: 1.5, weight: 1.1, trophy: 2 },
+        // Talvella hauki on hidas ja seisoo kaislikon ulkoreunan syvemmässä vedessä.
+        winter: { activity: 0.5, depth: [1.5, 4] },
       },
       // Kesällä isot hauet (yli 2,5 kg) väijyvät syvänteen reunalla viileämmässä (#511).
       coolHome: { depth: 3, minSize: 2 },
@@ -323,6 +338,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
       season: {
         spring: { activity: 1.2, depth: [0.5, 2] },
         autumn: { activity: 0.9, depth: [3, 7] },
+        // Talvehtii tiiviinä parvina syvemmällä ja syö laiskasti.
+        winter: { activity: 0.7, depth: [3, 7], column: { day: 0.8, dark: 0.9 } },
       },
     },
   },
@@ -383,6 +400,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
       season: {
         spring: { activity: 0.6 },
         autumn: { activity: 0.8, column: { day: 0.5, dark: 0.5 } },
+        // Talvella syvänteissä pohjan tuntumassa, liikkeellä hämärässä.
+        winter: { activity: 0.6, depth: [6, 99], column: { day: 0.95, dark: 0.85 } },
       },
     },
   },
@@ -443,6 +462,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
         spring: { activity: 2 },
         summer: { activity: 0.8, depth: [4, 99], column: { day: 0.85, dark: 0.6 } },
         autumn: { activity: 1.8 },
+        // Kylmän veden kala: jään alla liikkeellä lähellä pintaa.
+        winter: { activity: 1.1, column: { day: 0.35, dark: 0.25 } },
       },
     },
   },
@@ -500,7 +521,12 @@ export const SPECIES: Record<SpeciesId, Species> = {
       dimDepth: [1, 3],
       // Kevät (5.5., vesi 7 °C): vielä syvällä ja laiska, kutu vasta touko–kesäkuun
       // vaihteessa (ahven.net, Sportfiskarna, #535). Syksy: hidastuu.
-      season: { spring: { activity: 0.7 }, autumn: { activity: 0.7 } },
+      // Talvella lahna on syvällä horroksessa.
+      season: {
+        spring: { activity: 0.7 },
+        autumn: { activity: 0.7 },
+        winter: { activity: 0.2, depth: [4, 99] },
+      },
     },
   },
   ruffe: {
@@ -552,6 +578,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
       prey: false,
       dayDepth: [3, 99],
       dimDepth: [2, 6],
+      // Kiiski syö talvellakin ja tarttuu pilkkiin (ahven.net).
+      season: { winter: { activity: 1.2 } },
     },
   },
   burbot: {
@@ -614,6 +642,9 @@ export const SPECIES: Record<SpeciesId, Species> = {
         spring: { activity: 1 },
         summer: { activity: 0.35, depth: [5, 99] },
         autumn: { activity: 0.5, depth: [4, 99] },
+        // Kutu tammi–maaliskuussa matalilla sora- ja kivipohjilla (shl.fi, Yle):
+        // talvi-ilta ja -yö ovat mateen parasta aikaa.
+        winter: { activity: 1.6, depth: [1.5, 5] },
       },
       coolHome: { depth: 5, minSize: 0 },
     },
@@ -670,7 +701,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
       column: { day: 0.5, dark: 0.15 },
       jumps: 0.25,
       // Kevät: kudun jälkeen syönnöksellä.
-      season: { spring: { activity: 1.3 } },
+      season: { spring: { activity: 1.3 }, winter: { activity: 0.35, depth: [3, 6] } },
     },
   },
   rainbow: {
@@ -728,6 +759,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
         spring: { activity: 1.6 },
         summer: { activity: 0.8, depth: [4, 99], column: { day: 0.85, dark: 0.6 } },
         autumn: { activity: 1.5 },
+        winter: { activity: 1, column: { day: 0.35, dark: 0.25 } },
       },
     },
   },
@@ -784,7 +816,12 @@ export const SPECIES: Record<SpeciesId, Species> = {
       dimDepth: [0.6, 2],
       runs: 2,
       // Lämpimän veden kala: keväällä ja syksyllä passiivinen.
-      season: { spring: { activity: 0.3 }, autumn: { activity: 0.45 } },
+      // Talvella karppi ei syö.
+      season: {
+        spring: { activity: 0.3 },
+        autumn: { activity: 0.45 },
+        winter: { activity: 0.05 },
+      },
     },
   },
   // Siika (#535): Lunkinjärveen istutetaan plankton- ja järvisiikaa lähes joka
@@ -850,6 +887,8 @@ export const SPECIES: Record<SpeciesId, Species> = {
         spring: { activity: 1.3 },
         summer: { activity: 0.8, depth: [5, 99], column: { day: 0.85, dark: 0.6 } },
         autumn: { activity: 1.2, depth: [2.5, 99] },
+        // Siika ottaa pilkkiin: talvella selkävesien rinteillä.
+        winter: { activity: 1, depth: [4, 99] },
       },
     },
   },
@@ -1096,6 +1135,11 @@ export interface LureInfo {
   pause?: number;
   /** Aika viimeisestä nykäisystä (s): nykäisty, vajoava viehe houkuttaa (#363). */
   twitch?: number;
+  /**
+   * Pilkki avannossa (#140): kalastaja on jään päällä eikä näy kaloille,
+   * joten kala ei säiky häntä, vaikka pilkki on aivan hänen allaan.
+   */
+  covered?: boolean;
 }
 
 export interface FishEvents {
@@ -1317,6 +1361,7 @@ function randomWaterPoint(
  * lähellä kalan syvyyttä, kertoimena vieheen ja siiman sopivuus lajille.
  */
 export function lureAppeal(fish: Fish, lure: LureInfo, tolerance = 1): number {
+  if (lure.tackle && isIce(lure.tackle)) return jigAppeal(fish, lure, lure.tackle, tolerance);
   const sp = SPECIES[fish.species];
   const dv = Math.abs(lure.speed - sp.preferredSpeed) / (sp.speedTolerance * tolerance);
   // Pysähtynytkin viehe kiinnostaa vähän (vajoava viehe; jigi eniten).
@@ -1340,6 +1385,27 @@ export function lureAppeal(fish: Fish, lure: LureInfo, tolerance = 1): number {
   const clean = lure.fouled ? FOULED_APPEAL : 1;
   const taste = big && bait ? bait.bigFish : 1;
   return speedScore * depthScore * gear * clean * taste;
+}
+
+/** Pitkään paikallaan ollut pilkki: kiinnostus hiipuu tauon jälkeen näin kauan (s). */
+const JIG_FADE = 4;
+
+/**
+ * Pilkin houkuttelevuus (#140): pilkki ei ui, joten nopeuden tilalla on
+ * nostelun rytmi. Nykäisystä vajoava pilkki herättää huomion, sen jälkeinen
+ * tauko on paras hetki ja pitkään paikallaan ollut pilkki kiinnostaa vain
+ * syötin verran. Syvyys ja varusteiden sopivuus lasketaan kuten vieheellä.
+ */
+function jigAppeal(fish: Fish, lure: LureInfo, tackle: Tackle, tolerance: number): number {
+  const l = ICE_LURES[tackle.iceLure];
+  const t = lure.twitch ?? Infinity;
+  const rest = t - l.settle;
+  const fade = Math.min(1, Math.max(0, (rest - l.pauseTime) / JIG_FADE));
+  const motion = rest < 0 ? l.moveAppeal : l.pauseAppeal + (l.stillAppeal - l.pauseAppeal) * fade;
+  const dd = Math.abs(lure.depth - fish.depth);
+  const depthScore = Math.max(0, 1 - dd / (2.5 * tolerance));
+  const taste = sizeClass(fish.species, fish.weight) >= 3 ? l.bigFish : 1;
+  return motion * depthScore * tackleAppeal(tackle, fish.species) * taste;
 }
 
 /** Valo, sää ja tuuli, jotka ohjaavat kalojen syöntiä ja liikkeitä. */
@@ -1384,17 +1450,22 @@ export function fishConditions(
 ): FishConditions {
   if (!weather) return { ...DAYTIME, light: sun.light, twilight: sun.twilight, season };
   const stormy = (sky: WeatherNow['sky'] | null) => sky === 'thunder' || sky === 'storm';
+  // Jään alla (#140) tuuli ja myrsky eivät tunnu: vain valo ja pilvisyys.
+  const ice = hasIce(season);
   return {
     season,
     light: sun.light * (1 - 0.6 * weather.darkness),
     twilight: sun.twilight,
     cloud: Math.min(1, weather.darkness * 1.6),
-    wind: {
-      x: Math.cos(weather.windDir) * weather.windSpeed,
-      y: Math.sin(weather.windDir) * weather.windSpeed,
-    },
-    storm: stormy(weather.sky),
-    preStorm: !stormy(weather.sky) && stormy(weather.next) && weather.untilChange < PRE_STORM,
+    wind: ice
+      ? { x: 0, y: 0 }
+      : {
+          x: Math.cos(weather.windDir) * weather.windSpeed,
+          y: Math.sin(weather.windDir) * weather.windSpeed,
+        },
+    storm: !ice && stormy(weather.sky),
+    preStorm:
+      !ice && !stormy(weather.sky) && stormy(weather.next) && weather.untilChange < PRE_STORM,
   };
 }
 
@@ -1496,6 +1567,7 @@ function boutFactor(bout: FeedingBout | undefined, diff: DifficultyParams) {
 
 /** Lajin kiinnostus vieheeseen tai perhoon (#512). */
 function interestIn(sp: Species, lure: LureInfo): number {
+  if (lure.tackle && isIce(lure.tackle)) return ICE_INTEREST[sp.id] * ICE_BITE;
   if (lure.tackle && isPole(lure.tackle)) return sp.baitInterest;
   return lure.tackle && isFly(lure.tackle) ? (sp.flyInterest ?? sp.lureInterest) : sp.lureInterest;
 }
@@ -1535,7 +1607,10 @@ export function stepFishPopulation(
     f.cooldown = Math.max(0, f.cooldown - dt);
     // Kilpaileva parvi: kun yksi seuraa viehettä, muutkin kiinnostuvat herkemmin.
     const excite = sp.behavior.competes && school ? school.excitement : 0;
-    const sense = senseRadius(sp, cond, diff) * (1 + 0.5 * excite);
+    const sense =
+      senseRadius(sp, cond, diff) *
+      (1 + 0.5 * excite) *
+      (lure?.covered ? ICE_SENSE / diff.senseRange ** 0.25 : 1);
 
     if (f.mode === 'roam') {
       move(f, school, world, cond, act[f.species], rng, dt);
@@ -1562,7 +1637,12 @@ export function stepFishPopulation(
     if (f.mode === 'follow') {
       const size = sizeClass(f.species, f.weight);
       // Suurkala säikähtää pohjaan tarttunutta viehettä ja kalastajan läheisyyttä.
-      if (diff.wary && size >= 3 && (lure.snagged || distance(lure.pos, lure.tip) < BIG_FISH_SHY)) {
+      const seen = !lure.covered;
+      if (
+        diff.wary &&
+        size >= 3 &&
+        (lure.snagged || (seen && distance(lure.pos, lure.tip) < BIG_FISH_SHY))
+      ) {
         if (!lure.snagged) events.shadow = f.id;
         spook(f, world, rng);
         continue;
@@ -1570,6 +1650,7 @@ export function stepFishPopulation(
       // Liian aikainen vastaisku: nykäisy ennen iskua voi säikyttää lähellä
       // seuraavan ison kalan, joka olisi vaatinut nykäisyn (#402).
       if (
+        seen &&
         lure.twitch !== undefined &&
         lure.twitch < dt &&
         size > diff.reelHookSize &&
@@ -1592,13 +1673,15 @@ export function stepFishPopulation(
       // Viehe liian lähellä kalastajaa: kala kääntyy pois. Väijyjä ei lähde
       // kauas paikaltaan ja ratkaisee nopeasti, iskeekö.
       if (
-        distance(lure.pos, lure.tip) < 3.5 ||
+        (seen && distance(lure.pos, lure.tip) < 3.5) ||
         f.timer > (ambush ? 4 : 8 * follows) * diff.followTime ||
         (ambush && distance(f.pos, homeOf(f)) > sp.homeRange + sp.senseRadius * diff.senseRange)
       ) {
         loseInterest(f, rng);
         continue;
       }
+      // Pilkkiin (#140) isku riippuu kokonaan nostelun rytmistä: paikallaan
+      // roikkuvaa pilkkiä kala jää katsomaan.
       const a =
         (Math.sqrt(act[f.species]) *
           (ambush ? 1.6 : 1) *
@@ -1608,7 +1691,13 @@ export function stepFishPopulation(
         follows;
       if (
         near < diff.strikeReach &&
-        rng.chance((0.35 + appeal * 0.9) * interestIn(sp, lure) * diff.biteRate * a, dt)
+        rng.chance(
+          (lure.covered ? appeal * 1.25 : 0.35 + appeal * 0.9) *
+            interestIn(sp, lure) *
+            diff.biteRate *
+            a,
+          dt,
+        )
       ) {
         f.mode = 'struck';
         f.timer = 0;
@@ -1755,6 +1844,32 @@ function spook(f: Fish, world: FishWorld, rng: Rng) {
   loseInterest(f, rng);
   f.cooldown = rng.range(30, 60);
   f.depth = Math.min(Math.max(0.3, world.depthAt(f.pos) - 0.2), f.depth + 1.5);
+}
+
+/**
+ * Kairaus säikyttää matalan veden kalat (#140): `radius` metrin sisällä olevat
+ * vapaat kalat eivät kiinnostu pilkistä `quiet` sekuntiin, isot kaksi kertaa
+ * niin pitkään. Syvässä vedessä kairaus ei kuulu pohjaan asti. Sama säikäytys
+ * tulee avannon alla riuhtovasta kalasta: silloin vain osa (`share`) säikkyy.
+ */
+export function spookAround(
+  pop: FishPopulation,
+  at: Vec2,
+  radius: number,
+  quiet: readonly [number, number],
+  rng: Rng,
+  share = 1,
+): number {
+  let n = 0;
+  for (const f of pop.fish) {
+    if ((f.mode !== 'roam' && f.mode !== 'follow') || distance(f.pos, at) > radius) continue;
+    if (share < 1 && rng.next() >= share) continue;
+    loseInterest(f, rng);
+    const big = sizeClass(f.species, f.weight) >= 2 ? 2 : 1;
+    f.cooldown = Math.max(f.cooldown, rng.range(quiet[0], quiet[1]) * big);
+    n++;
+  }
+  return n;
 }
 
 function loseInterest(f: Fish, rng: Rng) {

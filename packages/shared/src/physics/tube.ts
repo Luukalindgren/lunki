@@ -74,6 +74,26 @@ export const TUBE_PHYSICS = {
   windPush: 0.00123,
   /** Paljonko nopeudesta jää rantaan osuessa kimmotessa. */
   shoreBounce: 0.2,
+  /**
+   * Työnnön suunta katseeseen nähden: -1 = selkä menosuuntaan (rengas ja
+   * vene), 1 = katse menosuuntaan (potkukelkka, #140).
+   */
+  thrustDir: -1,
+  /**
+   * Sivuttaisen liikkeen vastus (1/s): jalakset pitävät kelkan suunnassaan,
+   * joten käännös kääntää myös vauhdin. Vedessä 0.
+   */
+  lateralDrag: 0,
+  /**
+   * Lepokitka (m/s): tätä hitaampi alus pysähtyy, kun ei potkita, eikä tuuli
+   * lähde viemään sitä. Vedessä 0.
+   */
+  stopSpeed: 0,
+  /**
+   * Jarrutus (m/s²): vastakkainen potku vauhdissa jarruttaa kantapäällä
+   * tasaisesti, ja vasta pysähtynyt kelkka lähtee peruuttamaan. Vedessä 0.
+   */
+  brake: 0,
 } as const;
 
 /** Aluksen liikkeen vakiot: kelluntarengas (TUBE_PHYSICS) tai vene (BOAT_PHYSICS). */
@@ -145,19 +165,32 @@ export function stepTube(
   let thrust =
     kick * P.kickAccel * pulse * (sprint ? P.sprintFactor : 1) * staminaThrust(s.stamina);
   if (kick < 0) thrust *= P.forwardFactor;
+  // Kelkan jarru: vauhdissa vastapotku on tasainen jarrutus, ei peruutus.
+  const ahead = P.thrustDir * (s.vel.x * Math.cos(s.heading) + s.vel.y * Math.sin(s.heading));
+  if (P.brake > 0 && kick < 0 && ahead > P.stopSpeed) thrust = -P.brake;
 
   // Selkä menosuuntaan: positiivinen potku vie vastakkaiseen suuntaan kuin katse.
-  const dirX = -Math.cos(s.heading);
-  const dirY = -Math.sin(s.heading);
+  // Potkukelkalla (thrustDir 1) potku vie katseen suuntaan.
+  const dirX = P.thrustDir * Math.cos(s.heading);
+  const dirY = P.thrustDir * Math.sin(s.heading);
 
   const speed = Math.hypot(s.vel.x, s.vel.y);
   const drag = (P.linearDrag + P.quadraticDrag * speed) * dragFactor;
   const windK = wind ? P.windPush * Math.hypot(wind.x, wind.y) : 0;
-  const ax = dirX * thrust - s.vel.x * drag + (wind ? wind.x * windK : 0);
-  const ay = dirY * thrust - s.vel.y * drag + (wind ? wind.y * windK : 0);
+  let ax = dirX * thrust - s.vel.x * drag + (wind ? wind.x * windK : 0);
+  let ay = dirY * thrust - s.vel.y * drag + (wind ? wind.y * windK : 0);
+  if (P.lateralDrag > 0) {
+    // Jalakset: kelkan sivulle suuntautuva vauhti kuluu nopeasti pois.
+    const side = -s.vel.x * dirY + s.vel.y * dirX;
+    const grip = Math.min(1 / dt, P.lateralDrag);
+    ax += side * dirY * grip;
+    ay -= side * dirX * grip;
+  }
 
   // Semi-implisiittinen Euler: nopeus ensin, sitten sijainti.
-  const vel = { x: s.vel.x + ax * dt, y: s.vel.y + ay * dt };
+  let vel = { x: s.vel.x + ax * dt, y: s.vel.y + ay * dt };
+  // Lepokitka: hiljaa liukuva kelkka pysähtyy, eikä tuuli liikuta seisovaa.
+  if (kick === 0 && Math.hypot(vel.x, vel.y) < P.stopSpeed) vel = { x: 0, y: 0 };
   const pos = { x: s.pos.x + vel.x * dt, y: s.pos.y + vel.y * dt };
 
   const angAcc = turn * P.turnAccel - s.angVel * P.turnDrag;

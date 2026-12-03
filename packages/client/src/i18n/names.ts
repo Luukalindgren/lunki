@@ -14,6 +14,7 @@ import {
   type FlyLeaderId,
   type FlyLineId,
   type FlyRodId,
+  type IceLureId,
   type Method,
   type LateJoin,
   type BotFill,
@@ -103,11 +104,11 @@ export const describeTackle = (tk: Tackle) =>
     ? `${poleBaitName(tk.bait)} · ${t('tackle.floatShort', { m: floatDepthText(tk.floatDepth) })} · ${lineName(tk.line)}${tk.leader ? ` · ${t('tackle.leaderShort')}` : ''}`
     : tk.method === 'fly'
       ? `${flyName(tk.fly)} · ${flyLineName(tk.flyLine)} · ${flyLeaderName(tk.flyLeader)}`
-      : `${tackleLureName(tk)} · ${lineName(tk.line)}${tk.leader ? ` · ${t('tackle.leaderShort')}` : ''}`;
+      : `${tk.method === 'ice' ? iceLureName(tk.iceLure) : tackleLureName(tk)} · ${lineName(tk.line)}${tk.leader ? ` · ${t('tackle.leaderShort')}` : ''}`;
 
 /** Varusteet kokonaan, vapa mukaan lukien (aula ja tulostaulu). */
 export const describeFullTackle = (tk: Tackle) =>
-  `${tk.method === 'pole' ? t('poleRod') : tk.method === 'fly' ? flyRodName(tk.flyRod) : rodName(tk.rod)} · ${describeTackle(tk)}`;
+  `${tk.method === 'pole' ? t('poleRod') : tk.method === 'ice' ? t('iceRod') : tk.method === 'fly' ? flyRodName(tk.flyRod) : rodName(tk.rod)} · ${describeTackle(tk)}`;
 
 /** Käytössä oleva viehe tai perho nimeltä. */
 export const baitName = (tk: Tackle) =>
@@ -115,7 +116,13 @@ export const baitName = (tk: Tackle) =>
     ? flyName(tk.fly)
     : tk.method === 'pole'
       ? poleBaitName(tk.bait)
-      : tackleLureName(tk);
+      : tk.method === 'ice'
+        ? iceLureName(tk.iceLure)
+        : tackleLureName(tk);
+
+/** Pilkki (#140): "Pystypilkki", "Morri ja toukka". */
+export const iceLureName = (id: IceLureId) => t(`iceLure.${id}`);
+export const iceLureHint = (id: IceLureId) => t(`iceLure.${id}.hint`);
 
 /** Ongen syötti (#570): "Mato", "Toukka". */
 export const poleBaitName = (id: BaitId) => t(`bait.${id}`);

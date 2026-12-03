@@ -2,7 +2,7 @@ import type { LakeMap } from '../map/types';
 import type { WaterBody } from '../map/waterBody';
 import { Rng } from '../rng';
 import type { Vec2 } from '../vec2';
-import { SEASONS, type Season } from './season';
+import { SEASONS, hasIce, type Season } from './season';
 import type { Sky, WeatherPlan } from './weather';
 
 /** Salaman rangaistus (sama valikoima kaatumiselle, vaihe 4). */
@@ -79,6 +79,8 @@ export interface Strike {
 export function planLightning(plan: WeatherPlan, seed: number, durationS: number): Strike[] {
   const rng = new Rng(seed ^ 0x2545f491);
   const strikes: Strike[] = [];
+  // Talven lumimyrskyssä (#140) ei salamoi.
+  if (plan.season && hasIce(plan.season)) return strikes;
   plan.segments.forEach((seg, i) => {
     const mean = LIGHTNING.interval[seg.sky];
     const end = Math.min(durationS, plan.segments[i + 1]?.start ?? durationS);

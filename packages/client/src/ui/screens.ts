@@ -21,7 +21,7 @@ import {
   FLY_LEADER_IDS,
   FLY_LINE_IDS,
   FLY_ROD_IDS,
-  METHODS,
+  OPEN_WATER_METHODS,
   isFly,
   isPole,
   POLE,
@@ -3022,7 +3022,7 @@ export class Screens {
     box.append(
       this.choice(
         t('tackle.method'),
-        (Object.keys(METHODS) as Method[]).map((id) => [id, methodName(id)]),
+        OPEN_WATER_METHODS.map((id) => [id, methodName(id)]),
         tk.method,
         (v) => rebuild({ ...tk, method: v as Method }),
       ),

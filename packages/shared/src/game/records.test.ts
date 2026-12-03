@@ -129,6 +129,21 @@ describe('yksinpelin saaliin tarkistus', () => {
     expect(parseSoloRecord({ ...valid, bait: 'worm', floatDepth: 2 }, now)!.bait).toBeUndefined();
   });
 
+  it('pilkillä tallentuvat pilkki, siima ja peruke (#140)', () => {
+    const ice = recordTackle({ ...DEFAULT_TACKLE, method: 'ice', iceLure: 'mormyshka' });
+    expect(ice).toEqual({ method: 'ice', iceLure: 'mormyshka', line: 'medium', leader: false });
+    const e = parseSoloRecord({ ...valid, ...ice, lure: 'spoon', rod: 'medium' }, now)!;
+    expect(e.method).toBe('ice');
+    expect(e.iceLure).toBe('mormyshka');
+    expect(e.line).toBe('medium');
+    // Pilkkisaaliiseen ei tule virvelin viehettä eikä vapaa.
+    expect(e.lure).toBeUndefined();
+    expect(e.rod).toBeUndefined();
+    expect(parseSoloRecord({ ...valid, ...ice, iceLure: 'spoon' }, now)!.iceLure).toBeUndefined();
+    // Muun kalastustavan saaliiseen ei tule pilkkiä.
+    expect(parseSoloRecord({ ...valid, iceLure: 'vertical' }, now)!.iceLure).toBeUndefined();
+  });
+
   it('jigin paino ja vaapun syvyys tallentuvat vieheen säätönä (#363)', () => {
     const jig = recordTackle({ ...DEFAULT_TACKLE, lure: 'jig', jigWeight: 'g20' });
     expect(jig.lureVariant).toBe('g20');
