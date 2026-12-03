@@ -262,9 +262,9 @@ export const fi = {
   'settings.seasonRoomHint':
     'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talven pilkkikisa tulee valittavaksi, kun pelipalvelin on päivitetty.',
   'settings.winterHint':
-    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Botit tulevat jäälle myöhemmin.',
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Botit pilkkivät samoilla säännöillä, ja avannot ovat yhteisiä.',
   'settings.winterRoomHint':
-    'Talvi on helmikuun puoliväli: järvi on jäässä, kaikilla on potkukelkka ja kalastustapana pilkki. Avannot ovat yhteisiä: toisen kairaamasta avannosta saa pilkkiä. Botit tulevat jäälle myöhemmin.',
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kaikilla on potkukelkka ja kalastustapana pilkki. Avannot ovat yhteisiä: toisen kairaamasta avannosta saa pilkkiä.',
   'settings.weather': 'Sää',
   'settings.lightning': 'Salama',
   'settings.capsize': 'Kaatuminen',
@@ -319,6 +319,8 @@ export const fi = {
     'Botit kalastavat järvellä kanssasi samoilla säännöillä ja voivat voittaa kisan. Omat saaliisi menevät ennätyslistalle kuten ennenkin.',
   'settings.botsHint':
     'Botit täyttävät tyhjät kalastajapaikat ja kalastavat kuin pelaajat: ne potkivat, heittävät, sotkevat siimoja ja voivat voittaa kisan. Liittyvä pelaaja saa botin paikan. Bottien saaliit eivät mene ennätyslistalle.',
+  'settings.botsHintIce':
+    'Botit täyttävät tyhjät kalastajapaikat ja pilkkivät kuin pelaajat: ne potkivat kelkalla, kairaavat avantoja, tulevat valmiillekin avannoille ja voivat voittaa kisan. Liittyvä pelaaja saa botin paikan. Bottien saaliit eivät mene ennätyslistalle.',
   'settings.lateJoinHint':
     'Sallittu: kaverit pääsevät mukaan vielä kisan alettua, ja yhteyden katkettua pääsee takaisin omalle paikalleen. Vain paluu: vain takaisin. Ei: kumpikaan. Kisaan pääsemättömät voivat silti katsoa kisaa.',
   'solo.craftHint':
@@ -1495,7 +1497,7 @@ export const fi = {
     'Ristiin menneet siimat sotkeutuvat, kun jompikumpi kelaa. Sotkussa kalaa ei voi nostaa.\nKelatkaa yhdessä, niin sotku selviää nopeammin, tai {cut} = katkaise oma siimasi.',
   'manual.mp.bots': 'Botit',
   'manual.mp.botsText':
-    'Huoneen luoja voi antaa bottien täyttää tyhjät kalastajapaikat (Tyhjät paikat: Botit täyttävät). Botit kalastavat samoilla säännöillä kuin pelaajat: ne potkivat paikasta toiseen, heittävät, väsyttävät kalansa, näyttävät käsimerkkejä ja voivat sotkea siimasi tai voittaa kisan.\nBottien taito valitaan aulassa. Aloittelija heittää minne sattuu ja hakeutuu muiden viereen, tavallinen kalastaa rannan tuntumassa, ja konkari hakee kivikot ja kaislikon reunat ja väistää muita. Sekalaisessa joukossa on kaikkia.\nLiittyvä pelaaja saa botin paikan, myös kesken kisan, jos liittyminen on sallittu. Botit näkyvät tuloksissa merkinnällä (botti), eivätkä niiden saaliit mene ennätyslistalle.\nYksinpelissä botteja saa järvelle 3, 7 tai 11 (Yksinpelin asetukset: Botit). Ne kalastavat samoin ja näkyvät tulostaulussa. Botteihin törmää, ja siimat sotkeutuvat niiden kanssa kuten moninpelissä.',
+    'Huoneen luoja voi antaa bottien täyttää tyhjät kalastajapaikat (Tyhjät paikat: Botit täyttävät). Botit kalastavat samoilla säännöillä kuin pelaajat: ne potkivat paikasta toiseen, heittävät, väsyttävät kalansa, näyttävät käsimerkkejä ja voivat sotkea siimasi tai voittaa kisan.\nBottien taito valitaan aulassa. Aloittelija heittää minne sattuu ja hakeutuu muiden viereen, tavallinen kalastaa rannan tuntumassa, ja konkari hakee kivikot ja kaislikon reunat ja väistää muita. Sekalaisessa joukossa on kaikkia.\nLiittyvä pelaaja saa botin paikan, myös kesken kisan, jos liittyminen on sallittu. Botit näkyvät tuloksissa merkinnällä (botti), eivätkä niiden saaliit mene ennätyslistalle.\nYksinpelissä botteja saa järvelle 3, 7 tai 11 (Yksinpelin asetukset: Botit). Ne kalastavat samoin ja näkyvät tulostaulussa. Botteihin törmää, ja siimat sotkeutuvat niiden kanssa kuten moninpelissä.\nTalvella botit kulkevat potkukelkalla, kairaavat avantonsa ja pilkkivät. Avannot ovat yhteisiä: aloittelija tulee mielellään valmiille avannolle, konkari kairaa omansa syvemmälle ja vaihtaa hiljaisen avannon pian. Aloittelija voi ajaa heikolle jäälle, muut kiertävät sen ja väistävät repeävää railoa.',
   'manual.mp.watch': 'Katsojana ja isolla näytöllä',
   'manual.mp.watchText':
     'Katsojalla automaattinen ohjaaja valitsee kuvan kuten urheilulähetyksessä: kala kiinni, väsytys, saalis, johtoon nousu, sotku ja kaatuminen vievät kuvan sinne, missä tapahtuu. Väsytys näkyy ensin ylhäältä ja sitten kalastajan silmin, ja välillä näytetään yleiskuva kaikista. Tulostaulussa ovat kaikki, ja alaotsikko kertoo, kuka on kuvassa ja miksi.\n{spectate} = valitse kalastaja itse, {view} = näkymä (ohjaaja jatkaa puolen minuutin päästä), {director} = ohjaaja päälle tai pois.\nIsolle näytölle tai videotykille: kirjoita Moninpeli-valikossa huonekoodi ja paina Iso näyttö (tai avaa osoite, jonka lopussa on ?lahetys=LUNKI-XXXX). Kone liittyy huoneeseen suoraan katsojaksi.',

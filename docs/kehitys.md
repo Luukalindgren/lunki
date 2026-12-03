@@ -655,8 +655,12 @@ tehdä omaa pelitilaa.
   avannosta alas. Katsojan silmin -kuvassa on sama hahmo ilman vartaloa
   (`sledPoseOf`), ja tilarivi kertoo kairauksen ja pilkin vaiheen
   (`anglerState(…, ice)`: "Pilkki · kairaa 60 %").
-- **Jäällä ei ole** venettä, ankkuria, täyttökisaa, lintuja, kalan merkkejä,
-  siimasotkuja eikä vielä botteja; koodi kysyy tätä `hasIce`-kutsulla tai
+- **Botit pilkkivät samoilla säännöillä** (`BotAngler.stepOnIce`, ks.
+  Bottipelaajat): botti ajaa kelkalla paikalle, kairaa avannon samalla
+  napilla kuin pelaaja ja nostelee pilkkiä. Avannot ovat yhteisiä myös
+  boteille, ja botti voi pudota jäihin.
+- **Jäällä ei ole** venettä, ankkuria, täyttökisaa, lintuja, kalan merkkejä
+  eikä siimasotkuja; koodi kysyy tätä `hasIce`-kutsulla tai
   `IceController.active`ista eikä vertaa kautta itse. Vanhan palvelimen
   aulassa Talvi ei ole valittavissa (`LobbyView.canIce`), eikä vanha asiakas
   pääse talvihuoneeseen.
@@ -812,6 +816,18 @@ Koodi: `packages/shared/src/bots/botAngler.ts`, palvelimella
 - Taidot (`BOT_SKILL`) eroavat paikan valinnassa, tähtäyksessä ja kalan
   väsytyksessä. Uusi käytös on uusi kenttä taulukkoon, ja saalistahti
   tarkistetaan `botAngler.test.ts`:n simulaatiolla.
+- Jäällä (#140) botti on sama `BotAngler` valinnalla `BotOptions.ice`:
+  `stepOnIce` tuottaa kelkan potkut, kairan napin (`TubeInput.main`) ja pilkin
+  syötteet, ja kairauksen ajaa isäntä samalla `stepDriller`illa kuin pelaajan
+  (palvelin `stepSims`, yksinpeli `SoloBots.stepIce`). Botti näkee avannot,
+  heikon jään ja railot aisteistaan (`BotSenses.hole`, `holes`, `cracks`,
+  `BotOptions.weakIce`). Taidot eroavat nostelun rytmissä ja vastaiskussa
+  (`jigBeat`, `jigReact`), kärsivällisyydessä (`jigPatience`) ja jään
+  lukemisessa (`readsIce`, `minDepth`): aloittelija menee muiden avannoille
+  ja voi ajaa kerran heikolle jäälle, tavallinen ja konkari kiertävät
+  laikut ja väistävät repeävää railoa, ja konkari ei kairaa matalaan
+  säikyttämään kaloja. Saalistahti tarkistetaan samassa testissä
+  (`simulateIce`).
 - Botti nostaa pintaan nousseen kalan pelaajan tahdissa (#823): kaikilla
   taidoilla vähintään noin sekunnin päästä (`landDelay`), ja haavikala odottaa
   lisäksi haavin ottamisen (`BOT.netWait`), jotta muut ja iso näyttö näkevät

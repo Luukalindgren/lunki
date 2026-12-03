@@ -1,6 +1,6 @@
 import {
+  BIG_WAVE,
   BotAngler,
-  CRAFTS,
   LureStage,
   NET_DT,
   RaceStatsCounter,
@@ -9,23 +9,33 @@ import {
   botId,
   botName,
   botSkillFor,
+  capsizeTimeOut,
   collideCraftWithShore,
   collideTubes,
+  craftFor,
   createTube,
   findLaunchPoint,
   findStartNear,
+  holeInReach,
+  iceBreak,
   isAshore,
+  newDriller,
+  penaltyOutcome,
   randomAppearance,
   rankPlayers,
   removeCaughtFish,
   rodTip,
+  seasonOf,
   tackleTip,
+  stepDriller,
   stepPlayerTube,
   type Appearance,
   type BotLevel,
   type CatchRecord,
   type CompetitionSettings,
   type CompetitionState,
+  type Crack,
+  type Driller,
   type FishConditions,
   type FishPopulation,
   type FishTag,
@@ -40,10 +50,11 @@ import {
   type TubeState,
   type Vec2,
   type WaterBody,
+  type WeakSpot,
 } from '@lunki/shared';
 import type { Sounds } from '../audio/sounds';
 import type { VoiceId } from '../audio/voice';
-import type { RemotePlayer } from '../net/netWorld';
+import { capsizeRoll, type RemotePlayer } from '../net/netWorld';
 import type { Hud } from '../ui/hud';
 import { t } from '../i18n';
 import { SOLO_ID } from './fishingController';
@@ -85,6 +96,12 @@ export interface SoloBotsHost extends TangleNoticeHost {
   /** Ukkonen nyt: taitava botti kelaa sisään. */
   readonly thunder: boolean;
   readonly conditions: FishConditions;
+  /** Jää (#140): kisan yhteiset avannot; botin kairaama avanto lisätään listaan. */
+  readonly ice: { readonly active: boolean; readonly holes: Vec2[]; holesChanged(): void };
+  /** Heikko jää ja paukahtaneet railot: jää pettää botinkin alta. */
+  readonly iceHazards: { weakIce: readonly WeakSpot[]; cracks: readonly Crack[] };
+  /** Botti putosi jäihin: aukko näkyviin ja loiskahdus suunnastaan. */
+  onRemoteIceFall(hole: Vec2): void;
   speakAt(id: VoiceId, speaker: string, at: Vec2): void;
 }
 
@@ -99,6 +116,11 @@ interface SoloBot {
   stats: RaceStatsCounter;
   /** Maalle heiton jälkeen uusi viehe solmitaan tähän kisa-aikaan asti (s). */
   outUntil: number;
+  /** Jäällä (#140): kairaus kuten pelaajalla, ja jäihin pudonnut kömpii ylös tähän asti (s). */
+  driller: Driller;
+  mainHeld: boolean;
+  capsizedUntil: number;
+  icePos: Vec2 | null;
 }
 
 /**
@@ -108,6 +130,10 @@ interface SoloBot {
  * menevät kisan tulostauluun ja tulossivulle. Botteihin törmää ja siimat
  * sotkeutuvat niiden kanssa samoilla säännöillä kuin moninpelissä
  * (`collideTubes`, `TangleBook`).
+ *
+ * Jäällä (#140) botit kulkevat kelkalla, kairaavat kisan yhteiseen
+ * avantolistaan (`stepDriller`) ja putoavat heikkoihin jäihin samalla
+ * säännöllä kuin pelaaja (`iceBreak`); siimat eivät sotkeudu.
  */
 export class SoloBots {
   readonly remoteView: RemotePlayersView;
@@ -147,6 +173,7 @@ export class SoloBots {
           water,
           bottom,
           pop: structuredClone(host.fish),
+          ...(host.ice.active && { ice: true, weakIce: host.iceHazards.weakIce }),
         }),
         tube: createTube(start, Math.atan2(start.y - shore.y, start.x - shore.x)),
         input: REST,
@@ -154,6 +181,10 @@ export class SoloBots {
         catches: [],
         stats: new RaceStatsCounter(),
         outUntil: 0,
+        driller: newDriller(),
+        mainHeld: false,
+        capsizedUntil: 0,
+        icePos: null,
       });
     }
   }
@@ -170,20 +201,29 @@ export class SoloBots {
   private step(): void {
     const host = this.host;
     const now = host.competition.elapsed;
+    const ice = host.ice.active;
+    const craft = craftFor('tube', seasonOf(host.settings));
     this.tick++;
     for (const b of this.bots) {
+      const capsized = now < b.capsizedUntil;
       if ((this.tick + b.angler.index) % 2 === 0) {
         const others = [host.tube.pos];
         for (const o of this.bots) if (o !== b) others.push(o.tube.pos);
         const out = b.angler.step(
           {
             tube: b.tube,
-            canFish: now >= b.outUntil,
+            // Jäihin pudonnut kömpii ensin ylös.
+            canFish: now >= b.outUntil && !capsized,
             tangled: this.book.of(b.id) !== null,
             thunder: host.thunder,
             others,
             wind: host.wind,
             cond: host.conditions,
+            ...(ice && {
+              hole: holeInReach(host.ice.holes, b.tube.pos, b.tube.heading),
+              holes: host.ice.holes,
+              cracks: host.iceHazards.cracks.filter((c) => c.until > now),
+            }),
           },
           NET_DT * 2,
         );
@@ -194,7 +234,7 @@ export class SoloBots {
         const hooked = f.hookedId !== null ? a.pop.fish.find((x) => x.id === f.hookedId) : null;
         b.stats.fishing(ev, b.tube.pos, a.lure, hooked ?? null);
         b.stats.move(b.tube.pos, now);
-        if (ev.splash) host.sounds.playAt('lureSplash', a.lure);
+        if (ev.splash) host.sounds.playAt(ice ? 'jigDrop' : 'lureSplash', a.lure);
         if (ev.lineCut) {
           b.outUntil = now + (host.settings.landPenalty ?? 30);
           a.reset();
@@ -213,9 +253,67 @@ export class SoloBots {
           host.speakAt(out.emote, b.id, b.tube.pos);
         }
       }
-      b.tube = stepPlayerTube(b.tube, b.input, host.water, NET_DT, host.wind);
+      b.tube = stepPlayerTube(
+        b.tube,
+        capsized ? REST : b.input,
+        host.water,
+        NET_DT,
+        host.wind,
+        craft,
+      );
+      if (ice) this.stepIce(b, now, capsized);
     }
     this.collide();
+  }
+
+  /**
+   * Botin askel jäällä kuten palvelimella (`stepSims`, `stepIce`): iso nappi
+   * kairaa avannon kisan yhteiseen listaan, ja jää pettää heikolla jäällä ja
+   * railossa samalla rangaistuksella kuin pelaajalta.
+   */
+  private stepIce(b: SoloBot, now: number, capsized: boolean): void {
+    const host = this.host;
+    const held = !capsized && !!b.input.main;
+    const out = stepDriller(
+      b.driller,
+      b.tube,
+      b.tube.heading,
+      host.ice.holes,
+      (p) => host.water.isWater(p),
+      {
+        held,
+        pressed: held && !b.mainHeld,
+        ready: b.angler.lureStage === LureStage.none && now >= b.outUntil,
+      },
+      NET_DT,
+    );
+    b.mainHeld = held;
+    b.tube = out.tube;
+    if (out.hole) {
+      host.ice.holesChanged();
+      host.sounds.playAt('holeDone', out.hole);
+    }
+    const from = b.icePos ?? b.tube.pos;
+    b.icePos = b.tube.pos;
+    if (capsized) return;
+    const { weakIce, cracks } = host.iceHazards;
+    const fall = iceBreak(weakIce, cracks, now, from, b.tube.pos);
+    if (!fall) return;
+    // Ylös kömmitään kantavalle jäälle; rannan vieressä jäädään paikalleen.
+    const to = host.water.isWater(fall.out) ? fall.out : from;
+    b.tube = { ...b.tube, pos: to, vel: { x: 0, y: 0 }, angVel: 0 };
+    b.driller.drill = null;
+    b.icePos = to;
+    b.capsizedUntil = now + BIG_WAVE.recover;
+    const penalty = penaltyOutcome(
+      host.settings.capsizePenalty ?? 'none',
+      now,
+      capsizeTimeOut(seasonOf(host.settings)),
+    );
+    b.outUntil = Math.max(b.outUntil, penalty.outUntil);
+    if (penalty.loseCatch) b.catches.length = 0;
+    this.remoteView.plunge(b.id, fall.hole);
+    host.onRemoteIceFall(fall.hole);
   }
 
   /**
@@ -226,7 +324,9 @@ export class SoloBots {
     const host = this.host;
     const own = !host.flying && !isAshore(host.tube);
     const before = [...(own ? [host.tube] : []), ...this.bots.map((b) => b.tube)];
-    const specs = before.map((_, k) => (own && k === 0 && host.inBoat ? CRAFTS.boat : CRAFTS.tube));
+    const mine = craftFor(host.inBoat ? 'boat' : 'tube', seasonOf(host.settings));
+    const theirs = craftFor('tube', seasonOf(host.settings));
+    const specs = before.map((_, k) => (own && k === 0 ? mine : theirs));
     const after = [...before];
     for (const k of collideTubes(after, specs)) {
       const tube = collideCraftWithShore(before[k]!, after[k]!, host.water, specs[k]);
@@ -256,6 +356,8 @@ export class SoloBots {
     reelHeld: boolean,
   ): { with: string; at: Vec2; progress: number } | null {
     const host = this.host;
+    // Jäällä siimat kulkevat avannoista suoraan alas eivätkä sotkeudu (#140).
+    if (host.ice.active) return null;
     const now = host.competition.elapsed;
     const book = this.book;
     const mine = book.of(SOLO_ID);
@@ -340,6 +442,7 @@ export class SoloBots {
 
   /** Botit piirrettäviksi kuten moninpelin muut pelaajat. */
   others(): RemotePlayer[] {
+    const now = this.host.competition.elapsed;
     return this.bots.map((b) => {
       const stage = b.angler.lureStage;
       return {
@@ -354,7 +457,8 @@ export class SoloBots {
         boat: 0,
         seat: 0,
         look: 0,
-        roll: 0,
+        roll: capsizeRoll(now - (b.capsizedUntil - BIG_WAVE.recover)),
+        ...(b.driller.drill && { drill: b.driller.drill.progress }),
       };
     });
   }

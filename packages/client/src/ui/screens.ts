@@ -766,30 +766,31 @@ export class Screens {
               (v) => (settings.landPenalty = Number(v)),
             ),
             h('p', t('settings.hazardHint'), 'hint'),
-            // Botit (#624): taito näkyy vain, kun botteja on.
+          ]),
+      // Botit (#624): taito näkyy vain, kun botteja on. Jäällä ne pilkkivät (#140).
+      this.choice(
+        t('settings.soloBots'),
+        SOLO_BOT_COUNTS.map((n) => [String(n), n === 0 ? t('settings.soloBotsNone') : String(n)]),
+        String(settings.soloBots ?? 0),
+        (v) => {
+          settings.soloBots = Number(v);
+          reopen();
+        },
+      ),
+      ...(settings.soloBots
+        ? [
             this.choice(
-              t('settings.soloBots'),
-              SOLO_BOT_COUNTS.map((n) => [
-                String(n),
-                n === 0 ? t('settings.soloBotsNone') : String(n),
-              ]),
-              String(settings.soloBots ?? 0),
-              (v) => {
-                settings.soloBots = Number(v);
-                reopen();
-              },
+              t('settings.botLevel'),
+              BOT_LEVEL_OPTIONS.map((o) => [o.value, botLevelName(o.value)]),
+              settings.botLevel ?? 'mixed',
+              (v) => (settings.botLevel = v as BotLevel),
             ),
-            ...(settings.soloBots
-              ? [
-                  this.choice(
-                    t('settings.botLevel'),
-                    BOT_LEVEL_OPTIONS.map((o) => [o.value, botLevelName(o.value)]),
-                    settings.botLevel ?? 'mixed',
-                    (v) => (settings.botLevel = v as BotLevel),
-                  ),
-                ]
-              : []),
-            h('p', t('settings.soloBotsHint'), 'hint'),
+          ]
+        : []),
+      h('p', t('settings.soloBotsHint'), 'hint'),
+      ...(winter
+        ? []
+        : [
             this.choice(
               t('settings.craft'),
               CRAFT_IDS.map((c) => [c, craftName(c)]),
@@ -2933,7 +2934,7 @@ export class Screens {
         (v) => change({ maxPlayers: Number(v) }),
       ),
       // Botit (#624) ovat kisan sääntö: ne täyttävät tyhjät kalastajapaikat.
-      ...(canBots && !winter
+      ...(canBots
         ? [
             this.choice(
               t('settings.bots'),
@@ -2951,7 +2952,7 @@ export class Screens {
                   ),
                 ]
               : []),
-            h('p', t('settings.botsHint'), 'hint'),
+            h('p', t(winter ? 'settings.botsHintIce' : 'settings.botsHint'), 'hint'),
           ]
         : []),
       this.speciesChoice(s.species, (species) => change({ species })),
@@ -3367,14 +3368,14 @@ export class Screens {
   private settingsSummary(s: RoomSettings): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings-summary';
-    // Jäällä (#140) ei ole ukkosta, maalle heittoa, botteja eikä täyttökisaa.
+    // Jäällä (#140) ei ole ukkosta, maalle heittoa eikä täyttökisaa.
     const winter = hasIce(s.season);
     const rows: [string, string][] = [
       [t('settings.duration'), t('common.minutes', { n: s.durationMinutes })],
       [t('settings.winRule'), winRuleName(s.winRule)],
       [t('settings.difficultyShort'), difficultyName(s.difficulty)],
       [t('settings.maxPlayers'), String(s.maxPlayers)],
-      ...(s.bots === 'fill' && !winter
+      ...(s.bots === 'fill'
         ? [
             [t('settings.bots'), `${botFillName(s.bots)} (${botLevelName(s.botLevel)})`] as [
               string,

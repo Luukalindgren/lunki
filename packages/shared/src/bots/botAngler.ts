@@ -15,14 +15,23 @@ import {
   type FishingEvents,
   type FishingState,
 } from '../fishing/fishing';
-import { DEFAULT_TACKLE, tackleCastFactor, type LureId, type Tackle } from '../fishing/gear';
+import {
+  DEFAULT_TACKLE,
+  ICE_LURE_IDS,
+  tackleCastFactor,
+  type LureId,
+  type Tackle,
+} from '../fishing/gear';
+import { ICE, drillBlock, drillSpook, drillSpot } from '../fishing/ice';
 import type { LakeBottom } from '../map/bottom';
 import type { WaterBody } from '../map/waterBody';
 import type { EmoteId } from '../net/emote';
 import { LureStage } from '../net/protocol';
+import { SLED_PHYSICS } from '../physics/sled';
 import { wrapAngle, type TubeInput, type TubeState } from '../physics/tube';
 import { Rng } from '../rng';
 import { distance, type Vec2 } from '../vec2';
+import { ICE_CRACK, crackOffset, type Crack, type WeakSpot } from '../weather/iceHazards';
 
 /**
  * Bottipelaaja (#624). Botti tuottaa joka askeleella samat syötteet kuin
@@ -35,6 +44,11 @@ import { distance, type Vec2 } from '../vec2';
  * lue kalojen paikkoja: paikan se valitsee kartasta (rannat, rakenteet) ja
  * muista kalastajista. Arvonnat tulevat botin omasta `Rng`:stä, eivät
  * kalakannan arvonnasta.
+ *
+ * Jäällä (#140, `BotOptions.ice`) sama botti kulkee potkukelkalla, kairaa
+ * avannon ison napin syötteellä (`TubeInput.main`, kairauksen laskee isäntä
+ * `stepDriller`illä kuten pelaajalle) ja pilkkii siitä. Avannot ovat yhteisiä,
+ * joten aloittelija hakeutuu myös muiden kairaamille avannoille.
  */
 export const BOT_SKILLS = ['novice', 'regular', 'veteran'] as const;
 export type BotSkill = (typeof BOT_SKILLS)[number];
@@ -105,6 +119,12 @@ export const botTackle = (index: number): Tackle => ({
   ...DEFAULT_TACKLE,
   lure: BOT_LURES[index % BOT_LURES.length]!,
 });
+/** Jäällä (#140) boteilla on pilkit vuorotellen. */
+export const botIceTackle = (index: number): Tackle => ({
+  ...botTackle(index),
+  method: 'ice',
+  iceLure: ICE_LURE_IDS[index % ICE_LURE_IDS.length]!,
+});
 
 interface SkillParams {
   /** Heiton suunnan hajonta (rad) ja voiman vaihteluväli (osuus latauksesta). */
@@ -132,6 +152,17 @@ interface SkillParams {
   /** Käsimerkin todennäköisyys saaliista ja karkuutuksesta. */
   cheer: number;
   sulk: number;
+  /**
+   * Pilkillä (#140): nykäisyjen väli (s), vastaiskun viive tärpistä (s) ja
+   * kuinka kauan hiljaisella avannolla istutaan ennen uuden kairaamista (s).
+   */
+  jigBeat: readonly [number, number];
+  jigReact: readonly [number, number];
+  jigPatience: readonly [number, number];
+  /** Kiertää heikon jään laikut ja railot ja väistää repeävää railoa. */
+  readsIce: boolean;
+  /** Ei kairaa näin matalaan (m): matalassa kairaus säikyttää kalat. */
+  minDepth: number;
 }
 
 export const BOT_SKILL: Record<BotSkill, SkillParams> = {
@@ -149,6 +180,12 @@ export const BOT_SKILL: Record<BotSkill, SkillParams> = {
     pause: 0.12,
     cheer: 0.9,
     sulk: 0.5,
+    // Nykii milloin sattuu, huomaa tärpin myöhään ja ajaa heikolle jäälle.
+    jigBeat: [0.5, 7],
+    jigReact: [0.45, 1.1],
+    jigPatience: [30, 200],
+    readsIce: false,
+    minDepth: 0,
   },
   regular: {
     aimSpread: 0.5,
@@ -163,6 +200,11 @@ export const BOT_SKILL: Record<BotSkill, SkillParams> = {
     pause: 0.03,
     cheer: 0.6,
     sulk: 0.2,
+    jigBeat: [2, 3.6],
+    jigReact: [0.3, 0.55],
+    jigPatience: [70, 120],
+    readsIce: true,
+    minDepth: 0,
   },
   // Konkari: rakenteiden reunat, tarkat heitot ja väsytys jarrua varoen; väistää muita.
   veteran: {
@@ -178,6 +220,12 @@ export const BOT_SKILL: Record<BotSkill, SkillParams> = {
     pause: 0.05,
     cheer: 0.35,
     sulk: 0.05,
+    // Tasainen nostelu ja tauko, nopea vastaisku, ja hiljainen avanto vaihtuu pian.
+    jigBeat: [2.3, 2.8],
+    jigReact: [0.2, 0.3],
+    jigPatience: [55, 80],
+    readsIce: true,
+    minDepth: ICE.spookDepth,
   },
 };
 
@@ -206,9 +254,27 @@ const BOT = {
   ease: 0.75,
   /** Haavilla nostettava kala odottaa lisäksi tämän verran: haavin ottaminen (s, #823). */
   netWait: 0.8,
+  /** Jäällä (#140) uusi avanto kairataan tältä etäisyydeltä (m) ja näin kauas rannasta (m). */
+  iceNear: 12,
+  iceFar: 60,
+  iceShore: [12, 70],
+  /** Kelkka on perillä näin lähellä (m); valmiille avannolle ajetaan tarkemmin. */
+  iceArrive: 2,
+  holeArrive: 0.3,
+  /** Varattu avanto: toinen kalastaja on näin lähellä sitä (m). */
+  holeTaken: 2.5,
+  /** Heikko jää ja railo kierretään tällä varalla (m). */
+  iceMargin: 1.5,
+  /** Railon alta väistetään näin kauas sivuun (m). */
+  crackEscape: [6, 10],
+  /** Kairaus ei onnistu: uusi paikka tämän ajan päästä (kertaa `ICE.drillTime`). */
+  drillGiveUp: 4,
 } as const;
 
 const REST: TubeInput = { kick: 0, turn: 0, sprint: false };
+/** Kelkan jarrutus ja kairan nappi pohjassa. */
+const BRAKE: TubeInput = { kick: -1, turn: 0, sprint: false };
+const DRILL: TubeInput = { kick: 0, turn: 0, sprint: false, main: true };
 
 /** Mitä botti havaitsee askeleella: oma rengas, kisan tila ja muut kalastajat. */
 export interface BotSenses {
@@ -223,6 +289,11 @@ export interface BotSenses {
   others: readonly Vec2[];
   wind?: Vec2;
   cond: FishConditions;
+  /** Jäällä (#140): avanto, jonka ääressä botti on (`holeInReach`), ja kisan avannot. */
+  hole?: Vec2 | null;
+  holes?: readonly Vec2[];
+  /** Paukahtaneet railot, jotka eivät ole vielä jäätyneet umpeen. */
+  cracks?: readonly Crack[];
 }
 
 export interface BotStep {
@@ -244,6 +315,10 @@ export interface BotOptions {
   /** Botin oma kopio kisan kalakannasta. */
   pop: FishPopulation;
   tackle?: Tackle;
+  /** Jääkausi (#140): botti kulkee kelkalla, kairaa ja pilkkii. */
+  ice?: boolean;
+  /** Kisan heikon jään kohdat: taitava botti kiertää ne. */
+  weakIce?: readonly WeakSpot[];
 }
 
 export class BotAngler {
@@ -284,6 +359,21 @@ export class BotAngler {
   private stuckFrom = Infinity;
   private greetIn = 5;
   private started = false;
+  private readonly ice: boolean;
+  private readonly weakIce: readonly WeakSpot[];
+  /** Jäihin pudonnut varoo jatkossa heikkoa jäätä, aloittelijakin. */
+  private wary = false;
+  /** Kairausta yritetty tässä näin kauan (s); 0 = ei kairata. */
+  private drilling = 0;
+  /** Avanto, jolla viimeksi pilkittiin. */
+  private atHole: Vec2 | null = null;
+  /** Aika viimeisestä tärpistä tällä avannolla (s) ja kärsivällisyys (s). */
+  private quiet = 0;
+  private patience = 60;
+  private jigIn = 0;
+  private strikeIn = 0;
+  /** Pilkki kelataan ylös, ja sitten vaihdetaan paikkaa. */
+  private leaving = false;
 
   constructor(o: BotOptions) {
     this.index = o.index;
@@ -294,7 +384,11 @@ export class BotAngler {
     this.difficulty = o.difficulty;
     this.rng = new Rng((o.seed ^ Math.imul(o.index + 1, 0x9e3779b1)) >>> 0);
     this.fishRng = new Rng((o.seed ^ Math.imul(o.index + 1, 0x85ebca6b)) >>> 0);
-    this.fishing = createFishing(o.tackle ?? botTackle(o.index));
+    this.ice = o.ice ?? false;
+    this.weakIce = o.weakIce ?? [];
+    this.fishing = createFishing(
+      o.tackle ?? (this.ice ? botIceTackle(o.index) : botTackle(o.index)),
+    );
     this.world = {
       isWater: (p) => o.water.isWater(p),
       depthAt: (p) => o.bottom.depthAt(p),
@@ -335,6 +429,7 @@ export class BotAngler {
   }
 
   step(sn: BotSenses, dt: number): BotStep {
+    if (this.ice) return this.stepOnIce(sn, dt);
     const s = this.fishing;
     const k = BOT_SKILL[this.skill];
     const diff = DIFFICULTIES[this.difficulty];
@@ -373,11 +468,7 @@ export class BotAngler {
       this.started = true;
       this.arrived(sn);
     }
-    this.greetIn -= dt;
-    if (this.greetIn <= 0 && sn.others.some((o) => distance(o, pos) < BOT.greetRange)) {
-      this.greetIn = BOT.greetEvery * this.rng.range(0.7, 1.5);
-      if (this.skill !== 'veteran' || this.rng.next() < 0.3) out.emote = 'wave';
-    }
+    this.greet(sn, dt, out);
 
     const idle = s.stage === 'idle';
     const shelter = k.shelter && sn.thunder;
@@ -451,12 +542,343 @@ export class BotAngler {
         this.bonusCasts--;
         this.castsLeft++;
       }
+    }
+    this.react(ev, out);
+    return out;
+  }
+
+  /** Tervehdys, kun toinen kalastaja on lähellä. */
+  private greet(sn: BotSenses, dt: number, out: BotStep): void {
+    this.greetIn -= dt;
+    if (this.greetIn > 0 || !sn.others.some((o) => distance(o, sn.tube.pos) < BOT.greetRange))
+      return;
+    this.greetIn = BOT.greetEvery * this.rng.range(0.7, 1.5);
+    if (this.skill !== 'veteran' || this.rng.next() < 0.3) out.emote = 'wave';
+  }
+
+  /** Saaliin ja karkuutuksen jälkeen: hengähdys ja käsimerkki taidon mukaan. */
+  private react(ev: FishingEvents, out: BotStep): void {
+    const k = BOT_SKILL[this.skill];
+    if (ev.caught) {
       this.wait = this.rng.range(2, 4);
       if (this.rng.next() < k.cheer)
         out.emote = ev.caught.weight >= BOT.bigFish ? 'bigFish' : 'thumbsUp';
     } else if ((ev.escaped || ev.lineBroken || ev.bitOff) && this.rng.next() < k.sulk)
       out.emote = this.skill === 'novice' && this.rng.next() < 0.5 ? 'middleFinger' : 'fist';
+  }
+
+  /**
+   * Askel jäällä (#140): kelkalla paikalle, avanto eteen ja pilkki avantoon.
+   * Nykäisy ja tauko vuorottelevat taidon tahdissa, tärppiin vastataan
+   * viiveellä, ja hiljainen avanto vaihtuu uuteen.
+   */
+  private stepOnIce(sn: BotSenses, dt: number): BotStep {
+    const s = this.fishing;
+    const k = BOT_SKILL[this.skill];
+    const diff = DIFFICULTIES[this.difficulty];
+    const rng = this.rng;
+    const { pos, heading, vel, angVel } = sn.tube;
+    const hole = sn.hole ?? null;
+    const ctx: FishingContext = {
+      tubePos: pos,
+      heading,
+      ...this.world,
+      structureAt: (p) => this.bottom.structureAt(p),
+      bottomTypeAt: (p) => this.bottom.bottomTypeAt(p),
+      hole,
+    };
+    const fe = stepFishPopulation(
+      this.pop,
+      lureInfo(s, ctx),
+      this.world,
+      diff,
+      this.fishRng,
+      dt,
+      sn.cond,
+    );
+    const out: BotStep = { input: REST, events: {} };
+    this.reeling = false;
+    if (!sn.canFish) {
+      // Jäihin pudonnut kömpii ylös: pilkki kelalle, uusi paikka ja oppi talteen.
+      if (s.stage !== 'idle' || s.hookedId !== null) this.reset();
+      this.wary = true;
+      this.spot = null;
+      this.atHole = null;
+      this.leaving = true;
+      return out;
+    }
+    if (!this.started) {
+      // Kisa alkaa lähtöpaikalta: ensimmäinen avanto kairataan siihen, kukin omaan tahtiinsa.
+      this.started = true;
+      this.settle(sn, null);
+      this.wait = rng.range(0.3, 4);
+    }
+    this.greet(sn, dt, out);
+    this.wait = Math.max(0, this.wait - dt);
+
+    const idle = s.stage === 'idle';
+    const inWater = s.stage === 'water';
+    const hooked = s.hookedId !== null;
+    // Repeävä railo omalla kohdalla: pilkki ylös ja sivuun.
+    const flee = !hooked && this.readsIce && this.spot === null && this.crackAt(sn, pos);
+    if (flee) this.leaving = true;
+    let drop = false;
+    if (idle) {
+      if (flee) this.escape(sn, flee);
+      else if (this.leaving) this.pickIceSpot(sn);
+      this.leaving = false;
+      if (this.spot) {
+        this.drilling = 0;
+        out.input = this.sled(sn, dt);
+      } else if (Math.hypot(vel.x, vel.y) > ICE.maxSpeed) out.input = BRAKE;
+      else if (hole) {
+        if (hole !== this.atHole) {
+          // Uusi avanto: oma kairaus matalassa säikyttää kalat kuten pelaajalla.
+          if (this.drilling > 0) drillSpook(this.pop, hole, this.world.depthAt(hole), this.fishRng);
+          this.atHole = hole;
+          this.quiet = 0;
+          this.patience = rng.range(k.jigPatience[0], k.jigPatience[1]);
+          this.wait = Math.max(this.wait, rng.range(0.5, 1.5));
+        }
+        this.drilling = 0;
+        drop = this.wait <= 0 && !s.needRelease;
+      } else {
+        const err = wrapAngle(this.face - heading);
+        if (Math.abs(err) > BOT.facing) out.input = this.turnTo(err, angVel);
+        else if (this.wait <= 0 || this.drilling > 0) {
+          // Kairataan eteen nappi pohjassa. Maalle tai toisen avannon viereen ei voi.
+          const blocked = drillBlock(
+            sn.holes ?? [],
+            drillSpot(pos, heading),
+            this.world.isWater,
+            0,
+          );
+          this.drilling += dt;
+          if (blocked || this.drilling > ICE.drillTime * BOT.drillGiveUp) this.pickIceSpot(sn);
+          else out.input = DRILL;
+        }
+      }
+    }
+
+    let twitch = false;
+    if (inWater && !hooked) {
+      this.quiet += dt;
+      if (s.struckId !== null) {
+        // Tärppi: vastaisku taidon viiveellä.
+        if (s.struckId !== this.strikeSeen) {
+          this.strikeSeen = s.struckId;
+          this.strikeIn = rng.range(k.jigReact[0], k.jigReact[1]);
+          this.quiet = 0;
+        }
+        this.strikeIn -= dt;
+        twitch = this.strikeIn <= 0;
+      } else {
+        this.strikeSeen = null;
+        this.jigIn -= dt;
+        if (this.jigIn <= 0) {
+          twitch = true;
+          this.jigIn = rng.range(k.jigBeat[0], k.jigBeat[1]);
+        }
+        if (this.quiet > this.patience) this.leaving = true;
+      }
+    }
+    const tight = k.easeOff && s.tension > lineStrength(s) * BOT.ease;
+    const landing = s.landing;
+    const reel = hooked && !landing && !tight;
+    const land =
+      landing !== null && landing.age > this.landDelay && !(k.waitLunge && landing.lunge > 0);
+    const ev = stepFishing(
+      s,
+      {
+        aim: hole ?? pos,
+        castHeld: drop,
+        reel: drop || reel,
+        // Pilkki kelataan pois ennen paikan vaihtoa.
+        cancel: inWater && !hooked && this.leaving,
+        land,
+        ...(twitch && !this.leaving && { twitch: true }),
+      },
+      { ...ctx, fish: { pop: this.pop, diff, rng: this.fishRng, strike: fe.strike } },
+      dt,
+    );
+    this.reeling = reel;
+    out.events = ev;
+    if (ev.cast !== undefined) this.jigIn = rng.range(2, 3.5);
+    if (ev.hooked) this.landDelay = rng.range(k.landDelay[0], k.landDelay[1]);
+    if (ev.strike || ev.caught) this.quiet = 0;
+    if (ev.home || ev.lureLost || ev.lineBroken || ev.bitOff) this.wait = rng.range(0.4, 1.5);
+    this.react(ev, out);
     return out;
+  }
+
+  /** Taitava ja kerran pudonnut botti lukee jäätä. */
+  private get readsIce(): boolean {
+    return this.wary || BOT_SKILL[this.skill].readsIce;
+  }
+
+  /** Railo, jonka kohdalla piste on (varan kanssa), tai null. */
+  private crackAt(sn: BotSenses, p: Vec2): Crack | null {
+    const m = ICE_CRACK.width / 2 + BOT.iceMargin;
+    for (const c of sn.cracks ?? []) {
+      const o = crackOffset(c, p);
+      if (Math.abs(o.side) < m && o.along < c.ahead + m && o.along > -c.behind - m) return c;
+    }
+    return null;
+  }
+
+  /** Vaarallinen kohta jäällä: heikko jää tai railo. */
+  private thinIce(sn: BotSenses, p: Vec2): boolean {
+    return (
+      this.weakIce.some((w) => distance(w.pos, p) < w.r + BOT.iceMargin) ||
+      this.crackAt(sn, p) !== null
+    );
+  }
+
+  /** Suora reitti jäällä: ei maata, eikä jäätä lukevalla heikkoa jäätä tai railoa. */
+  private clearIce(sn: BotSenses, a: Vec2, b: Vec2): boolean {
+    const d = distance(a, b);
+    const n = Math.max(1, Math.ceil(d / 1.5));
+    for (let i = 1; i <= n; i++) {
+      const p = { x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n };
+      if (!this.water.isWater(p)) return false;
+      if (this.readsIce && this.thinIce(sn, p)) return false;
+    }
+    return true;
+  }
+
+  /** Perillä jäällä: kelkka pysähtyy, katse avantoon tai menosuuntaan. */
+  private settle(sn: BotSenses, look: Vec2 | null): void {
+    const { pos, heading } = sn.tube;
+    this.spot = null;
+    this.look = look;
+    this.face = look ? Math.atan2(look.y - pos.y, look.x - pos.x) : heading;
+    this.atHole = null;
+    this.drilling = 0;
+    this.wait = this.rng.range(0.3, 1.2);
+  }
+
+  /** Sivuun repeävän railon alta: lähemmälle puolelle, kantavalle jäälle. */
+  private escape(sn: BotSenses, c: Crack): void {
+    const pos = sn.tube.pos;
+    const side = crackOffset(c, pos).side >= 0 ? 1 : -1;
+    const nx = -Math.sin(c.dir);
+    const ny = Math.cos(c.dir);
+    for (const sign of [side, -side]) {
+      const r = this.rng.range(BOT.crackEscape[0], BOT.crackEscape[1]);
+      const target = { x: pos.x + nx * r * sign, y: pos.y + ny * r * sign };
+      if (!this.water.isWater(target) || this.thinIce(sn, target)) continue;
+      this.setSpot(target, null);
+      return;
+    }
+    this.pickIceSpot(sn);
+  }
+
+  private setSpot(target: Vec2, look: Vec2 | null): void {
+    this.spot = target;
+    this.look = look;
+    this.atHole = null;
+    this.drilling = 0;
+    this.stuckTimer = 0;
+    this.stuckFrom = Infinity;
+  }
+
+  /**
+   * Potkii kelkalla kohti määränpäätä katse menosuuntaan. Kelkka liukuu
+   * pitkään, joten jarrutus alkaa jarrutusmatkan päässä. Jäätä lukeva botti
+   * valitsee uuden paikan, jos reitille repeää railo.
+   */
+  private sled(sn: BotSenses, dt: number): TubeInput {
+    const { pos, heading, vel, angVel, stamina } = sn.tube;
+    const spot = this.spot!;
+    const d = distance(pos, spot);
+    const speed = Math.hypot(vel.x, vel.y);
+    const reach = this.look ? BOT.holeArrive : BOT.iceArrive;
+    if (d <= reach + (speed * speed) / (2 * SLED_PHYSICS.brake)) {
+      if (speed > ICE.maxSpeed) return BRAKE;
+      if (d <= reach + 0.3) {
+        this.settle(sn, this.look);
+        return REST;
+      }
+    }
+    this.stuckTimer += dt;
+    if (this.stuckTimer >= BOT.stuckTime) {
+      if (this.stuckFrom - d < BOT.stuckGain || !this.clearIce(sn, pos, spot)) {
+        // Ei etene tai reitti katkesi: kairataan tähän tai valitaan uusi paikka.
+        if (this.rng.next() < 0.5 && !this.thinIce(sn, pos)) this.settle(sn, null);
+        else this.pickIceSpot(sn);
+        return speed > ICE.maxSpeed ? BRAKE : REST;
+      }
+      this.stuckTimer = 0;
+      this.stuckFrom = d;
+    }
+    if (this.readsIce) {
+      // Edessä heikkoa jäätä tai railo: uusi paikka ennen kuin jää pettää.
+      const k = Math.min(1, 4 / d);
+      const ahead = { x: pos.x + (spot.x - pos.x) * k, y: pos.y + (spot.y - pos.y) * k };
+      if (this.thinIce(sn, ahead)) {
+        this.pickIceSpot(sn);
+        return speed > ICE.maxSpeed ? BRAKE : REST;
+      }
+    }
+    const err = wrapAngle(Math.atan2(spot.y - pos.y, spot.x - pos.x) - heading);
+    // Lähellä hiljaa, jotta kelkka pysähtyy avannolle eikä liu'u ohi.
+    const slow = d < 8 ? 1.2 : Infinity;
+    return {
+      kick: Math.abs(err) < 0.5 && speed < slow ? 1 : Math.abs(err) > 1.2 && speed > 1 ? -1 : 0,
+      turn: this.turnTo(err, angVel).turn,
+      sprint: this.skill !== 'novice' && d > 50 && stamina > 0.6 && Math.abs(err) < 0.3,
+    };
+  }
+
+  /**
+   * Seuraava pilkkipaikka (#140): aloittelija hakeutuu usein valmiille
+   * avannolle, jonka ääressä ei ole ketään, tai minne sattuu. Muut kairaavat
+   * uuden avannon lähistölle sopivalle etäisyydelle rannasta; konkari jättää
+   * väliin matalan, jossa kairaus säikyttää kalat, ja väistää muita.
+   */
+  private pickIceSpot(sn: BotSenses): void {
+    const k = BOT_SKILL[this.skill];
+    const me = sn.tube.pos;
+    const rng = this.rng;
+    const holes = sn.holes ?? [];
+    for (let i = 0; i < 40; i++) {
+      const a = rng.range(-Math.PI, Math.PI);
+      let target: Vec2;
+      let look: Vec2 | null = null;
+      if (holes.length > 0 && rng.next() < k.crowd) {
+        const h = holes[Math.floor(rng.next() * holes.length) % holes.length]!;
+        const d = distance(h, me);
+        if (d < 4 || d > BOT.iceFar * 2) continue;
+        if (sn.others.some((o) => distance(o, h) < BOT.holeTaken)) continue;
+        // Avannon eteen: vavan kärki tulee avannon päälle.
+        const back = ICE.holeAhead / d;
+        target = { x: h.x - (h.x - me.x) * back, y: h.y - (h.y - me.y) * back };
+        look = h;
+      } else {
+        const r = rng.range(BOT.iceNear, BOT.iceFar);
+        target = { x: me.x + Math.cos(a) * r, y: me.y + Math.sin(a) * r };
+      }
+      if (!this.water.isWater(target)) continue;
+      if (!look) {
+        const strict = this.skill !== 'novice' && i < 30;
+        const shore = this.water.closestShorePoint(target, BOT.iceShore[1]);
+        if (
+          strict
+            ? !shore || shore.distance < BOT.iceShore[0]
+            : shore && shore.distance < BOT.shoreGap
+        )
+          continue;
+        if (i < 30 && this.world.depthAt(target) < k.minDepth) continue;
+        if (sn.others.some((o) => distance(o, target) < (this.skill === 'veteran' ? 10 : 3)))
+          continue;
+      }
+      if (this.readsIce && this.thinIce(sn, target)) continue;
+      if (!this.clearIce(sn, me, target)) continue;
+      this.setSpot(target, look);
+      return;
+    }
+    // Ei löytynyt: kairataan tähän.
+    this.settle(sn, null);
   }
 
   /**

@@ -6,7 +6,7 @@ import { raceRunning, soloUrl, timer, watchErrors } from './apu';
  * vaihtuu sen mukana. Iso nappi kairaa avannon, laskee pilkin siihen ja
  * avannon näyttö kertoo pilkin syvyyden.
  */
-test('talvi: avanto kairataan ja pilkki lasketaan siihen', async ({ page }) => {
+test('talvi: avanto kairataan ja pilkki lasketaan siihen', async ({ page, isMobile }) => {
   test.setTimeout(90_000);
   const errors = watchErrors(page);
   await page.goto(soloUrl());
@@ -20,8 +20,15 @@ test('talvi: avanto kairataan ja pilkki lasketaan siihen', async ({ page }) => {
     .click();
   // Jäällä ei valita kulkupeliä: kaikilla on potkukelkka.
   await expect(page.locator('.choice-label', { hasText: 'Kulkupeli' })).toHaveCount(0);
+  // Botit tulevat jäälle samoilla säännöillä: ne kairaavat ja pilkkivät itse.
+  await page
+    .locator('.choice', { has: page.locator('.choice-label', { hasText: 'Botit' }) })
+    .getByRole('button', { name: '3', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Aloita kisa' }).click();
   await raceRunning(page);
+  // Puhelimella tulostaulu on taukovalikossa.
+  if (!isMobile) await expect(page.locator('.hud-catches')).toContainText('Tulostaulu');
 
   const situation = page.locator('.hud-situation');
   await expect(situation).toContainText('kairaa avanto');
@@ -34,6 +41,8 @@ test('talvi: avanto kairataan ja pilkki lasketaan siihen', async ({ page }) => {
   await expect(situation).toContainText('laske pilkki');
   await page.keyboard.press('Space');
   await expect(page.locator('.hud-lure-sonar .hud-sonar-label')).toHaveText(/Pilkki/);
+  // Botit ovat jäällä muiden kalastajien tavoin, kylttiä myöten.
+  await expect(page.locator('.name-tag')).not.toHaveCount(0);
   errors.check();
 });
 
