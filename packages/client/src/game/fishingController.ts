@@ -561,8 +561,8 @@ export class FishingController {
       host.fishing.lure,
       hookedId === null ? null : (host.fish.fish.find((x) => x.id === hookedId) ?? null),
     );
-    host.guide.onEvents(events, isFly(host.fishing.tackle));
     const iceGear = isIce(host.fishing.tackle);
+    host.guide.onEvents(events, isFly(host.fishing.tackle), iceGear);
     if (events.cast !== undefined) {
       this.strikeDepth = null;
       // Pilkki lasketaan avantoon: heiton viuhahdusta ei ole.

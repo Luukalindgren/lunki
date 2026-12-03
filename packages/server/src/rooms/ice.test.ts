@@ -12,6 +12,7 @@ import {
   PROTOCOL_VERSION,
   ROOM_NAME,
   SLED_CRAFT,
+  SLED_ROW,
   ServerMsg,
   WaterBody,
   createTube,
@@ -408,6 +409,41 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     await until(() => entries(host).length === 1);
     host.send(ClientMsg.settings, { season: 'winter' });
     await until(() => state(host).settings.season === 'winter');
+    await host.leave();
+  });
+
+  it('yhteislähtö rannasta: pelaajat ja botit rivissä jäällä rannan edessä', async () => {
+    const host = await sdk().create(ROOM_NAME, {
+      ...opts('A'),
+      maxPlayers: 4,
+      testTiming: { countdown: 0.1, duration: 60 },
+    });
+    const guest = await sdk().joinById(host.roomId, opts('B'));
+    await until(() => entries(host).length === 2);
+    host.send(ClientMsg.settings, {
+      season: 'winter',
+      weather: 'calm',
+      bots: 'fill',
+      inflate: true,
+    });
+    await until(() => entries(host).length === 4);
+    guest.send(ClientMsg.ready, true);
+    await until(() => entries(host).every(([, p]) => p.name === 'A' || p.ready));
+    host.send(ClientMsg.start);
+    await until(() => state(host).phase !== 'lobby');
+    const sleds = [...inner(host).sims.values()].map((sim) => sim.tube);
+    expect(sleds).toHaveLength(4);
+    for (const t of sleds) {
+      expect(water.isWater(t.pos)).toBe(true);
+      expect(t.shore).toBeUndefined();
+      expect(water.closestShorePoint(t.pos)!.distance).toBeLessThan(SLED_ROW.out + 0.5);
+      for (const o of sleds) {
+        if (o === t) continue;
+        expect(distance(o.pos, t.pos)).toBeGreaterThanOrEqual(SLED_ROW.spacing * 0.8);
+        expect(distance(o.pos, t.pos)).toBeLessThan(SLED_ROW.spacing * 6);
+      }
+    }
+    await guest.leave();
     await host.leave();
   });
 

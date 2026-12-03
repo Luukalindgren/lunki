@@ -4,13 +4,27 @@ import type { MsgKey } from '../i18n';
 /**
  * Opastus ensimmäiseen kalaan (#370): tilanneohje vie uuden pelaajan askel
  * kerrallaan liikkeelle, heittoon, kelaukseen, tärppiin ja väsytykseen. Perholle
- * on oma lyhyt opastuksensa, kun perhovälineet otetaan käyttöön. Jokainen askel
+ * on oma lyhyt opastuksensa, kun perhovälineet otetaan käyttöön, ja jäällä
+ * (#140) pilkille: avannon kairaus, pilkin lasku, nostelu ja väsytys. Jokainen askel
  * näkyy, kunnes pelaaja on tehnyt sen kerran, ja edistyminen säilyy laitteella.
  * Ensimmäisen saaliin jälkeen tulee pari vinkkiä. Opastus on alimman tärkeyden
  * tilanneohje (`HudPresenter`), joten sotkut, ukkonen ja muut menevät edelle.
  */
 export type GuideStep =
-  'move' | 'cast' | 'reel' | 'catch' | 'flyCast' | 'flyStrip' | 'flyCatch' | 'tipLure' | 'tipSonar';
+  | 'move'
+  | 'cast'
+  | 'reel'
+  | 'catch'
+  | 'flyCast'
+  | 'flyStrip'
+  | 'flyCatch'
+  | 'tipLure'
+  | 'tipSonar'
+  | 'iceDrill'
+  | 'iceDrop'
+  | 'iceJig'
+  | 'iceCatch'
+  | 'tipIce';
 
 export interface GuideProgress {
   /** Pelaaja on ohittanut opastuksen (Asetukset). */
@@ -28,6 +42,11 @@ const STEPS: readonly GuideStep[] = [
   'flyCatch',
   'tipLure',
   'tipSonar',
+  'iceDrill',
+  'iceDrop',
+  'iceJig',
+  'iceCatch',
+  'tipIce',
 ];
 
 /** Uitto tehty, kun siimaa on kelattu tai vedetty näin paljon (m). */
@@ -71,6 +90,8 @@ export interface GuideView {
   pos: Vec2;
   /** Kulkupeli: rengas, veneen soutaja vai kyytiläinen (ei liiku itse). */
   seat: 'tube' | 'rower' | 'passenger';
+  /** Jäällä (#140) opastetaan pilkki: `hole` = kalastaja on pysähtynyt avannolle. */
+  ice?: { hole: boolean };
 }
 
 /** Opastuksen tila yhdessä kisassa; edistyminen tallennetaan `save`-kutsulla. */
@@ -107,8 +128,17 @@ export class Guide {
     this.save(this.progress);
   }
 
-  /** Kalastuksen tapahtumat askeleelta. */
-  onEvents(events: FishingEvents, fly: boolean): void {
+  /** Kalastuksen tapahtumat askeleelta. `ice`: kisa käydään jäällä pilkillä. */
+  onEvents(events: FishingEvents, fly: boolean, ice = false): void {
+    if (ice) {
+      if (events.twitch) this.mark('iceJig');
+      if (events.caught) {
+        const first = !this.has('iceCatch');
+        this.mark('iceDrill', 'iceDrop', 'iceJig', 'iceCatch');
+        if (first) this.tip = { step: 'tipIce', left: TIP_TIME };
+      }
+      return;
+    }
     if (events.cast !== undefined) {
       this.longest = 0;
       this.mark('move', fly ? 'flyCast' : 'cast');
@@ -130,6 +160,7 @@ export class Guide {
     const f = v.fishing;
     this.start ??= { ...v.pos };
     if (Math.hypot(v.pos.x - this.start.x, v.pos.y - this.start.y) >= MOVE_DONE) this.mark('move');
+    if (v.ice) return this.onIce(dt, f, v.ice.hole);
     const inWater = f.stage === 'water' && !f.onLand;
     if (inWater) {
       this.longest = Math.max(this.longest, f.lineLength);
@@ -165,5 +196,35 @@ export class Guide {
     if (!this.has('cast')) return idle ? 'guide.cast' : null;
     if (inWater && !hooked && !struck) return this.has('reel') ? 'guide.wait' : 'guide.reel';
     return idle ? 'guide.again' : null;
+  }
+
+  /**
+   * Pilkkiopastus (#140): kairaa avanto, laske pilkki, nostele ja väsytä.
+   * Kairauksen edistyminen on jään omassa tilanneohjeessa (`IceController.hint`).
+   */
+  private onIce(dt: number, f: FishingState, hole: boolean): MsgKey | null {
+    const inWater = f.stage === 'water';
+    if (hole) this.mark('iceDrill');
+    if (inWater) this.mark('iceDrill', 'iceDrop');
+    const hooked = f.hookedId !== null;
+    const struck = f.struckId !== null;
+    const caught = this.has('iceCatch');
+    if (!caught) {
+      if (hooked) return 'guide.iceFight';
+      if (struck) return 'guide.iceStrike';
+    }
+    if (this.tip && !hooked && !struck) {
+      this.tip.left -= dt;
+      if (this.tip.left <= 0) {
+        this.mark(this.tip.step);
+        this.tip = null;
+      }
+      if (this.tip) return 'guide.tipIce';
+    }
+    if (caught) return null;
+    if (inWater) return this.has('iceJig') ? 'guide.iceWait' : 'guide.iceJig';
+    if (f.stage !== 'idle') return null;
+    if (hole) return 'guide.iceDrop';
+    return this.has('move') || this.has('iceDrill') ? 'guide.iceDrill' : 'guide.iceMove';
   }
 }

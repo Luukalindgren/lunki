@@ -55,8 +55,6 @@ export interface IceStep {
 const POSE_TIME = { sit: 0.45, drill: 0.4 } as const;
 /** Kairan rahina: kertaa sekunnissa. */
 const DRILL_SOUND = 5;
-/** Ohje kairaamisesta ja pilkin laskusta näytetään näin monta kertaa kisassa. */
-const TEACH = 2;
 /** Oma avanto odottaa palvelimen kuittausta enintään näin kauan (s). */
 const PENDING_SECONDS = 3;
 
@@ -131,9 +129,6 @@ export class IceController {
   private drillPose = 0;
   private prevDrillPose = 0;
   private soundTimer = 0;
-  private drilled = 0;
-  private dropped = 0;
-  private wasInWater = false;
   private text: string | null = null;
 
   constructor(private readonly host: IceHost) {
@@ -150,7 +145,7 @@ export class IceController {
     return this.hole ? 'jigDrop' : 'drill';
   }
 
-  /** Tilanneohje: kairaus kesken tai mitä pysähtynyt kalastaja tekee seuraavaksi. */
+  /** Tilanneohje: kairaus kesken. Muut pilkin ohjeet antaa opastus (`game/guide.ts`). */
   get hint(): string | null {
     return this.text;
   }
@@ -205,10 +200,7 @@ export class IceController {
     const sitting = f.stage === 'water' || (this.hole !== null && !d.drill);
     this.sit = approach(this.sit, sitting ? 1 : 0, dt / POSE_TIME.sit);
     this.drillPose = approach(this.drillPose, d.drill ? 1 : 0, dt / POSE_TIME.drill);
-    const inWater = f.stage === 'water';
-    if (inWater && !this.wasInWater) this.dropped++;
-    this.wasInWater = inWater;
-    this.text = s.frozen ? null : this.situation(still, inWater);
+    this.text = s.frozen ? null : this.situation();
   }
 
   /** Kairan kierros: pyöriminen ja ääni. */
@@ -228,7 +220,6 @@ export class IceController {
   private finished(hole: Vec2, own = true): void {
     const host = this.host;
     this.hole = hole;
-    this.drilled++;
     this.version++;
     if (own && host.sharedHoles) this.pending.push({ hole, at: this.clock });
     // Kairauksen painallus ei laske pilkkiä: lasku on oma painalluksensa.
@@ -278,11 +269,9 @@ export class IceController {
     }
   }
 
-  private situation(still: boolean, inWater: boolean): string | null {
-    if (this.drill)
-      return this.working ? t('game.iceDrilling') : controlText('game.iceDrillResume');
-    if (inWater || !still) return null;
-    if (this.hole) return this.dropped < TEACH ? controlText('game.iceDropHint') : null;
-    return this.drilled < TEACH ? controlText('game.iceDrillHint') : null;
+  /** Kairaus kesken; mitä seuraavaksi tehdään, kertoo opastus (`game/guide.ts`). */
+  private situation(): string | null {
+    if (!this.drill) return null;
+    return this.working ? t('game.iceDrilling') : controlText('game.iceDrillResume');
   }
 }

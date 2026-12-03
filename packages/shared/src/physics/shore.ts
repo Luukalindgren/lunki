@@ -78,6 +78,8 @@ export interface ShoreWater {
   resolveCircle(p: Vec2, radius: number): { position: Vec2; normal: Vec2 } | null;
   /** Laiturin kansi (#475): maata kävellä, mutta ei maapohjaa. */
   onPier?(p: Vec2): boolean;
+  /** Kaislikko pisteessä; puuttuu vedeltä, jossa kaislikoita ei ole. */
+  reedsAt?(p: Vec2): unknown;
 }
 
 /** Maapohjaa: maata eikä laiturin kantta (täyttökisan rivi ja rantaan nostettu vene). */
@@ -351,19 +353,25 @@ export const INFLATE_ROW = {
   tube: 1.2,
 } as const;
 
+/** Rivin paikka rantaviivalla: rantapiste ja suunta vedestä maalle. */
+interface RowSpot {
+  point: Vec2;
+  inland: Vec2;
+}
+
 /**
- * Täyttökisan aloituspaikat: rivi lähimmälle rannalle pisteestä `near`
- * (vedessä tai rannalla). Rivi seuraa rantaviivaa; paikat, joihin ei mahdu
- * (laituri, kapea niemi), ohitetaan. Kalastaja katsoo järvelle, ja tyhjä
- * rengas on hänen edessään.
+ * Rivi lähimmälle rannalle pisteestä `near` (vedessä tai rannalla). Rivi
+ * seuraa rantaviivaa keskeltä vuorotellen molempiin suuntiin, ja `place`
+ * palauttaa paikan aloittajan tai null, kun siihen ei mahdu (laituri, kapea
+ * niemi). Rivi rantaviivalle eikä laiturin kärkeen (#490).
  */
-export function inflateRow(
+function shoreRow(
   water: ShoreWater,
   near: Vec2,
   count: number,
-  seed: number,
+  spacing: number,
+  place: (spot: RowSpot) => TubeState | null,
 ): TubeState[] {
-  // Rivi rantaviivalle eikä laiturin kärkeen (#490): laiturin kansi ei kelpaa paikaksi.
   const base = water.closestShorePoint(near, Infinity, false);
   if (!base) return [];
   const inlandAt = (p: Vec2, c: { point: Vec2; distance: number }): Vec2 | null => {
@@ -378,33 +386,83 @@ export function inflateRow(
     // Keskeltä vuorotellen molempiin suuntiin.
     const step = k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2);
     const p = {
-      x: base.point.x + along.x * step * INFLATE_ROW.spacing - n0.x,
-      y: base.point.y + along.y * step * INFLATE_ROW.spacing - n0.y,
+      x: base.point.x + along.x * step * spacing - n0.x,
+      y: base.point.y + along.y * step * spacing - n0.y,
     };
     const c = water.closestShorePoint(p, Infinity, false);
     if (!c) continue;
-    const inland = inlandAt(p, c) ?? n0;
-    const at = (d: number) => ({ x: c.point.x + inland.x * d, y: c.point.y + inland.y * d });
+    const slot = place({ point: c.point, inland: inlandAt(p, c) ?? n0 });
+    if (!slot) continue;
+    const far = out.every(
+      (o) => Math.hypot(o.pos.x - slot.pos.x, o.pos.y - slot.pos.y) >= spacing * 0.8,
+    );
+    if (far) out.push(slot);
+  }
+  return out;
+}
+
+const still = (pos: Vec2, heading: number): TubeState => ({
+  pos,
+  vel: { x: 0, y: 0 },
+  heading,
+  angVel: 0,
+  kickPhase: 0,
+  stamina: 1,
+});
+
+/**
+ * Täyttökisan aloituspaikat: rivi lähimmälle rannalle pisteestä `near`.
+ * Paikat, joihin ei mahdu, ohitetaan. Kalastaja katsoo järvelle, ja tyhjä
+ * rengas on hänen edessään.
+ */
+export function inflateRow(
+  water: ShoreWater,
+  near: Vec2,
+  count: number,
+  seed: number,
+): TubeState[] {
+  return shoreRow(water, near, count, INFLATE_ROW.spacing, ({ point, inland }) => {
+    const at = (d: number) => ({ x: point.x + inland.x * d, y: point.y + inland.y * d });
     const angler = at(INFLATE_ROW.angler);
     const tube = at(INFLATE_ROW.tube);
     // Laituri on maata kävellä (#475), mutta rivi ja rengas vaativat maapohjan.
-    if (!canStand(water, angler) || !ground(water, angler) || !ground(water, tube)) continue;
-    const far = out.every(
-      (o) => Math.hypot(o.pos.x - angler.x, o.pos.y - angler.y) >= INFLATE_ROW.spacing * 0.8,
-    );
-    if (!far) continue;
+    if (!canStand(water, angler) || !ground(water, angler) || !ground(water, tube)) return null;
     const heading = Math.atan2(-inland.y, -inland.x);
-    out.push({
-      pos: angler,
-      vel: { x: 0, y: 0 },
-      heading,
-      angVel: 0,
-      kickPhase: 0,
-      stamina: 1,
+    return {
+      ...still(angler, heading),
       shore: { tube, tubeHeading: heading, carrying: false, inflate: createInflate(seed) },
-    });
-  }
-  return out;
+    };
+  });
+}
+
+/**
+ * Talven yhteislähtö (#140): kelkat rivissä jäällä rantaviivan tuntumassa,
+ * keula järvelle.
+ */
+export const SLED_ROW = {
+  spacing: 2.5,
+  /** Kelkka jäällä rantaviivasta (m). */
+  out: 3,
+  /** Kelkan ympärillä pitää olla näin paljon jäätä (m): ei laiturin kylkeen. */
+  room: 1.5,
+  /** Edessä pitää olla jäätä näin pitkälle (m): ei ojan suulle tai poukaman pohjaan. */
+  clear: 15,
+} as const;
+
+/**
+ * Yhteislähdön paikat: rivi jäälle lähimmän rannan eteen pisteestä `near`.
+ * Kaislikkoon tai ahtaaseen paikkaan ei aseteta kelkkaa.
+ */
+export function sledRow(water: ShoreWater, near: Vec2, count: number): TubeState[] {
+  return shoreRow(water, near, count, SLED_ROW.spacing, ({ point, inland }) => {
+    const at = (d: number) => ({ x: point.x - inland.x * d, y: point.y - inland.y * d });
+    const pos = at(SLED_ROW.out);
+    if (!water.isWater(pos) || water.resolveCircle(pos, SLED_ROW.room)) return null;
+    if (water.reedsAt?.(pos)) return null;
+    for (let d = SLED_ROW.out + 3; d <= SLED_ROW.clear; d += 3)
+      if (!water.isWater(at(d))) return null;
+    return still(pos, Math.atan2(-inland.y, -inland.x));
+  });
 }
 
 /** Rivin leveys: kauimmat kalastajat toisistaan (m). */
@@ -416,12 +474,35 @@ function rowSpan(row: readonly TubeState[]): number {
 }
 
 /**
- * Täyttökisan rivi, johon mahtuvat kaikki: lähtökohtia (`near`, ensimmäinen
- * on isännän valitsema tai arvottu paikka) kokeillaan, kunnes rivi on täysi
- * ja suunnilleen suora. Muuten paras löydetty: pisin ja niistä tiivein.
+ * Rivi, johon mahtuvat kaikki: lähtökohtia (`near`, ensimmäinen on isännän
+ * valitsema tai arvottu paikka) kokeillaan, kunnes rivi on täysi ja
+ * suunnilleen suora. Muuten paras löydetty: pisin ja niistä tiivein.
  * Mutkaisella rannalla rivistä jäi paikkoja puuttumaan (12 pelaajalla noin
  * 4 % kisoista), ja ylimääräiset aloittivat vedestä täydellä renkaalla.
  */
+function fullRow(
+  row: (near: Vec2) => TubeState[],
+  near: () => Vec2,
+  count: number,
+  spacing: number,
+  tries: number,
+): TubeState[] {
+  const straight = (count - 1) * spacing * 1.5;
+  let best: TubeState[] = [];
+  let bestSpan = Infinity;
+  for (let i = 0; i < tries; i++) {
+    const found = row(near());
+    const span = rowSpan(found);
+    if (found.length > best.length || (found.length === best.length && span < bestSpan)) {
+      best = found;
+      bestSpan = span;
+    }
+    if (best.length >= count && bestSpan <= straight) break;
+  }
+  return best;
+}
+
+/** Täyttökisan rivi, johon mahtuvat kaikki (ks. `fullRow`). */
 export function fullInflateRow(
   water: ShoreWater,
   near: () => Vec2,
@@ -429,17 +510,15 @@ export function fullInflateRow(
   seed: number,
   tries = 40,
 ): TubeState[] {
-  const straight = (count - 1) * INFLATE_ROW.spacing * 1.5;
-  let best: TubeState[] = [];
-  let bestSpan = Infinity;
-  for (let i = 0; i < tries; i++) {
-    const row = inflateRow(water, near(), count, seed);
-    const span = rowSpan(row);
-    if (row.length > best.length || (row.length === best.length && span < bestSpan)) {
-      best = row;
-      bestSpan = span;
-    }
-    if (best.length >= count && bestSpan <= straight) break;
-  }
-  return best;
+  return fullRow((p) => inflateRow(water, p, count, seed), near, count, INFLATE_ROW.spacing, tries);
+}
+
+/** Talven yhteislähdön rivi, johon mahtuvat kaikki (ks. `fullRow`). */
+export function fullSledRow(
+  water: ShoreWater,
+  near: () => Vec2,
+  count: number,
+  tries = 40,
+): TubeState[] {
+  return fullRow((p) => sledRow(water, p, count), near, count, SLED_ROW.spacing, tries);
 }

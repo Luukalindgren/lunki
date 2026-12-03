@@ -16,6 +16,7 @@ import {
   PIER_DECK,
   createTube,
   inflateRow,
+  fullSledRow,
   beachedBoat,
   findLaunchPoint,
   isValidStart,
@@ -276,6 +277,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
   private readonly net: NetBridge | null = null;
   /** Yksinpelin botit (#624); moninpelissä botit ovat palvelimella. */
   readonly soloBots: SoloBots | null = null;
+  /** Talven yhteislähdön rivi (#140): oma kelkka ensimmäisenä, sitten botit. */
+  startRow: readonly TubeState[] = [];
   private povTubeTime = performance.now();
   /** Ohjaajan kuva nyt (#564); pelaajalla ja käsiohjauksessa null. */
   private shot: Shot | null = null;
@@ -361,11 +364,23 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       const out = Math.atan2(start.y - shore.y, start.x - shore.x);
       this.tube = createTube(start, this.craft.inBoat ? out + Math.PI : out);
       // Täyttökisa (#458): rannalla tyhjän renkaan ja pumpun ääressä, tai vene
-      // rannalla vettä täynnä. Jäällä lähdetään kelkalla suoraan.
-      const slot =
-        settings.inflate && !this.ice.active
-          ? inflateRow(this.water, start, 1, seed)[0]
-          : undefined;
+      // rannalla vettä täynnä. Talven yhteislähdössä (#140) kelkat ovat rivissä
+      // jäällä rannan edessä: oma kelkka keskellä, botit vieressä (`startRow`).
+      if (settings.inflate && this.ice.active) {
+        const spots = new Rng((seed ^ 0x51ed0) >>> 0);
+        let first = true;
+        const near = () => {
+          const p = first ? start : findLaunchPoint(this.water, map.bounds, () => spots.next());
+          first = false;
+          return p;
+        };
+        this.startRow = fullSledRow(this.water, near, 1 + (settings.soloBots ?? 0));
+      }
+      const slot = !settings.inflate
+        ? undefined
+        : this.ice.active
+          ? this.startRow[0]
+          : inflateRow(this.water, start, 1, seed)[0];
       if (slot)
         this.tube = this.craft.inBoat
           ? (beachedBoat(this.water, slot.pos, seed, 1) ?? this.tube)
@@ -693,6 +708,10 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
   /** Kisa käydään jäällä potkukelkalla ja pilkillä (#140). */
   get onIce(): boolean {
     return this.ice.active;
+  }
+
+  get atHole(): boolean {
+    return this.ice.hole !== null;
   }
 
   get iceHold(): 'brake' | 'still' | null {

@@ -70,6 +70,8 @@ export interface HudHost {
   readonly inBoat: boolean;
   /** Kisa käydään jäällä potkukelkalla ja pilkillä (#140). */
   readonly onIce: boolean;
+  /** Kalastaja on pysähtynyt avannolle, johon pilkin voi laskea. */
+  readonly atHole: boolean;
   readonly rower: boolean;
   /** Soutaja on airoissa (muuten vapa kädessä, #639). */
   readonly rowing: boolean;
@@ -211,17 +213,15 @@ export class HudPresenter {
     });
     const tangle = s.tangle;
     // Opastus seuraa pelaajaa joka askeleella, vaikka tärkeämpi ohje on näkyvissä.
-    // Jäällä (#140) avovesikalastuksen opastus ei päde: kairauksen ja pilkin
-    // laskun ohje tulee jään tilanneohjeesta (`IceController.hint`).
-    const guide = host.onIce
-      ? null
-      : host.guide.update(dt, {
-          fishing: f,
-          fly: isFly(f.tackle),
-          pole: isPole(f.tackle),
-          pos: tube.pos,
-          seat: !host.inBoat ? 'tube' : host.rower ? 'rower' : 'passenger',
-        });
+    // Jäällä (#140) opastus on pilkin: kairaa, laske, nostele ja väsytä.
+    const guide = host.guide.update(dt, {
+      fishing: f,
+      fly: isFly(f.tackle),
+      pole: isPole(f.tackle),
+      pos: tube.pos,
+      seat: !host.inBoat ? 'tube' : host.rower ? 'rower' : 'passenger',
+      ...(host.onIce && { ice: { hole: host.atHole } }),
+    });
     // Tilanneohje: mitä nyt pitää tehdä. Yksi kerrallaan, tärkein ensin.
     const situation = tangle
       ? `${t('game.tangleStatus', { name: tangle.with, pct: Math.round(tangle.progress * 100) })}\n${controlText('help.tangle')}`
