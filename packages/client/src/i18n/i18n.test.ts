@@ -150,7 +150,7 @@ describe('käännökset', () => {
         ...LURE_IDS.flatMap((id) => [lureName(id), lureHint(id)]),
         ...ROD_IDS.flatMap((id) => [rodName(id), rodHint(id)]),
         ...LINE_IDS.map(lineName),
-        ...SKIES.map(skyName),
+        ...SKIES.map((sky) => skyName(sky)),
         ...TIME_OF_DAY_IDS.map(timeOfDayName),
         ...WEATHER_LEVEL_IDS.map(weatherLevelName),
         ...PENALTY_IDS.map(penaltyName),

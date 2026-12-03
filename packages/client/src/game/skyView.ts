@@ -334,6 +334,14 @@ function cloudy(look: Look, darkness: number): (hex: number) => THREE.Color {
     new THREE.Color(hex).lerp(overcast, cloud * 0.85).multiplyScalar(1 - 0.35 * cloud);
 }
 
+/**
+ * Lumisateen taivas (#140): pilvisyys sateen sakeudesta (pohja ja lisä),
+ * kuinka paljon vähemmän pyry synkentää kuvaa kuin vesisade ja kuinka paljon
+ * taivas vaalenee lumen väriin (`SNOW_PALE`).
+ */
+const SNOW_SKY = { cover: [0.25, 0.5], bright: 0.6, pale: 0.85 } as const;
+const SNOW_PALE = new THREE.Color(0xc4ccd5);
+
 /** Pilvipeite 0–0,95 taivaan tummuuden mukaan. */
 const cloudCover = (look: Look, darkness: number) => Math.min(0.95, look.clouds + darkness * 1.1);
 
@@ -844,6 +852,12 @@ export class SkyView {
   }
 
   /**
+   * Lumisateen sakeus 0–1 (#140): pyry lyhentää näkyvyyttä kaukosumulla,
+   * lumimyrskyssä vastaranta katoaa.
+   */
+  snow = 0;
+
+  /**
    * Päivittää ilmeen pelikellon (tuntia 0–24), pilvisyyden (taivaan tummuus 0–1)
    * ja salaman välähdyksen (0–1, jo kerrottu iskun etäisyydellä) mukaan; `dt`
    * liikuttaa pilviä ja tähtien tuiketta. `front` = lähestyvä ukkosrintama:
@@ -858,6 +872,9 @@ export class SkyView {
     front: StormFront | null = null,
   ): void {
     const look = lookAt(hours, this.season);
+    // Lumisateessa taivas on pilvessä: sakea pyry peittää sen kokonaan.
+    if (this.snow > 0)
+      darkness = Math.max(darkness, SNOW_SKY.cover[0] + SNOW_SKY.cover[1] * this.snow);
     // Pilvisellä säällä taivas harmaantuu ja pilvet peittävät auringon, kuun ja tähdet.
     const cloud = smoothstep(0.15, 0.6, darkness);
     const sunPos = sunAt(hours, this.season);
@@ -877,7 +894,10 @@ export class SkyView {
     this.cloudOffset.y -= dt * (0.002 + wind.y * 0.004);
 
     const u = this.domeMaterial.uniforms;
-    const dim = cloudy(look, darkness);
+    const cloudDim = cloudy(look, darkness);
+    // Pyryssä taivas vaalenee lumen väriin, jolloin taivaanranta katoaa sumuun.
+    const pale = SNOW_SKY.pale * this.snow;
+    const dim = (hex: number) => (pale > 0 ? cloudDim(hex).lerp(SNOW_PALE, pale) : cloudDim(hex));
     (u.uZenith!.value as THREE.Color).copy(dim(look.zenith));
     (u.uMid!.value as THREE.Color).copy(dim(look.mid));
     (u.uHorizon!.value as THREE.Color).copy(dim(look.horizon));
@@ -933,7 +953,10 @@ export class SkyView {
     l.lightDir.copy(skyDirection({ ...shade, elevation: Math.max(shade.elevation, 0.98) }));
     l.horizon.copy(u.uHorizon!.value as THREE.Color);
     const fogScale = 1 - 0.3 * cloud;
-    l.fog = [look.fog[0] * fogScale, look.fog[1] * fogScale];
+    // Lumipyry on sumua: mitä sakeampi sade, sitä lähemmäs näkyvyys loppuu.
+    const snowNear = 1 - 0.95 * this.snow;
+    const snowFar = 1 - 0.88 * this.snow;
+    l.fog = [look.fog[0] * fogScale * snowNear, look.fog[1] * fogScale * snowFar];
 
     this.glitter.dir.copy(bodyDir);
     this.glitter.color.set(look.glitter);
@@ -950,7 +973,8 @@ export class SkyView {
     // Koko kuvan valo yhdessä paikassa: vuorokaudenaika, pilvisyys (himmentää
     // ja harmaannuttaa) ja salaman välähdys (kirkastaa hetkeksi).
     const g = this.grade;
-    const gloom = 1 - 0.4 * darkness;
+    // Lumipilvi on vaalea: pyry ei synkennä kuvaa kuten ukkospilvi.
+    const gloom = 1 - 0.4 * darkness * (1 - SNOW_SKY.bright * this.snow);
     const mix = (base: Rgb, scale: number, to: Rgb, out: THREE.Vector3) =>
       out.set(
         lerp(base[0] * scale, to[0], flash),

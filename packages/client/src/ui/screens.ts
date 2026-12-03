@@ -736,7 +736,16 @@ export class Screens {
         (v) => (settings.weather = v as WeatherLevel),
       ),
       ...(winter
-        ? []
+        ? [
+            // Jäällä (#140) ei salamoi eikä heitetä maalle: vaarana on heikko jää.
+            this.choice(
+              t('settings.capsizeIce'),
+              penaltyOptions(),
+              settings.capsizePenalty ?? 'none',
+              (v) => (settings.capsizePenalty = v as Penalty),
+            ),
+            h('p', t('settings.hazardHintIce'), 'hint'),
+          ]
         : [
             this.choice(
               t('settings.lightning'),

@@ -1,8 +1,10 @@
 import {
+  BIG_WAVE,
   COLD_WATER,
   DIFFICULTIES,
   FLY_CAST,
   ICE,
+  ICE_CRACK,
   ICE_ROD,
   POLE,
   LINES,
@@ -191,6 +193,11 @@ const TOPICS: Record<ManualSection, readonly Topic[]> = {
     },
     { title: 'manual.ice.find', text: 'manual.ice.findText' },
     { title: 'manual.ice.fight', text: 'manual.ice.fightText' },
+    {
+      title: 'manual.ice.hazards',
+      text: 'manual.ice.hazardsText',
+      vars: () => ({ s: BIG_WAVE.recover, warn: ICE_CRACK.warning }),
+    },
   ],
   weather: [
     {

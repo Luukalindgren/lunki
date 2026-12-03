@@ -355,6 +355,51 @@ export class Sfx {
       this.tone(1500 + Math.random() * 300, 0.22, 'sawtooth', 0.06, i * 0.3, 950);
   }
 
+  /** Potkukelkan potku (#140): jalas rahisee lumella ja jäällä. */
+  sledKick(): void {
+    this.noise(0.24, 0.13, 2600, 0.06);
+  }
+
+  /** Kairan kierros: terä rouskuu jäässä. */
+  drillTurn(): void {
+    this.noise(0.1, 0.2, 1500, 0.01);
+    this.tone(95, 0.08, 'sawtooth', 0.1, 0, 70);
+  }
+
+  /** Kaira menee läpi: jää rasahtaa ja vesi loiskahtaa reikään. */
+  holeDone(): void {
+    this.noise(0.05, 0.35, 3000);
+    this.noise(0.25, 0.4, 900, 0.03, 0.06);
+    this.tone(300, 0.1, 'sine', 0.3, 0.08, 520);
+  }
+
+  /** Heikko jää ritisee: muutama kuiva naksahdus. */
+  iceCreak(): void {
+    for (let i = 0; i < 3; i++)
+      this.tone(
+        900 + Math.random() * 900,
+        0.025,
+        'square',
+        0.14,
+        i * 0.09 + Math.random() * 0.04,
+        500,
+      );
+  }
+
+  /** Jää pettää: rusahdus ja raskas molskahdus. */
+  iceBreak(): void {
+    this.noise(0.12, 0.7, 2600);
+    this.tone(140, 0.2, 'square', 0.45, 0, 60);
+    this.noise(0.5, 0.7, 700, 0.05, 0.12);
+  }
+
+  /** Jää paukahtaa railon revetessä: kumea jysähdys ja jään laulava vingahdus. */
+  iceBoom(): void {
+    this.tone(70, 0.5, 'sine', 0.9, 0, 38);
+    this.noise(0.35, 0.5, 300, 0.01);
+    this.tone(900, 0.6, 'sine', 0.12, 0.05, 180);
+  }
+
   /** Kala nousi pintaan (#369): hiljainen pisaran "plip", sävel nousee. */
   plip(): void {
     this.tone(700 + Math.random() * 500, 0.07, 'sine', 0.35, 0, 1600);

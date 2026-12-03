@@ -524,8 +524,8 @@ modernin ilmeen osat `engine/modernHost.ts` ja `src/modern/`.
 Koodi: `packages/shared/src/weather/season.ts`, asiakkaalla
 `game/skyView.ts` (`SEASON_LOOKS`) ja `world/seasonColors.ts`.
 
-- Kisan kausi on asetus `season` (Kevät 5.5., Kesä 1.7., Syksy 1.10.;
-  Talvi näkyy valikossa pois käytöstä pilkkikauteen #140 asti). `SEASONS`
+- Kisan kausi on asetus `season` (Kevät 5.5., Kesä 1.7., Syksy 1.10. ja
+  Talvi 15.2., joka on jääkausi: ks. Talvi ja pilkki). `SEASONS`
   päättää kisapäivän auringon radan, vuorokaudenaikojen alkamisajat ja veden
   lämmön, ja `seasonOf(settings)` antaa kauden (puuttuva on kesä).
 - Kauden ilme tulee samoista järjestelmistä kuin muukin: taivas ja valo
@@ -579,6 +579,37 @@ tehdä omaa pelitilaa.
 - **Talven sää** tulee samasta suunnitelmasta (`SEASON_WEATHER.winter`):
   ukkosta, salamoita ja isoja aaltoja ei ole, sade on lumisadetta ja myrsky
   lumimyrsky. Tuuli ja myrsky eivät vaikuta kaloihin jään alla.
+- **Lumisade on pelin sade** (`WeatherView.snow`, `SNOW`): samat viivat
+  (`rain`, `userData.snow`) piirretään hiutaleina, jotka putoavat hitaasti,
+  pysyvät paikallaan kelkan liikkuessa ja venyvät tuulessa lyhyiksi viiruiksi.
+  Taivas menee lumisateessa umpipilveen ja vaalenee lumen väriin, ja näkyvyys
+  lyhenee samasta sävytyksestä (`SkyView.snow`, `SNOW_SKY`): lumimyrskyssä
+  vastaranta katoaa. Säärivi ja sään vaihdon ilmoitus sanovat Lumisade ja
+  Lumimyrsky (`skyName(sky, season)`). Jyrinää, ukkosvaroitusta ja rintaman
+  salamoita ei jäällä ole. Modernissa hiutaleet ovat sateen juovien haara
+  (`modern/rain.ts`, `FLAKE`) ilman renkaita.
+- **Jään vaarat** (`weather/iceHazards.ts`, kuva `game/iceHazardsView.ts`)
+  ovat talven kaatuminen: jäihin pudonnut saa saman rangaistuksen kuin
+  kaatunut (`capsizePenalty`, `onCapsize('ice')`), ja sääntö näkyy talvella
+  nimellä Jäihin putoaminen.
+  - Heikko jää (`planWeakIce`, `WEAK_ICE`) arvotaan kisan siemenestä ja sään
+    tasosta rantojen lähelle; Aina tyyni -säällä sitä ei ole. Kohta on tumma,
+    märkä laikku, jää ritisee lähestyessä (`iceCreak`), ja jää pettää vain,
+    kun laikulle ajetaan sen ulkopuolelta (`iceBreak`).
+  - Railot (`planCracks`, `ICE_CRACK`) kuuluvat sään tasoille Paljon ja Kaaos:
+    jää paukahtaa (`iceBoom`), ilmoitus kertoo suunnan ja railo repeää
+    varoitusajan päästä kalastajan lähelle (`openCrack`, paikka ratkeaa
+    paukkuhetkellä kuten salaman), etenee ja jäätyy umpeen noin minuutissa.
+    Lähin railo on kompassinauhassa (`CompassMark.kind` `'crack'`).
+  - Pudonnut kömpii ylös kantavalle jäälle aukon viereen (`ICE_BREAK.out`), ja
+    aukko jää hetkeksi näkyviin (`IceHazardsView.addPlunge`). Realistisella
+    tekstivaroituksia ei näytetä, mutta laikku, ritinä ja paukku ovat samat.
+  - Uusi jään vaara on uusi syy `iceBreak`iin ja osa `IceHazardsView`hin, ei
+    oma rangaistus tai osoitin. Yksinpelissä vaarat laskee selain; moninpelissä
+    ne ratkaisee palvelin samalla koodilla.
+- **Talven äänet** ovat äänikartan rivejä (`sledKick`, `drillTurn`,
+  `holeDone`, `jigDrop`, `iceCreak`, `iceFell`, `iceBoom`). Jäällä ei kuulu
+  sateen ropinaa, laululintuja eikä kuikkia (`audio/ambience.ts`).
 - Saalistahti tarkistetaan simulaatiolla `iceAngler.test.ts`
   (`simulateIceAngler`), kun pilkkien, lajien tai vaikeustasojen arvoja
   muutetaan.

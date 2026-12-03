@@ -27,15 +27,16 @@ export function stripOffset(bearing: number): number {
   return Math.round(WIDTH / 2 - (bearing + 180) / DEG_PER_U);
 }
 
-/** Vaaran merkki nauhassa (#852): iso aalto tai lähin trombi. */
+/** Vaaran merkki nauhassa (#852): iso aalto, lähin trombi tai jäähän repeävä railo (#140). */
 export interface CompassMark {
-  kind: 'wave' | 'spout';
+  kind: 'wave' | 'spout' | 'crack';
   /** Suunta, josta vaara tulee tai jossa se on (kompassiasteet, kuten `bearingDeg`). */
   bearing: number;
 }
 
-/** Merkin kuva: aalto ja trombin suppilo. */
-const MARK_GLYPH: Record<CompassMark['kind'], string> = { wave: '≈', spout: 'T' };
+/** Merkin kuva: aalto, trombin suppilo ja railon viiva. */
+const MARK_GLYPH: Record<CompassMark['kind'], string> = { wave: '≈', spout: 'T', crack: '/' };
+const MARK_KINDS = Object.keys(MARK_GLYPH) as CompassMark['kind'][];
 
 /** Kulma `bearing` katsesuunnasta -180…180°, myötäpäivään positiivinen. */
 export function relativeDeg(bearing: number, view: number): number {
@@ -78,7 +79,7 @@ export class CompassDisplay {
       }
     }
     this.root.append(this.strip, div('hud-compass-needle'));
-    for (const kind of ['spout', 'wave'] as const) {
+    for (const kind of MARK_KINDS) {
       const mark = div(`hud-compass-mark ${kind}`);
       mark.textContent = MARK_GLYPH[kind];
       mark.hidden = true;
@@ -123,8 +124,7 @@ export class CompassDisplay {
     if (key === this.markKey) return;
     this.markKey = key;
     for (const el of this.markEls) {
-      const kind = el.classList.contains('wave') ? 'wave' : 'spout';
-      const mark = this.marks.find((m) => m.kind === kind);
+      const mark = this.marks.find((m) => el.classList.contains(m.kind));
       el.hidden = !mark;
       if (!mark) continue;
       const x = Math.round(relativeDeg(mark.bearing, this.bearing) / DEG_PER_U);

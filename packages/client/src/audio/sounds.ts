@@ -32,7 +32,13 @@ export type Effect =
   | 'minuteChime'
   | 'countBeep'
   | 'wingFlap'
-  | 'gullCry';
+  | 'gullCry'
+  | 'sledKick'
+  | 'drillTurn'
+  | 'holeDone'
+  | 'iceCreak'
+  | 'iceBreak'
+  | 'iceBoom';
 
 /** Tehoste, joka riippuu tapahtuman luvuista (heiton voima, salaman etäisyys …). */
 type Play = (sfx: Sfx, a: number, b: number) => void;
@@ -114,11 +120,15 @@ export const SOUNDS = {
   lineCutFree: { effect: 'lost' },
   finished: { effect: 'caught' },
   paddle: { effect: 'paddle' },
-  // Talvi ja pilkki (#140): potku jäällä, kairan rahina, valmis avanto ja pilkin lasku
-  sledKick: { effect: 'lineHiss' },
-  drillTurn: { effect: 'reelClick' },
-  holeDone: { effect: 'splash' },
+  // Talvi ja pilkki (#140): potku jäällä, kairan rouske, valmis avanto ja pilkin lasku
+  sledKick: { effect: 'sledKick' },
+  drillTurn: { effect: 'drillTurn' },
+  holeDone: { effect: 'holeDone' },
   jigDrop: { effect: 'plip' },
+  // Jään vaarat: heikko jää ritisee, jää pettää ja railo paukahtaa auki
+  iceCreak: { effect: 'iceCreak' },
+  iceFell: { effect: 'iceBreak', voice: 'capsized', rumble: 'slam' },
+  iceBoom: { effect: 'iceBoom', duck: 'thunder', rumble: 'slam' },
   // Sää
   thunder: { effect: (s, d) => s.thunder(d, d / LIGHTNING.soundSpeed) },
   lightningClose: { voice: 'lightning', rumble: 'slam' },

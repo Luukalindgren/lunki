@@ -1,4 +1,4 @@
-import type { Season, Sky, Vec2 } from '@lunki/shared';
+import { hasIce, type Season, type Sky, type Vec2 } from '@lunki/shared';
 import { loonCall, loonCallLength } from './loon';
 import { craneCall, gooseFlock, type CallNote } from './seasonCalls';
 import { rainPatter } from './rain';
@@ -135,6 +135,9 @@ export class Ambience {
 
   update(dt: number, w: AmbienceInput): void {
     const season = w.season ?? 'summer';
+    // Talvella (#140) sade on lunta, joka ei ropise, ja järven linnut ovat poissa.
+    const frozen = hasIce(season);
+    const rain = frozen ? 0 : w.rain;
     // Puuskat: satunnainen tavoite, johon liu'utaan pehmeästi.
     this.gustTimer -= dt;
     if (this.gustTimer <= 0) {
@@ -146,11 +149,11 @@ export class Ambience {
     const t = this.ctx.currentTime;
     this.wind.gain.setTargetAtTime(0.04 + strength * (0.45 + 0.35 * this.gust) * strength, t, 0.3);
     this.windFilter.frequency.setTargetAtTime(300 + strength * 500 + this.gust * 300, t, 0.3);
-    this.rainBed.gain.setTargetAtTime(w.rain * 0.25, t, 0.5);
-    this.rainLight.gain.setTargetAtTime(Math.min(1, w.rain / 0.3) * 0.18, t, 0.5);
-    this.rainHeavy.gain.setTargetAtTime(w.rain ** 1.5 * 0.15, t, 0.5);
+    this.rainBed.gain.setTargetAtTime(rain * 0.25, t, 0.5);
+    this.rainLight.gain.setTargetAtTime(Math.min(1, rain / 0.3) * 0.18, t, 0.5);
+    this.rainHeavy.gain.setTargetAtTime(rain ** 1.5 * 0.15, t, 0.5);
     // Rankkasade alkaa ukkoskuuron sateesta (0,8) ja on täysillä myrskyssä (1).
-    const pour = Math.max(0, Math.min(1, (w.rain - 0.65) / 0.35));
+    const pour = Math.max(0, Math.min(1, (rain - 0.65) / 0.35));
     const sheet = 0.6 + 0.8 * this.gust;
     this.rainPour.gain.setTargetAtTime(pour * 0.3 * sheet, t, 0.3);
     this.rainRoar.gain.setTargetAtTime(pour * 0.14 * sheet, t, 0.3);
@@ -166,7 +169,8 @@ export class Ambience {
 
     this.birdTimer -= dt;
     if (this.birdTimer <= 0) {
-      const quiet = w.rain < 0.1 && w.windSpeed < 8 && (w.sky === 'calm' || w.sky === 'windy');
+      const quiet =
+        !frozen && w.rain < 0.1 && w.windSpeed < 8 && (w.sky === 'calm' || w.sky === 'windy');
       // Yöllä linnut ovat hiljaa, aamulla ja illalla laulavat vielä.
       if (quiet && Math.random() < Math.min(1, (w.light ?? 1) * 1.6)) this.chirp();
       // Keväällä lintuja on eniten, varsinkin aamuhämärässä; syksyllä laulu on hiljennyt.
@@ -178,7 +182,8 @@ export class Ambience {
     this.loonTimer -= dt;
     if (this.loonTimer <= 0) {
       // Kuikka huutaa myös sateella, mutta ei myrskyssä eikä kovassa tuulessa.
-      const ok = w.windSpeed < 10 && w.rain < 0.6 && w.sky !== 'thunder' && w.sky !== 'storm';
+      const ok =
+        !frozen && w.windSpeed < 10 && w.rain < 0.6 && w.sky !== 'thunder' && w.sky !== 'storm';
       const length = ok ? this.loon(w.loonDir) : 0;
       // Toinen kuikka vastaa joskus heti perään.
       // Kuikat ääntelevät eniten hämärässä ja yöllä.

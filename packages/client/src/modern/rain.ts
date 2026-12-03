@@ -5,6 +5,12 @@ import { fromAbove, GLOW, pixelAt, VEIL } from './veil';
 const ADDED = 'modern-rain';
 /** Pisaran juova: puolileveys (m), vähimmäisleveys kuvapisteinä ja peitto alapäässä. */
 const STREAK = { half: 0.009, minPx: 0.75, alpha: 0.7, alphaAbove: 0.6 } as const;
+/**
+ * Lumihiutale (#140): puolikoko (m), vähimmäiskoko kuvapisteinä ja peitto.
+ * Tuulessa hiutale venyy enintään `stretch` kertaa leveytensä mittaiseksi
+ * viiruksi, jonka häntä haalistuu (`tail` = hännän peitto).
+ */
+const FLAKE = { half: 0.017, minPx: 1.1, alpha: 0.95, stretch: 7, tail: 0.25 } as const;
 /** Juovan pituus pelin pisaran pituudesta: pisarat ovat eri mittaisia. */
 const STRETCH: [number, number] = [0.9, 2.1];
 /** Kalastajan silmin pisara himmenee tällä matkalla (m), jottei kaukainen sade ole viivaseinä. */
@@ -39,7 +45,9 @@ const vary = (i: number): number => {
  * Sade Modernissa ilmeessä (#650): pelin sadepisarat (`rain`, viivat) piirretään
  * pehmeinä, alaspäin kirkastuvina juovina samoissa paikoissa, ja jokainen
  * pintaan pudonnut pisara jättää veteen pienen laajenevan renkaan. Määrä,
- * tuulen kallistus ja alue ovat pelin (`WeatherView`).
+ * tuulen kallistus ja alue ovat pelin (`WeatherView`). Talvella (#140) pelin
+ * sade on lunta (`userData.snow`): hiutaleet ovat pehmeitä täpliä, eivätkä ne
+ * jätä renkaita jäähän.
  */
 export class Rain {
   private drops: Drops | null = null;
@@ -115,25 +123,38 @@ export class Rain {
     if (above) camera.getWorldDirection(toEye).negate();
     const color = drops.material.color;
     const last = this.last;
+    const snow = drops.userData.snow === true;
     for (let i = 0; i < count; i++) {
       const o = i * 6;
       a.set(src[o]!, src[o + 1]!, src[o + 2]!);
       b.set(src[o + 3]!, src[o + 4]!, src[o + 5]!);
       // Pintaan pudonnut pisara hyppää takaisin ylös: rengas sen edelliseen paikkaan.
       const l = i * 3;
-      if (a.y - last[l + 1]! > WRAP) this.splash(last[l]!, last[l + 2]!);
+      if (!snow && a.y - last[l + 1]! > WRAP) this.splash(last[l]!, last[l + 2]!);
       last[l] = a.x;
       last[l + 1] = a.y;
       last[l + 2] = a.z;
-      b.sub(a)
-        .multiplyScalar(STRETCH[0] + (STRETCH[1] - STRETCH[0]) * vary(i))
-        .add(a);
+      const w = snow
+        ? Math.max(FLAKE.half, pixel(a) * FLAKE.minPx) * (0.7 + 0.6 * vary(i))
+        : Math.max(STREAK.half, pixel(a) * STREAK.minPx);
+      // Hiutale on vähintään yhtä korkea kuin leveä, ja tuulessa se venyy pelin
+      // viivan mittaiseksi; pisaran juova venyy pelin viivan suuntaan.
+      if (snow) {
+        b.sub(a);
+        b.setLength(THREE.MathUtils.clamp(b.length(), w * 2, w * 2 * FLAKE.stretch)).add(a);
+      } else
+        b.sub(a)
+          .multiplyScalar(STRETCH[0] + (STRETCH[1] - STRETCH[0]) * vary(i))
+          .add(a);
       if (!above) toEye.subVectors(eye, a);
       side.subVectors(b, a).cross(toEye).normalize();
-      const w = Math.max(STREAK.half, pixel(a) * STREAK.minPx);
+      const near = snow ? FLAKE.alpha : STREAK.alpha;
       const far = above
-        ? STREAK.alphaAbove
-        : STREAK.alpha * (1 - THREE.MathUtils.smoothstep(toEye.length(), FADE[0], FADE[1]) * 0.7);
+        ? snow
+          ? FLAKE.alpha
+          : STREAK.alphaAbove
+        : near * (1 - THREE.MathUtils.smoothstep(toEye.length(), FADE[0], FADE[1]) * 0.7);
+      const taper = snow ? 0.6 : 0.3;
       const v = i * 12;
       p[v] = a.x - side.x * w;
       p[v + 1] = a.y - side.y * w;
@@ -142,18 +163,18 @@ export class Rain {
       p[v + 4] = a.y + side.y * w;
       p[v + 5] = a.z + side.z * w;
       // Yläpää kapenee ja haalistuu: juova on pisaran jälki, ei tasapaksu viiva.
-      p[v + 6] = b.x - side.x * w * 0.3;
-      p[v + 7] = b.y - side.y * w * 0.3;
-      p[v + 8] = b.z - side.z * w * 0.3;
-      p[v + 9] = b.x + side.x * w * 0.3;
-      p[v + 10] = b.y + side.y * w * 0.3;
-      p[v + 11] = b.z + side.z * w * 0.3;
+      p[v + 6] = b.x - side.x * w * taper;
+      p[v + 7] = b.y - side.y * w * taper;
+      p[v + 8] = b.z - side.z * w * taper;
+      p[v + 9] = b.x + side.x * w * taper;
+      p[v + 10] = b.y + side.y * w * taper;
+      p[v + 11] = b.z + side.z * w * taper;
       const k = i * 16;
       for (let n = 0; n < 4; n++) {
         c[k + n * 4] = color.r;
         c[k + n * 4 + 1] = color.g;
         c[k + n * 4 + 2] = color.b;
-        c[k + n * 4 + 3] = n < 2 ? far : 0;
+        c[k + n * 4 + 3] = n < 2 ? far : snow ? far * FLAKE.tail : 0;
       }
     }
     streaks.geometry.setDrawRange(0, count * 6);

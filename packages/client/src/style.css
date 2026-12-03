@@ -840,7 +840,8 @@ textarea,
   background: var(--c-surface);
 }
 
-.hud-compass-mark.wave {
+.hud-compass-mark.wave,
+.hud-compass-mark.crack {
   background: var(--c-alert);
   z-index: 1;
 }

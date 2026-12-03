@@ -153,6 +153,9 @@ const BOAT_LAND_LEAN = { lift: 0.4, pitch: 0.25, time: 0.6 } as const;
  * näin paljon alempana silmistä kuin renkaassa (m). `chase`: takaa-näkymän
  * kohde on seisovan kalastajan takia näin paljon ylempänä (m).
  */
+/** Jäihin pudonnut (#140): silmät jäävät näin korkealle jään pinnasta (m), ja hahmo kallistuu (rad). */
+const PLUNGE_EYE = 0.3;
+const PLUNGE_TILT = 0.3;
 const SLED_VIEW = { ride: -0.12, sit: -0.5, drill: -0.85, hand: 0.5, chase: 0.5 } as const;
 
 /**
@@ -1377,7 +1380,23 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       });
       eyeAt = { x: body.x + Math.cos(heading) * o.x, y: body.y + Math.sin(heading) * o.x };
       eyeHeight = sledEye(icePose.sit, icePose.drill);
-      this.tubeMesh.position.copy(toWorld(eyeAt, o.y));
+      // Jään pettäessä kelkka keikahtaa aukkoon ja kalastaja vajoaa hartioitaan
+      // myöten veteen; lopuksi hän kömpii takaisin kantavalle jäälle.
+      const fall = this.weather.plunge;
+      const sunk = roll / Math.PI;
+      let height = o.y;
+      this.tubeMesh.rotation.x = 0;
+      if (fall && sunk > 0) {
+        const depth = Math.max(0, eyeHeight - PLUNGE_EYE) * sunk;
+        eyeAt = {
+          x: eyeAt.x + (fall.x - eyeAt.x) * sunk,
+          y: eyeAt.y + (fall.y - eyeAt.y) * sunk,
+        };
+        height -= depth;
+        eyeHeight -= depth;
+        this.tubeMesh.rotation.x = PLUNGE_TILT * sunk;
+      }
+      this.tubeMesh.position.copy(toWorld(eyeAt, height));
     }
     // Vavan liike (nosto, taipuma); siima lähtee piirretyn vavan kärjestä.
     const rodPose = this.angler.rodPose();
