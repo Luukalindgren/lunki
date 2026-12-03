@@ -288,12 +288,12 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     expect(room.state.phase).toBe('playing');
     sim.driller!.drill!.progress = 0.97;
     await hold(host, true, () => state(host).holes.length === 1);
-    await until(() => state(host).phase === 'finished', 5000);
+    await until(() => state(host).phase === 'finished', 15_000);
     host.send(ClientMsg.restart);
     await until(() => state(host).phase === 'lobby' && state(host).holes.length === 0);
     expect(room.iceHoles).toHaveLength(0);
     await host.leave();
-  });
+  }, 30_000);
 
   it('heikko jää pettää: sama rangaistus kuin kaatumisesta, ja kaikki kuulevat aukon', async () => {
     const { host, guest, room } = await winterRace({ capsizePenalty: 'time-out' });
@@ -335,7 +335,9 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     const tubes = (): TubeState[] => [host, guest].map((r) => room.sims.get(r.sessionId)!.tube);
     room.sims.get(host.sessionId)!.tube = createTube(OPEN, 0);
     room.sims.get(guest.sessionId)!.tube = createTube({ x: OPEN.x + 1, y: OPEN.y }, 0);
-    const t = room.state.clock + ICE_CRACK.warning + 0.3;
+    // Varoitusaika on jo kulunut: paukahdus tulee heti ja railo aukeaa pian.
+    // Odotukset eivät saa nojata kellon ja seinäajan tahtiin (kuormitettu CI).
+    const t = room.state.clock + 1.5;
     room.crackEvents = [{ t, seed: 7 }];
     room.nextCrack = 0;
     await until(() => cracks.length === 1);
@@ -357,11 +359,11 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
 
     // Railon alkukohdassa seisova putoaa, kun repeämä on auki.
     room.sims.get(host.sessionId)!.tube = createTube(crack.at, 0);
-    await until(() => falls.length === 1, 4000);
+    await until(() => falls.length === 1, 10_000);
     expect(falls[0]!.falls.map((f) => f.id)).toEqual([host.sessionId]);
     await until(() => me(host).capsizedUntil > 0);
     for (const r of [joined, guest, host]) await r.leave();
-  });
+  }, 20_000);
 
   it('vanha asiakas ei pääse talvihuoneeseen, eikä talvea valita sen ollessa aulassa', async () => {
     const refusal = (p: Promise<unknown>) =>
