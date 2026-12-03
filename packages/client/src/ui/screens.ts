@@ -104,7 +104,7 @@ import {
 import { LakeMapView, RACE_EVENT_STYLE, describeSpot } from './lakeMap';
 import type { RaceEventKind, RaceMapData } from '../game/raceLog';
 import { SPECIES_PIN_COLORS, formatDate, recordDetails, recordTitle } from './recordDetails';
-import { drawCraftPreview } from './tubePreview';
+import { drawCraftPreview, type PreviewCraft } from './tubePreview';
 import { SPECIES_VERSION, migrateSpecies } from './speciesSettings';
 import { MenuNav, type NavAction } from './menuNav';
 import { createLoader } from './loader';
@@ -232,6 +232,8 @@ export interface ResultsSummary {
   life: LifetimeStats | null;
   /** Vanha palvelin ei välitä muiden tilastoja. */
   othersMissing?: boolean;
+  /** Kisa oli jäällä (#140): palkinnot ja tilastot talven sanoin. */
+  ice?: boolean;
 }
 
 export interface SettingsControls {
@@ -326,6 +328,12 @@ const PAUSE_VIEW_LABELS: Record<PauseView, MsgKey> = {
 
 /** Vieheen kuvan pikselikoko Varusteet-näkymässä. */
 const LURE_HINT_SCALE = '2px';
+/** Värien nimet talvella (#140): renkaan väri on kelkan, räpylöiden saappaiden ja paidan haalarin. */
+const SLED_PARTS: Record<Exclude<AppearancePart, 'line'>, MsgKey> = {
+  tube: 'part.sled',
+  fins: 'part.boots',
+  shirt: 'part.suit',
+};
 
 const partName = (part: AppearancePart) => t(`part.${part}`);
 
@@ -670,6 +678,9 @@ export class Screens {
     const reopen = (at?: number) =>
       this.showSoloSetup({ ...settings }, onStart, onBack, onPickStart, appearance, tackle, at);
     let craft = loadCraft();
+    const winter = hasIce(seasonOf(settings));
+    // Talvella (#140) kuvassa ja väreissä on potkukelkka; oma kulkupeli säilyy.
+    const shown = (): PreviewCraft => (winter ? 'sled' : craft);
     const colors = () =>
       this.colorsSummary(
         appearance.current,
@@ -678,12 +689,11 @@ export class Screens {
             'solo-colors',
             { current: appearance.current, onChange: setAppearance },
             () => reopen(),
-            craft,
+            shown(),
           ),
-        craft,
+        shown(),
       );
     let current = colors();
-    const winter = hasIce(seasonOf(settings));
     const seasonRow = this.choice(
       t('settings.season'),
       seasonOptions(),
@@ -961,6 +971,8 @@ export class Screens {
     const panel = this.panel('lobby');
     const me = v.players.find((p) => p.me);
     const myCraft: Craft = (me?.boat ?? 0) > 0 ? 'boat' : 'tube';
+    // Talven kisassa (#140) värien kuvassa on potkukelkka.
+    const shownCraft: PreviewCraft = hasIce(seasonOf(v.settings)) ? 'sled' : myCraft;
     const code = h('p', formatRoomCode(v.code), 'room-code');
     // Kutsulinkki: painallus kopioi sen, ja toinen painallus kopioi uudelleen.
     // Suojaamattomalla http-sivulla (LAN-peli) nappiin jää itse linkki, jotta
@@ -1141,7 +1153,10 @@ export class Screens {
           )
         : this.settingsSummary(v.settings),
       // Katsoja ei kalasta, joten varusteita ei tarvita. Varusteet päävalikosta (#383).
-      ...(me?.spectator ? [] : [this.tackleNote(me?.tackle ?? DEFAULT_TACKLE)]),
+      // Talven kisassa (#140) käytössä ovat pilkkivarusteet.
+      ...(me?.spectator
+        ? []
+        : [this.tackleNote(seasonTackle(me?.tackle ?? DEFAULT_TACKLE, seasonOf(v.settings)))]),
       ...(me
         ? [
             this.colorsSummary(
@@ -1151,9 +1166,9 @@ export class Screens {
                   'lobby-colors',
                   { current: me.appearance, onChange: actions.onAppearance },
                   back,
-                  myCraft,
+                  shownCraft,
                 ),
-              myCraft,
+              shownCraft,
             ),
           ]
         : []),
@@ -1586,7 +1601,7 @@ export class Screens {
     screen: string,
     appearance: { current: Appearance; onChange: (a: Appearance) => void },
     onBack: () => void,
-    craft: Craft,
+    craft: PreviewCraft,
   ): void {
     const panel = this.panel(screen);
     panel.append(
@@ -1632,7 +1647,7 @@ export class Screens {
   private colorsSummary(
     appearance: Appearance | null,
     onOpen: () => void,
-    craft: Craft,
+    craft: PreviewCraft,
   ): HTMLElement {
     const preview = document.createElement('canvas');
     preview.className = 'tube-preview small';
@@ -2561,7 +2576,11 @@ export class Screens {
     if (summary) {
       list.append(
         h('h3', t('results.awards'), 'awards-title'),
-        awardList(summary.awards, { myId: summary.myId, solo: summary.players.length <= 1 }),
+        awardList(summary.awards, {
+          myId: summary.myId,
+          solo: summary.players.length <= 1,
+          ice: summary.ice,
+        }),
       );
     }
     const views: [ResultsView, string, HTMLElement][] = [['list', t('results.table'), list]];
@@ -2596,7 +2615,9 @@ export class Screens {
     const show = (id: string) => {
       this.statsPlayer = id;
       const p = players.find((x) => x.id === id) ?? selected;
-      table.replaceChildren(statsTable(p, p.id === summary.myId ? summary.life : null));
+      table.replaceChildren(
+        statsTable(p, p.id === summary.myId ? summary.life : null, summary.ice),
+      );
     };
     if (players.length > 1)
       box.append(
@@ -3208,12 +3229,14 @@ export class Screens {
 
   /**
    * Värit: rengas, räpylät, paita ja siima. Veneellä renkaan väri on veneen
-   * ulkokuori ja reunalista, eikä räpylöitä ole. Esikatselu päivittyy heti.
+   * ulkokuori ja reunalista, eikä räpylöitä ole. Talvella (#140) samat värit
+   * ovat kelkan, saappaiden ja rukkasten sekä haalarin ja karvalakin.
+   * Esikatselu päivittyy heti.
    */
   private appearanceEditor(
     initial: Appearance | null,
     onChange: (a: Appearance) => void,
-    craft: Craft,
+    craft: PreviewCraft,
   ): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings appearance';
@@ -3227,7 +3250,11 @@ export class Screens {
     const rows = document.createElement('div');
     rows.className = 'appearance-rows';
     const label = (part: AppearancePart) =>
-      craft === 'boat' && part === 'tube' ? t('part.boat') : partName(part);
+      craft === 'boat' && part === 'tube'
+        ? t('part.boat')
+        : craft === 'sled' && part !== 'line'
+          ? t(SLED_PARTS[part])
+          : partName(part);
     for (const part of APPEARANCE_PARTS) {
       if (craft === 'boat' && part === 'fins') continue;
       const row = document.createElement('div');

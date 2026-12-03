@@ -4,6 +4,7 @@ import {
   SCENE_HEIGHT,
   SCENE_WIDTH,
   anglerScene,
+  cardCraft,
   formatCardDate,
   recordCard,
   sceneFishWidth,
@@ -34,6 +35,21 @@ describe('punnituskortti', () => {
     const day = anglerScene('perch', 0.2, look, 'day').data[0];
     const night = anglerScene('perch', 0.2, look, 'night').data[0];
     expect(day).not.toBe(night);
+  });
+
+  it('talven kortissa on kelkka, hanki ja pelaajan värit (#140)', () => {
+    for (const time of ['morning', 'day', 'evening', 'night'] as const) {
+      const scene = anglerScene('perch', 0.4, look, time, 'sled');
+      expect(scene.data.every((c) => c >= 0)).toBe(true);
+      for (const c of [look.tube, look.shirt, look.fins]) expect(scene.data).toContain(c);
+      // Alareuna on hankea eikä vettä.
+      const summer = anglerScene('perch', 0.4, look, time);
+      expect(scene.data[scene.data.length - 1]).not.toBe(summer.data[summer.data.length - 1]);
+    }
+    // Jäällä kulkupeli on kelkka kaikilla; muulloin pelaajan oma.
+    expect(cardCraft({ season: 'winter', craft: 'boat' })).toBe('sled');
+    expect(cardCraft({ season: 'summer', craft: 'boat' })).toBe('boat');
+    expect(cardCraft({})).toBe('tube');
   });
 
   it('jaettava teksti kertoo lajin, painon ja pituuden', () => {

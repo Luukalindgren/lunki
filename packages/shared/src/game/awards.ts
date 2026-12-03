@@ -91,6 +91,9 @@ const stat =
     return v >= atLeast ? v : null;
   };
 
+/** Yritykset: heitot ja jäällä (#140) pilkin laskut avantoon. */
+const tries = (s: RaceStats) => s.casts + s.drops;
+
 /** Rajat on valittu niin, ettei tavallinen kisa jaa jokaista palkintoa. */
 const RULES: readonly Rule[] = [
   {
@@ -125,12 +128,12 @@ const RULES: readonly Rule[] = [
     id: 'sharpshooter',
     best: 'max',
     value: (e) =>
-      e.stats && e.catches.length >= 2 && e.stats.casts >= 3
-        ? Math.round((100 * e.catches.length) / e.stats.casts)
+      e.stats && e.catches.length >= 2 && tries(e.stats) >= 3
+        ? Math.round((100 * e.catches.length) / tries(e.stats))
         : null,
   },
   { id: 'longestCast', best: 'max', value: stat((s) => Math.round(s.longestCast), 20) },
-  { id: 'busiest', best: 'max', value: stat((s) => s.casts, 15) },
+  { id: 'busiest', best: 'max', value: stat(tries, 15) },
   { id: 'strikeMagnet', best: 'max', value: stat((s) => s.strikes, 5) },
   {
     // Vain, kun karannut on suurempi kuin oma suurin saalis (#848):
@@ -172,7 +175,8 @@ const RULES: readonly Rule[] = [
     // Ei yhtään kalaa, vaikka yritystä riitti.
     id: 'fishFriend',
     best: 'every',
-    value: (e) => (e.stats && e.catches.length === 0 && e.stats.casts >= 10 ? e.stats.casts : null),
+    value: (e) =>
+      e.stats && e.catches.length === 0 && tries(e.stats) >= 10 ? tries(e.stats) : null,
   },
 ];
 

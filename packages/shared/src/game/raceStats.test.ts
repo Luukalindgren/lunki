@@ -15,6 +15,26 @@ describe('kisan tilastot (#367)', () => {
     expect(c.stats).toMatchObject({ casts: 2, longestCast: 50, castMeters: 62, landCasts: 1 });
   });
 
+  it('jäällä pilkin lasku avantoon ei ole heitto (#140)', () => {
+    const c = new RaceStatsCounter();
+    c.ice = true;
+    const hole = { x: 1, y: 0 };
+    c.fishing({ cast: 0, splash: hole }, tube, hole, null);
+    c.fishing({ cast: 0, splash: hole }, tube, hole, null);
+    c.fishing({ strike: true }, tube, hole, null);
+    expect(c.stats).toMatchObject({
+      drops: 2,
+      casts: 0,
+      castMeters: 0,
+      longestCast: 0,
+      strikes: 1,
+    });
+    // Laskut lasketaan yhteen ja luetaan muistista kuten muutkin luvut.
+    expect(addRaceStats(c.stats, c.stats).drops).toBe(4);
+    expect(parseRaceStats({ drops: 7 }, isSpecies).drops).toBe(7);
+    expect(parseRaceStats({}, isSpecies).drops).toBe(0);
+  });
+
   it('karannut kala muistetaan, vaikka koukku on jo tyhjä', () => {
     const c = new RaceStatsCounter();
     c.fishing({ strike: true, hooked: true }, tube, tube, pike);

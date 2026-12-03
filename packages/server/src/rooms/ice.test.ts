@@ -135,9 +135,12 @@ async function hold(
   }
 }
 
+let records: RecordStore;
+
 beforeAll(async () => {
   const db = openDatabase(':memory:');
-  server = createServer({ records: new RecordStore(db), feedback: new FeedbackStore(db) });
+  records = new RecordStore(db);
+  server = createServer({ records, feedback: new FeedbackStore(db) });
   await server.listen(PORT);
 });
 
@@ -255,6 +258,8 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     host.send(ClientMsg.input, { i: [], l: [at.x, at.y, 3] });
     host.send(ClientMsg.catch, { species: 'perch', name: 'Ahven', weight: 0.3, fish });
     host.send(ClientMsg.input, { i: [], l: [at.x, at.y, 0] });
+    // Avovesivarusteet ovat tilassa; pilkki kulkee varusteviestissä.
+    host.send(ClientMsg.tackle, { method: 'fly', iceLure: 'mormyshka', line: 'thin' });
     // Lasku avantoon, tärppi avannon alla ja nosto.
     host.send(ClientMsg.splash, at);
     host.send(ClientMsg.input, { i: [], l: [at.x, at.y, 2] });
@@ -262,6 +267,14 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     host.send(ClientMsg.catch, { species: 'perch', name: 'Ahven', weight: 0.3, fish });
     await until(() => catches().length === 1);
     expect(catches().at(0)).toMatchObject({ angler: 'A', species: 'perch' });
+    // Ennätys kertoo pilkin eikä tilan avovesitapaa.
+    const perch = () => Object.values(records.board()).flatMap((d) => d?.perch ?? []);
+    await until(() => perch().length === 1);
+    const record = perch()[0]!;
+    expect(record).toMatchObject({ season: 'winter', method: 'ice', iceLure: 'mormyshka' });
+    expect(record.line).toBe('thin');
+    expect(record.fly).toBeUndefined();
+    expect(record.lure).toBeUndefined();
     await guest.leave();
     await host.leave();
   });

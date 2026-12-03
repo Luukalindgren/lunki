@@ -582,6 +582,7 @@ function resultsSummary(g: Game, s: NetSession | null): ResultsSummary {
     myId,
     life: mine ? lifeStats : null,
     othersMissing: s !== null && s.serverProtocol < STATS_PROTOCOL,
+    ice: g.ice.active,
   };
 }
 

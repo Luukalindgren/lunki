@@ -1,13 +1,15 @@
-import {
-  fishLengthCm,
-  type Appearance,
-  type Craft,
-  type SpeciesId,
-  type TimeOfDay,
-} from '@lunki/shared';
+import { fishLengthCm, type Appearance, type SpeciesId, type TimeOfDay } from '@lunki/shared';
 import { pixelBytes } from '../engine/smoothPixels';
 import { fishPixels } from './fishArt';
-import { WATERLINE, figureShapes, shade, shapeBounds, type FigureShape } from './weighFigure';
+import {
+  WATERLINE,
+  figureShapes,
+  shade,
+  shapeBounds,
+  type FigureCraft,
+  type FigureShape,
+  type SnowTones,
+} from './weighFigure';
 
 export { WATERLINE, shade };
 
@@ -63,6 +65,11 @@ export interface SkyLook {
   light: { x: number; y: number; r: number; color: number; moon?: boolean };
   mist?: number;
   stars?: boolean;
+  /**
+   * Talven kuva (#140): järvi on jäässä ja lumen peitossa. `water` on silloin
+   * hangen väri (kaukana ja edessä), ja tässä ovat lumen varjo ja puiden lumi.
+   */
+  snow?: SnowTones;
 }
 
 /** Retron ja Terävän värit (pelin paletti). */
@@ -96,6 +103,85 @@ export const SKIES: Record<TimeOfDay, SkyLook> = {
     glint: 0xc3cbd2,
     light: { x: 106, y: 15, r: 5, color: 0xeef2f3, moon: true },
     stars: true,
+  },
+};
+
+/** Talven värit Retrossa ja Terävässä: hanki ja matala aurinko pelin paletilla. */
+export const WINTER_SKIES: Record<TimeOfDay, SkyLook> = {
+  morning: {
+    sky: [0x4d9cc2, 0x83c2db, 0xfff3b0],
+    trees: 0x24502c,
+    water: [0xeef2f3, 0xeef2f3],
+    glint: 0xfff3b0,
+    light: { x: 104, y: 42, r: 6, color: 0xf6d04d },
+    snow: { drift: 0xc3cbd2, cap: 0xeef2f3 },
+  },
+  day: {
+    sky: [0x2b7aa6, 0x4d9cc2, 0x83c2db],
+    trees: 0x14301e,
+    water: [0xeef2f3, 0xeef2f3],
+    glint: 0xfff3b0,
+    light: { x: 108, y: 24, r: 5, color: 0xfff3b0 },
+    snow: { drift: 0xc3cbd2, cap: 0xeef2f3 },
+  },
+  evening: {
+    sky: [0x6b2d6e, 0xc05bb4, 0xf08a2c],
+    trees: 0x14301e,
+    water: [0xc3cbd2, 0xc3cbd2],
+    glint: 0xfff3b0,
+    light: { x: 104, y: 43, r: 7, color: 0xf6d04d },
+    snow: { drift: 0x8e99a4, cap: 0xc3cbd2 },
+  },
+  night: {
+    sky: [0x0b0f14, 0x0d2238, 0x123a5c],
+    trees: 0x0b0f14,
+    water: [0x8e99a4, 0x8e99a4],
+    glint: 0xc3cbd2,
+    light: { x: 106, y: 15, r: 5, color: 0xeef2f3, moon: true },
+    stars: true,
+    snow: { drift: 0x5f6b78, cap: 0x8e99a4 },
+  },
+};
+
+/** Kotiteatterin talvi: sinertävät varjot hangella ja lämmin, matala valo. */
+const MODERN_WINTER_SKIES: Record<TimeOfDay, SkyLook> = {
+  morning: {
+    sky: [0x9fc0d4, 0xe3dfd6, 0xf8dcb4],
+    trees: 0x2f4a3e,
+    farTrees: 0x93a8a8,
+    water: [0xf6efe2, 0xdde5ee],
+    glint: 0xfff1c8,
+    light: { x: 104, y: 40, r: 6, color: 0xffe3a0 },
+    mist: 0xf2ece0,
+    snow: { drift: 0xb4c2d4, cap: 0xf4f1ea },
+  },
+  day: {
+    sky: [0x6fa6c8, 0xa9cbdb, 0xe4ecec],
+    trees: 0x21392f,
+    farTrees: 0x7f9aa0,
+    water: [0xf3f6f8, 0xd3dfea],
+    glint: 0xfffbe6,
+    light: { x: 108, y: 24, r: 5, color: 0xfff6d8 },
+    snow: { drift: 0xa6bacd, cap: 0xf4f7f8 },
+  },
+  evening: {
+    sky: [0x4e3a68, 0xb86f8a, 0xf2a65a],
+    trees: 0x26202c,
+    farTrees: 0x7a5c6c,
+    water: [0xe9cbc2, 0xa7a2bd],
+    glint: 0xffc27a,
+    light: { x: 104, y: 42, r: 7, color: 0xffd27a },
+    snow: { drift: 0x827e9f, cap: 0xdcc4c6 },
+  },
+  night: {
+    sky: [0x0c1520, 0x152738, 0x23405a],
+    trees: 0x081018,
+    farTrees: 0x1b2b3b,
+    water: [0x587590, 0x2c4058],
+    glint: 0xd8e2ea,
+    light: { x: 106, y: 15, r: 5, color: 0xeef2f3, moon: true },
+    stars: true,
+    snow: { drift: 0x1f3046, cap: 0x6c88a0 },
   },
 };
 
@@ -143,13 +229,15 @@ const MODERN_SKIES: Record<TimeOfDay, SkyLook> = {
 /** Ilmeen tapa piirtää kuva. */
 export interface SceneLook {
   skies: Record<TimeOfDay, SkyLook>;
+  /** Talven kuva (#140): jää ja hanki järven tilalla. */
+  winter: Record<TimeOfDay, SkyLook>;
   /** Liukuvärit, hehku, kaukainen metsä ja läpikuultava vesi. */
   painted: boolean;
 }
 
 export const SCENE_LOOKS = {
-  sharp: { skies: SKIES, painted: false },
-  modern: { skies: MODERN_SKIES, painted: true },
+  sharp: { skies: SKIES, winter: WINTER_SKIES, painted: false },
+  modern: { skies: MODERN_SKIES, winter: MODERN_WINTER_SKIES, painted: true },
 } satisfies Record<string, SceneLook>;
 
 /** Kalan kuvan leveys kortilla: samassa mittakaavassa kuin kalastaja. */
@@ -212,11 +300,12 @@ export function paintScene(
     fishWidth: number;
     appearance: Appearance;
     time: TimeOfDay;
-    craft?: Craft;
+    /** `'sled'` piirtää talven kuvan (#140): kelkka, hanki ja avanto. */
+    craft?: FigureCraft;
   },
   look: SceneLook,
 ): void {
-  const sky = look.skies[scene.time];
+  const sky = (scene.craft === 'sled' ? look.winter : look.skies)[scene.time];
   const fishImage = fishPixels(scene.species, scene.fishWidth, FISH_DETAIL);
   const layout = sceneLayout(fishImage.width / FISH_DETAIL, fishImage.height / FISH_DETAIL);
   ctx.save();
@@ -230,8 +319,10 @@ export function paintScene(
 
   paintSky(ctx, sky, look.painted);
   paintForest(ctx, sky, look.painted);
-  paintWater(ctx, sky, look.painted);
-  paintFigure(ctx, figureShapes(layout, scene.appearance, scene.craft), sky, look.painted, () => {
+  if (sky.snow) paintSnow(ctx, sky, sky.snow, look.painted);
+  else paintWater(ctx, sky, look.painted);
+  const figure = figureShapes(layout, scene.appearance, scene.craft, sky.snow);
+  paintFigure(ctx, figure, sky, look.painted, () => {
     const layer = document.createElement('canvas');
     layer.width = fishImage.width;
     layer.height = fishImage.height;
@@ -302,6 +393,23 @@ function paintSky(ctx: Ctx, sky: SkyLook, painted: boolean): void {
   ctx.restore();
 }
 
+/** Vastarannan kuuset vasemmalta oikealle: samat paikat ja koot joka ilmeessä. */
+export function treeline(): { x: number; h: number; half: number }[] {
+  const trees: { x: number; h: number; half: number }[] = [];
+  let x = 0;
+  while (x < SCENE_WIDTH) {
+    const h = 5 + Math.floor(hash(x, 7) * 12);
+    trees.push({ x, h, half: 2 + Math.floor(h / 4) });
+    x += 3 + Math.floor(hash(x, 9) * 4);
+  }
+  return trees;
+}
+
+/** Lumi kuusen latvassa: vain korkeissa puissa, osuus korkeudesta ja leveydestä. */
+export const SNOW_CAP = { minHeight: 10, drop: 0.42, width: 0.5 } as const;
+/** Kinoksen varjon osuus hangen viivapaikoista. */
+export const SNOW_DRIFT = 0.3;
+
 /** Kuusen siluetti: Terävällä yksi kolmio, maalattuna oksakerrokset. */
 function spruce(ctx: Ctx, x: number, h: number, half: number, painted: boolean): void {
   const base = HORIZON;
@@ -343,15 +451,80 @@ function paintForest(ctx: Ctx, sky: SkyLook, painted: boolean): void {
   }
   ctx.fillStyle = css(sky.trees);
   ctx.beginPath();
-  let x = 0;
-  while (x < SCENE_WIDTH) {
-    const h = 5 + Math.floor(hash(x, 7) * 12);
-    const half = 2 + Math.floor(h / 4);
-    spruce(ctx, x, h, half, painted);
-    x += 3 + Math.floor(hash(x, 9) * 4);
-  }
+  for (const t of treeline()) spruce(ctx, t.x, t.h, t.half, painted);
   ctx.fill();
   ctx.fillRect(0, HORIZON - 3, SCENE_WIDTH, 3.2);
+  if (!sky.snow) return;
+  // Talvi: lumi korkeimpien kuusten latvoissa ja rannan penkalla.
+  ctx.fillStyle = css(sky.snow.cap, painted ? 0.9 : 1);
+  ctx.beginPath();
+  for (const t of treeline()) {
+    if (t.h < SNOW_CAP.minHeight) continue;
+    const top = HORIZON - t.h;
+    const drop = t.h * SNOW_CAP.drop;
+    const w = t.half * SNOW_CAP.width;
+    ctx.moveTo(t.x, top);
+    ctx.lineTo(t.x + w, top + drop);
+    ctx.lineTo(t.x + w * 0.3, top + drop * 0.7);
+    ctx.lineTo(t.x - w * 0.4, top + drop * 1.15);
+    ctx.lineTo(t.x - w, top + drop * 0.85);
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.fillRect(0, HORIZON - 0.9, SCENE_WIDTH, 1.1);
+}
+
+/**
+ * Hanki jään päällä (#140): tasainen lumi, jonka kinosten varjot ovat
+ * lyhyitä kaaria (kauempana tiheässä), ja matalan valon kajo lumella.
+ */
+function paintSnow(ctx: Ctx, sky: SkyLook, snow: SnowTones, painted: boolean): void {
+  const l = sky.light;
+  const depth = SCENE_HEIGHT - HORIZON;
+  if (painted) {
+    const g = ctx.createLinearGradient(0, HORIZON, 0, SCENE_HEIGHT);
+    g.addColorStop(0, css(sky.water[0]));
+    g.addColorStop(1, css(sky.water[1]));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, HORIZON, SCENE_WIDTH, depth);
+    const r = ctx.createLinearGradient(0, HORIZON, 0, SCENE_HEIGHT);
+    r.addColorStop(0, css(sky.glint, l.moon ? 0.16 : 0.34));
+    r.addColorStop(0.8, css(sky.glint, 0));
+    ctx.fillStyle = r;
+    ctx.beginPath();
+    ctx.moveTo(l.x - l.r * 1.6, HORIZON);
+    ctx.lineTo(l.x + l.r * 1.6, HORIZON);
+    ctx.lineTo(l.x + l.r * 3.2, SCENE_HEIGHT);
+    ctx.lineTo(l.x - l.r * 3.2, SCENE_HEIGHT);
+    ctx.fill();
+  } else {
+    ctx.fillStyle = css(sky.water[0]);
+    ctx.fillRect(0, HORIZON, SCENE_WIDTH, depth);
+  }
+  for (let y = HORIZON + 2; y < SCENE_HEIGHT; y += 2.6) {
+    const near = (y - HORIZON) / depth;
+    const len = 5 + near * 16;
+    const row = Math.round(y * 10);
+    ctx.lineWidth = painted ? 0.4 + near * 0.6 : 0.5;
+    ctx.strokeStyle = css(snow.drift, painted ? 0.55 : 1);
+    for (let x = -8; x < SCENE_WIDTH; x += len * 1.5) {
+      if (hash(Math.round(x * 3) + row * 131, 17) > SNOW_DRIFT) continue;
+      const x0 = x + hash(row, Math.round(x) + 5) * len;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      if (painted) ctx.quadraticCurveTo(x0 + len / 2, y - 0.8 - near, x0 + len, y);
+      else ctx.lineTo(x0 + len, y);
+      ctx.stroke();
+    }
+  }
+  if (sky.mist) {
+    const m = ctx.createLinearGradient(0, HORIZON - 6, 0, HORIZON + 10);
+    m.addColorStop(0, css(sky.mist, 0));
+    m.addColorStop(0.4, css(sky.mist, 0.5));
+    m.addColorStop(1, css(sky.mist, 0));
+    ctx.fillStyle = m;
+    ctx.fillRect(0, HORIZON - 6, SCENE_WIDTH, 16);
+  }
 }
 
 function paintWater(ctx: Ctx, sky: SkyLook, painted: boolean): void {

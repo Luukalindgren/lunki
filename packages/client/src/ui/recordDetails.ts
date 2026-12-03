@@ -4,6 +4,7 @@ import {
   FLY_LEADERS,
   FLY_LINES,
   FLY_RODS,
+  ICE_LURES,
   LINES,
   LURES,
   METHODS,
@@ -18,6 +19,7 @@ import {
   type FlyLeaderId,
   type FlyLineId,
   type FlyRodId,
+  type IceLureId,
   type LineId,
   type Method,
   type LureId,
@@ -34,6 +36,7 @@ import {
   flyLineName,
   flyName,
   flyRodName,
+  iceLureName,
   lengthText,
   lineName,
   lureLabel,
@@ -119,6 +122,9 @@ export function recordDetails(r: RecordEntry, spot?: string | null): [string, st
   // Onki (#847): syötti ja kohon syvyys kuten virvelin viehe.
   if (r.bait) rows.push([t('tackle.bait'), known<BaitId>(BAITS, r.bait, poleBaitName)]);
   if (r.floatDepth !== undefined) rows.push([t('tackle.floatDepth'), floatDepthText(r.floatDepth)]);
+  // Pilkki (#140) on talven viehe.
+  if (r.iceLure)
+    rows.push([t('records.lure'), known<IceLureId>(ICE_LURES, r.iceLure, iceLureName)]);
   if (r.lure)
     rows.push([
       t('records.lure'),

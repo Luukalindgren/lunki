@@ -17,6 +17,8 @@ export interface RaceStats {
   castMeters: number;
   /** Heitot maalle tai laiturille. */
   landCasts: number;
+  /** Pilkin laskut avantoon (#140): jäällä ei heitetä, joten ne eivät ole heittoja. */
+  drops: number;
   /** Kala iski vieheeseen. */
   strikes: number;
   /** Kala tarttui. */
@@ -62,6 +64,7 @@ export const emptyRaceStats = (): RaceStats => ({
   longestCast: 0,
   castMeters: 0,
   landCasts: 0,
+  drops: 0,
   strikes: 0,
   hooked: 0,
   missed: 0,
@@ -88,6 +91,7 @@ export const RACE_STAT_COUNTS = [
   'casts',
   'castMeters',
   'landCasts',
+  'drops',
   'strikes',
   'hooked',
   'missed',
@@ -159,6 +163,8 @@ const IDLE_SPEED = 0.3;
  */
 export class RaceStatsCounter {
   stats = emptyRaceStats();
+  /** Kisa on jäällä (#140): pilkin lasku avantoon ei ole heitto. */
+  ice = false;
   private hooked: { species: SpeciesId; weight: number } | null = null;
   private last: { pos: Vec2; time: number } | null = null;
 
@@ -174,7 +180,9 @@ export class RaceStatsCounter {
     hooked: { species: SpeciesId; weight: number } | null,
   ): void {
     const s = this.stats;
-    if (ev.splash || ev.stuck) {
+    if (this.ice) {
+      if (ev.splash) s.drops++;
+    } else if (ev.splash || ev.stuck) {
       const m = distance(from, ev.splash ?? lure);
       s.casts++;
       s.castMeters += m;

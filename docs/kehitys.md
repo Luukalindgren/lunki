@@ -672,6 +672,26 @@ tehdä omaa pelitilaa.
   Bottipelaajat): botti ajaa kelkalla paikalle, kairaa avannon samalla
   napilla kuin pelaaja ja nostelee pilkkiä. Avannot ovat yhteisiä myös
   boteille, ja botti voi pudota jäihin.
+- **Kisan ympärillä talvi näkyy samoissa näkymissä** (#140), ei omissaan:
+  - Punnituskortti (`cardCraft`, `ui/weighCard.ts`): jäällisen kauden kortissa
+    kulkupeli on `'sled'`, jolloin sama muotoluettelo (`figureShapes`) piirtää
+    kalastajan potkukelkan istuimella haalarissa ja karvalakissa, kairan
+    hangessa ja pilkkivavan avannolla, ja tausta on hanki ja luminen metsä
+    (`SkyLook.snow`, `WINTER_SKIES`, `SceneLook.winter`). Kaikki kolme ilmettä
+    piirtävät sen samoista luetteloista kuin kesän kortin.
+  - Värien esikatselu ja nimet (`drawSledPreview`, `SLED_PARTS`): talven
+    kisassa Omat värit näyttää kelkan ja nimeää värit Potkukelkka, Saappaat ja
+    rukkaset sekä Haalari ja karvalakki. Värit ovat samat neljä.
+  - Ennätys kertoo pilkin (`RecordEntry.iceLure`): pilkki ei ole huoneen
+    tilassa, joten palvelin ottaa sen varusteviestistä (`LunkiRoom.iceLures`)
+    ja kirjaa tavaksi pilkin (`recordGear`). Aulan varusterivi näyttää kauden
+    varusteet (`seasonTackle`), oma pilkki lähetetyistä varusteista.
+  - Palkinnot ja tilastot: pilkin lasku avantoon ei ole heitto
+    (`RaceStats.drops`, `RaceStatsCounter.ice`), ja heittoihin perustuvat
+    palkinnot laskevat yritykset (`tries`). Tulossivu sanoo talven sanoin
+    (`ICE_TITLES`, `ICE_DETAILS`: Avantouimari, Ahkerin pilkkijä, Avannon
+    vartija) ja jättää pois rivit, joita jäällä ei ole (`NOT_ON_ICE`). Uusi
+    palkinto tai tilastorivi, joka ei päde jäällä, lisätään näihin.
 - **Jäällä ei ole** venettä, ankkuria, täyttökisaa, lintuja, kalan merkkejä
   eikä siimasotkuja; koodi kysyy tätä `hasIce`-kutsulla tai
   `IceController.active`ista eikä vertaa kautta itse. Vanhan palvelimen
