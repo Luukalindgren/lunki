@@ -138,13 +138,17 @@ export function stepSims(
       // selaimessa: laskennan yli pohjassa pidetty nappi kairaa kisan alkaessa,
       // vaikka palvelimen laskenta päättyisi askeleen selainta myöhemmin.
       const held = !frozen && !!input.main;
+      // Käynnissä oleva kairaus jatkuu, vaikka kalastaja ehti jo laskea pilkin:
+      // viive tai hidas laite pitää selaimen askelia palvelinta edellä, ja oma
+      // avanto on siellä jo valmis. `canDrill` estää vain uuden aloituksen.
+      const ready = !frozen && (!!sim.canDrill || sim.driller.working);
       const out = stepDriller(
         sim.driller,
         sim.tube,
         sim.tube.heading,
         ice.holes,
         (p) => water.isWater(p),
-        { held, pressed: held && !sim.mainHeld, ready: !frozen && !!sim.canDrill },
+        { held, pressed: held && !sim.mainHeld, ready },
         NET_DT,
       );
       sim.mainHeld = held;

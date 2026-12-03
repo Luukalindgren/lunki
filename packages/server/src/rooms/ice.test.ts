@@ -7,6 +7,7 @@ import {
   ICE_CRACK,
   ICE_PROTOCOL,
   JoinRefusal,
+  LureStage,
   LUNKINJARVI,
   PROTOCOL_VERSION,
   ROOM_NAME,
@@ -109,7 +110,13 @@ async function winterRace(settings: Record<string, unknown> = {}) {
 }
 
 /** Pitää ison napin pohjassa (tai irti), kunnes ehto täyttyy: kolme syötettä kerrallaan. */
-async function hold(room: Room, main: boolean, cond: () => boolean, ms = 4000): Promise<void> {
+async function hold(
+  room: Room,
+  main: boolean,
+  cond: () => boolean,
+  ms = 4000,
+  lure: number[] = [0, 0, 0],
+): Promise<void> {
   let seq = (room as unknown as { seq?: number }).seq ?? 0;
   const end = Date.now() + ms;
   while (!cond()) {
@@ -121,7 +128,7 @@ async function hold(room: Room, main: boolean, cond: () => boolean, ms = 4000): 
       sprint: false,
       ...(main && { main }),
     }));
-    room.send(ClientMsg.input, { i: encodeInputs(list), l: [0, 0, 0] });
+    room.send(ClientMsg.input, { i: encodeInputs(list), l: lure });
     (room as unknown as { seq?: number }).seq = seq;
     await new Promise((r) => setTimeout(r, 30));
   }
@@ -202,6 +209,29 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     expect((me(host) as P & { tangledWith: string }).tangledWith).toBe('');
     await guest.leave();
     await host.leave();
+  });
+
+  it('heti laskettu pilkki ei jätä palvelimen kairausta kesken', async () => {
+    // Hitaalla laitteella tai yhteydellä selaimen askeleet ovat palvelinta
+    // edellä: oma avanto on jo valmis ja pilkki vedessä, kun palvelin vielä
+    // kairaa. Nappi on pohjassa kuittaukseen asti, ja avanto valmistuu.
+    const { host, guest, room } = await winterRace();
+    const sim = room.sims.get(host.sessionId)!;
+    sim.tube = createTube(OPEN, 0);
+    const spot = drillSpot(OPEN, 0);
+    await hold(host, true, () => sim.driller!.working);
+    sim.driller!.drill!.progress = 0.8;
+    const inWater = [spot.x, spot.y, LureStage.water, 0];
+    await hold(host, true, () => state(host).holes.length === 1, 4000, inWater);
+    expect(distance(state(host).holes.at(0)!, spot)).toBeLessThan(0.02);
+    // Pilkki vedessä ei silti aloita uutta kairausta toisessa paikassa.
+    sim.tube = createTube({ x: OPEN.x + 5, y: OPEN.y }, 0);
+    await hold(host, false, () => !sim.mainHeld, 4000, inWater);
+    const seq = sim.inputs.lastSeq;
+    await hold(host, true, () => sim.inputs.lastSeq >= seq + 12, 4000, inWater);
+    expect(sim.driller!.drill).toBeNull();
+    await host.leave();
+    await guest.leave();
   });
 
   it('avannosta nostettu kala kirjataan kisaan', async () => {
