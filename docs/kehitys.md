@@ -376,6 +376,17 @@ modernin ilmeen osat `engine/modernHost.ts` ja `src/modern/`.
     palaa valo (`WindowLights` `modern/cottages.ts`:ssä, raja ja osuus
     `WINDOW_LIGHTS`): peli kertoo päivänvalon määrän `scene.userData.daylight`issa,
     ja valaistu lasi on valonlähde (alfa 0), joka ei valaise ympäristöään.
+- **Jää on Modernissa pelin omia osia pehmeinä** (`modern/iceLook.ts`, #140).
+  Peli piirtää avannot ja heikon jään edelleen itse (`ice-holes`, `weak-ice`);
+  Moderni piilottaa pelin pinnan ja piirtää omansa pelin omasta
+  paikkataulukosta (`instanceMatrix`), joten paikat, koot ja määrät ovat pelin.
+  Avanto on pyöreä: tumma vesi, jään vaalea reuna ja sohjo, joka häipyy
+  lumeen. Heikko jää on märkä laikku, joka sulautuu reunaltaan mutta peittää
+  vahvasti vaaran reunaan asti. Pinnat ovat läpikuultavia (`VEIL`) ja
+  valaisemattomia kuten jää itse. Kalastajan silmin vapaa pitää rukkanen
+  (`Gear`, `mittenShape`): peli kertoo värin `pov-reel`in `userData.glove`ssa
+  (`PovRod.setGlove`, pelaajan räpylöiden väri). Uusi jään merkki nimeää
+  osansa ja saa muotonsa `IceLook`iin.
 - **Sivun latausnäkymä on Modernissa samaa lautaseinää** (`modern/boot.css`,
   `modern/bootArt.ts`): kun tallennettu ilme on Moderni, sivun alun koodi
   antaa latausnäkymälle luokan `boot-modern` jo ennen pelin koodia, ja
@@ -637,7 +648,9 @@ tehdä omaa pelitilaa.
   on avannon kohdalta, avanto keskellä. Avut ovat tasoittain
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,
   normaalilla vain pilkistä kiinnostuneet ja realistisella pohja ja pilkki.
-  Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`).
+  Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`). Pilkin
+  merkki pysyy avannolla myös väsytyksessä: kala riuhtoo jään alla
+  näkymättömissä.
 - **Moninpelissä jään säännöt ratkaisee palvelin samalla koodilla**
   (protokolla 20, `ICE_PROTOCOL`, [moninpeli.md](moninpeli.md)). Kairaus on
   jaettu tilakone `stepDriller` (`fishing/ice.ts`), jota ajavat selain

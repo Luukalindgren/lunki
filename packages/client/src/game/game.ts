@@ -391,6 +391,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         o.visible = false;
       this.scene.add(this.iceHoles.group);
       setSledFigure(this.tubeMesh, true, this.appearance);
+      this.povRod.setGlove(this.appearance.fins);
       this.fishingView.ice = true;
     }
     this.ashoreFigure = new AshoreFigure(this.appearance);
@@ -1150,6 +1151,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     const tube = this.povTube;
     if (this.followedLook !== o.id) {
       tube.setAppearance(o.appearance);
+      if (this.ice.active) this.povRod.setGlove(o.appearance.fins);
       this.followedLook = o.id;
     }
     // Kelkalla seurattavan kelkka ja kaira ovat muiden piirroksen hahmossa.

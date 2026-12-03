@@ -277,7 +277,8 @@ export class FishingView {
       if (pole && !s.landing) this.updateFloat(s, height, shownTip);
       else if (!s.landing)
         this.marker.update({
-          at: s.lure,
+          // Jäällä (#140) merkki pysyy avannolla: kala riuhtoo jään alla näkymättömissä.
+          at: (this.ice && ctx.hole) || s.lure,
           height,
           color: lureLook({
             depth,

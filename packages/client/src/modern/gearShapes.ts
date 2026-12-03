@@ -125,13 +125,18 @@ const HAND = -0.085;
  * istukka ja etukahva lieriöinä sekä nyrkki takakahvalla (peukalo päällä,
  * sormet vasemmalla puolella). Värit ovat kärjissä.
  */
-export function gripShape(): THREE.BufferGeometry {
+export function gripShape(hand = true): THREE.BufferGeometry {
   const r = GRIP.radius;
-  return mergeParts([
+  const handle = [
     along(GRIP.butt - 0.018, GRIP.butt, r * 1.2, r * 1.2, ROD_COLOR.corkShade),
     along(GRIP.butt, -GRIP.seat, r, r, ROD_COLOR.cork),
     along(-GRIP.seat, GRIP.seat, r * 1.08, r * 1.08, ROD_COLOR.seat),
     along(GRIP.seat, GRIP.fore, r, r * 0.6, ROD_COLOR.cork),
+  ];
+  // Talvella (#140) kahvaa pitää rukkanen (`mittenShape`), ja kahva on yksin.
+  if (!hand) return mergeParts(handle);
+  return mergeParts([
+    ...handle,
     // Kämmen ja rystyset kahvan oikealla puolella ja alla.
     lump([HAND - 0.004, -0.006, 0.014], [0.048, 0.033, 0.035], SKIN),
     // Peukalo kahvan päällä eteenpäin.
@@ -140,6 +145,20 @@ export function gripShape(): THREE.BufferGeometry {
     ...[-0.036, -0.013, 0.013, 0.036].map((x) =>
       lump([HAND + x, -0.008, -0.026], [0.0115, 0.022, 0.014], SKIN),
     ),
+  ]);
+}
+
+/**
+ * Rukkanen kahvalla (#140) samassa kohdassa kuin paljas nyrkki: paksu kämmen,
+ * sormet yhtenä pussina kahvan ympäri, peukalo päällä ja leveä varsi ranteessa.
+ * Väri tulee pinnasta (pelaajan räpylöiden väri), ja varsi on sitä tummempi.
+ */
+export function mittenShape(): THREE.BufferGeometry {
+  return mergeParts([
+    lump([HAND - 0.002, -0.006, 0.01], [0.056, 0.04, 0.044], 0xffffff),
+    lump([HAND, -0.008, -0.022], [0.052, 0.03, 0.024], 0xffffff),
+    lump([HAND + 0.024, 0.028, -0.002], [0.036, 0.015, 0.016], 0xffffff),
+    lump([HAND - 0.05, -0.018, 0.026], [0.03, 0.036, 0.038], 0xb4b4b4),
   ]);
 }
 

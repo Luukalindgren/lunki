@@ -130,4 +130,40 @@ describe('kalastajan varusteiden modernit osat (#650)', () => {
     gear.dispose();
     expect(added(rod)).toHaveLength(0);
   });
+
+  it('talvella kahvaa pitää rukkanen pelin kertomassa värissä (#140)', () => {
+    const scene = new THREE.Scene();
+    const rod = new THREE.Group();
+    const reel = new THREE.Group();
+    reel.name = 'pov-reel';
+    rod.add(reel);
+    scene.add(rod);
+
+    const gear = new Gear(scene, renderer);
+    gear.update(camera);
+    const [grip, , mitten] = added(rod) as THREE.Mesh[];
+    const bare = grip!.geometry;
+    // Avovedessä käsi on paljas ja rukkanen piilossa.
+    expect(mitten!.visible).toBe(false);
+
+    reel.userData.glove = 0x2a5c8a;
+    reel.position.set(0.2, 0.5, -0.4);
+    gear.update(camera);
+    expect(mitten!.visible).toBe(true);
+    expect((mitten!.material as THREE.MeshLambertMaterial).color.getHex()).toBe(0x2a5c8a);
+    expect(mitten!.position.toArray()).toEqual([0.2, 0.5, -0.4]);
+    // Kahva jää, nyrkki vaihtuu rukkaseen: kahvan muodossa on vähemmän kärkiä.
+    expect(grip!.geometry).not.toBe(bare);
+    expect(grip!.geometry.getAttribute('position').count).toBeLessThan(
+      bare.getAttribute('position').count,
+    );
+
+    reel.userData.glove = null;
+    gear.update(camera);
+    expect(mitten!.visible).toBe(false);
+    expect(grip!.geometry).toBe(bare);
+
+    gear.dispose();
+    expect(added(rod)).toHaveLength(0);
+  });
 });
