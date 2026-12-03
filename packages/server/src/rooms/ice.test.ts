@@ -61,6 +61,7 @@ interface P {
   heading: number;
   stamina: number;
   drill: number;
+  lureStage: number;
   boat: number;
   capsizedUntil: number;
   outUntil: number;
@@ -397,19 +398,23 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
     await host.leave();
   });
 
-  it('jäällä ei ole veneitä eikä botteja', async () => {
-    const host = await sdk().create(ROOM_NAME, { ...opts('A'), maxPlayers: 4 });
+  it('jäällä ei ole veneitä, ja botit kairaavat ja pilkkivät', async () => {
+    const host = await sdk().create(ROOM_NAME, {
+      ...opts('A'),
+      maxPlayers: 4,
+      testTiming: { countdown: 0.1, duration: 120 },
+    });
     const guest = await sdk().joinById(host.roomId, opts('B'));
     await until(() => entries(host).length === 2);
     const bots = () => entries(host).filter(([id]) => isBotId(id));
-    host.send(ClientMsg.settings, { bots: 'fill' });
+    host.send(ClientMsg.settings, { bots: 'fill', weather: 'calm' });
     await until(() => bots().length === 2);
-    // Venekunta kesällä: talvi purkaa sen ja vie botit.
+    // Venekunta kesällä: talvi purkaa sen, botit jäävät.
     host.send(ClientMsg.boat, 0);
     await until(() => me(host).boat === 1);
     host.send(ClientMsg.settings, { season: 'winter' });
     await until(() => state(host).settings.season === 'winter');
-    await until(() => bots().length === 0);
+    expect(bots()).toHaveLength(2);
     expect(me(host).boat).toBe(0);
     // Veneeseen ei pääse talvella.
     host.send(ClientMsg.boat, 0);
@@ -418,10 +423,24 @@ describe('talvi ja pilkki huoneessa (#140)', () => {
       () => (state(host).settings as unknown as { durationMinutes: number }).durationMinutes === 30,
     );
     expect(me(host).boat).toBe(0);
-    // Kesä tuo botit takaisin.
-    host.send(ClientMsg.settings, { season: 'summer' });
-    await until(() => bots().length === 2);
+
+    // Kisassa botilla on kelkka, se kairaa avannon ison napin syötteellä kuten
+    // pelaaja, ja avanto on kaikkien: sitten pilkki avantoon.
+    guest.send(ClientMsg.ready, true);
+    await until(() => entries(host).every(([, p]) => p.name === 'A' || p.ready));
+    host.send(ClientMsg.start);
+    await until(() => state(host).phase === 'playing');
+    const room = inner(host);
+    expect(craftOf(room.sims.get(bots()[0]![0])!)).toBe(SLED_CRAFT);
+    await until(() => bots().some(([, p]) => p.drill > 1), 15_000);
+    await until(() => state(guest).holes.length > 0, 20_000);
+    await until(() => bots().some(([, p]) => p.lureStage === LureStage.water), 20_000);
+    // Pilkki on avannossa botin edessä.
+    const [jigging] = bots().find(([, p]) => p.lureStage === LureStage.water)!;
+    const at = room.sims.get(jigging)!.tube;
+    const spot = drillSpot(at.pos, at.heading);
+    expect(room.iceHoles.some((h) => distance(h, spot) <= ICE.holeReach)).toBe(true);
     await guest.leave();
     await host.leave();
-  });
+  }, 60_000);
 });

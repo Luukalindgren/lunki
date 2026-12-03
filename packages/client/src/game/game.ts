@@ -3,6 +3,7 @@ import {
   drillSpot,
   holeInReach,
   type Crack,
+  type WeakSpot,
   breakingStrength,
   isFly,
   isPole,
@@ -420,8 +421,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       link.world.enableAnchor((p) => this.bottom.depthAt(p));
     }
     const bots = settings.soloBots ?? 0;
-    // Botit eivät vielä osaa pilkkiä (#140): talvella yksinpeli on ilman niitä.
-    if (!link && stage && isSoloBotCount(bots) && bots > 0 && !this.ice.active) {
+    if (!link && stage && isSoloBotCount(bots) && bots > 0) {
       this.soloBots = new SoloBots(
         this,
         bots,
@@ -644,6 +644,11 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
   /** Jonkun muun alta petti jää: aukko näkyviin ja loiskahdus suunnastaan. */
   onRemoteIceFall(hole: Vec2): void {
     this.weather.onRemoteIceFall(hole);
+  }
+
+  /** Jään vaarat yksinpelin boteille (#140): heikko jää ja paukahtaneet railot. */
+  get iceHazards(): { weakIce: readonly WeakSpot[]; cracks: readonly Crack[] } {
+    return this.weather;
   }
 
   /** Moninpelissä avannot ovat palvelimen ja kaikkien yhteisiä (#140). */

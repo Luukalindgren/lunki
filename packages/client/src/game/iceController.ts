@@ -109,6 +109,11 @@ export class IceController {
     return this.driller.stopping;
   }
 
+  /** Toinen kalastaja (yksinpelin botti) kairasi avannon kisan listaan: piirto päivittyy. */
+  holesChanged(): void {
+    this.version++;
+  }
+
   /**
    * Oma avanto odottaa palvelimen kuittausta (moninpeli): iso nappi pidetään
    * palvelimelle pohjassa, jotta sen kairaus ehtii valmiiksi, vaikka se olisi

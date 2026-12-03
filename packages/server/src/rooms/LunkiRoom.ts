@@ -763,7 +763,6 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         seasonOf(this.state.settings),
       );
       this.fishGens.clear();
-      this.createBots();
       const level = this.state.settings.weather;
       this.weather = planWeather(
         this.state.seed,
@@ -791,6 +790,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         this.state.seed,
         this.durationOverride ?? this.state.settings.durationMinutes * 60,
       );
+      // Botit vasta nyt: jäällä ne tarvitsevat heikon jään kohdat.
+      this.createBots();
       this.spouts = planWaterspouts(
         this.weather,
         this.state.seed,
@@ -1914,11 +1915,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
   private syncBots() {
     const st = this.state;
     if (st.phase !== 'lobby') return;
-    // Botit eivät vielä osaa pilkkiä (#140): jäällä paikat jäävät tyhjiksi.
     const want =
-      st.settings.bots === 'fill' && !this.onIce
-        ? Math.max(0, st.settings.maxPlayers - this.anglerCount())
-        : 0;
+      st.settings.bots === 'fill' ? Math.max(0, st.settings.maxPlayers - this.anglerCount()) : 0;
     const ids = [...st.players.keys()].filter(isBotId).sort((a, b) => botIndex(a) - botIndex(b));
     while (ids.length > want) this.removeBot(ids.pop()!);
     for (let i = 0; ids.length < want; i++) {
@@ -1989,6 +1987,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
           water,
           bottom: lakeBottom(),
           pop: structuredClone(this.stock),
+          // Jäällä (#140) botti kulkee kelkalla, kairaa ja pilkkii.
+          ...(this.onIce && { ice: true, weakIce: this.weakIce }),
         }),
         seq: 0,
         input: FROZEN,
@@ -2012,6 +2012,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     if (this.bots.size === 0) return;
     const st = this.state;
     const tick = Math.round(st.clock / NET_DT);
+    const onIce = this.onIce;
     let cond: FishConditions | null = null;
     for (const [id, b] of this.bots) {
       const sim = this.sims.get(id);
@@ -2029,12 +2030,18 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         const out = b.angler.step(
           {
             tube: sim.tube,
-            canFish: !this.timedOut(id),
+            // Jäihin pudonnut kömpii ensin ylös.
+            canFish: !this.timedOut(id) && !(onIce && this.capsized(id)),
             tangled: p.tangledWith !== '',
             thunder: weather?.sky === 'thunder',
             others,
             ...(wind && { wind }),
             cond,
+            ...(onIce && {
+              hole: holeInReach(this.iceHoles, sim.tube.pos, sim.tube.heading),
+              holes: this.iceHoles,
+              cracks: this.cracks.filter((c) => c.until > st.clock),
+            }),
           },
           NET_DT * 2,
         );
@@ -2057,6 +2064,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       p.lureY = a.lure.y;
     }
     sim.rodInHand = rodInHand(stage, a.reeling);
+    // Jäällä kairataan vain pilkki kädessä, kuten pelaajan viestistä (`ClientMsg.input`).
+    sim.canDrill = stage === LureStage.none && !this.timedOut(id) && !this.capsized(id);
     this.reeling.set(id, a.reeling);
     if (ev.splash) sim.splashed = true;
     const f = a.fishing;
