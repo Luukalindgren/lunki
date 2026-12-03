@@ -38,6 +38,21 @@ describe('nostonäkymä', () => {
     view.dispose();
   });
 
+  it('avannolla kalan pää nousee avannosta pystyssä (#140)', () => {
+    const view = new LandingView();
+    view.pov = true;
+    const fish = { species: 'perch', weight: 0.3, pos: { x: 3, y: 1 }, heading: 0.8 } as Fish;
+    const hole = { x: 0.9, y: 0 };
+    view.update(fish, false, tip, tube, 0, hole);
+    const sprite = spriteOf(view);
+    expect((sprite.userData.fish as LandedFishPose).hang).toBe(1);
+    // Kala on avannon kohdalla, ja suurin osa siitä on jään alla.
+    expect(sprite.position.x).toBeCloseTo(0.9, 6);
+    expect(sprite.position.y).toBeGreaterThan(0);
+    expect(sprite.position.y).toBeLessThan(landedLength('perch', 0.3) / 2);
+    view.dispose();
+  });
+
   it('haavissa kala on poikittain kalastajan edessä (#773)', () => {
     for (const pov of [true, false]) {
       const view = new LandingView();

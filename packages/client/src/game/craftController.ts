@@ -1,7 +1,9 @@
 import { lakeLevel, type ViewMode } from './chaseCamera';
 import {
   BoatSeat,
-  CRAFTS,
+  craftFor,
+  hasIce,
+  type Season,
   LaunchStage,
   isAshore,
   type BoatLaunch,
@@ -73,6 +75,11 @@ export function readTubeInput(c: Controls, ashore = false, look = false): TubeIn
 
 /** Mitä kulkupeli tarvitsee pelistä. */
 export interface CraftHost {
+  /**
+   * Jäällä (#140) kairan nappi pitää kelkan paikallaan: `brake` jarruttaa
+   * liikkeestä avannon paikalle, `still` on kairaus käynnissä.
+   */
+  readonly iceHold: 'brake' | 'still' | null;
   readonly hud: Hud;
   readonly sounds: Sounds;
   readonly controls: Controls;
@@ -83,6 +90,8 @@ export interface CraftHost {
   readonly fishingView: FishingView;
   readonly spectating: boolean;
   readonly viewMode: ViewMode;
+  /** Kisan kausi: jäällä kulkupeli on potkukelkka (#140). */
+  readonly season: Season;
   tube: TubeState;
   prevTube: TubeState;
   /** Renkaaseen vaikuttava tuuli (sää ja trombin imu). */
@@ -141,8 +150,14 @@ export class CraftController {
 
   constructor(private readonly host: CraftHost) {}
 
+  /** Kisa käydään jäällä potkukelkalla (#140): venettä, ankkuria ja rantautumista ei ole. */
+  get onIce(): boolean {
+    return hasIce(this.host.season);
+  }
+
   /** Oma kalastaja istuu veneessä (#263): moninpelissä aulan valinta, yksinpelissä oma. */
   get inBoat(): boolean {
+    if (this.onIce) return false;
     const w = this.host.netWorld;
     return w ? w.boat > 0 : this.soloCraft === 'boat';
   }
@@ -234,12 +249,16 @@ export class CraftController {
     // Pikavalikon ollessa pohjassa oikea tatti osoittaa sen lohkoa eikä käännä.
     const look =
       lakeLevel(host.viewMode) && !c.isDown('lure') && !c.isDown('method') && !c.isDown('emote');
-    const read = frozen || capsized ? still : readTubeInput(c, wasAshore, look);
+    const hold = host.iceHold;
+    const read = frozen || capsized || hold === 'still' ? still : readTubeInput(c, wasAshore, look);
     // Peliohjaimen kääntymisen herkkyys (#594).
-    const raw =
+    const turned =
       controlMode() === 'pad'
         ? { ...read, turn: this.turnPulse.step(read.turn, padSettings().turn) }
         : read;
+    // Kelkalla kalastaja katsoo menosuuntaan: {forward} potkii eteen ja {back} jarruttaa.
+    const onIce = this.onIce;
+    const raw = onIce ? { ...turned, kick: hold === 'brake' ? -1 : -turned.kick } : turned;
     const rodStage = host.fishing.stage;
     const rodInHand =
       rodStage === 'charging' ||
@@ -251,7 +270,7 @@ export class CraftController {
     const wasRowing = this.seat.rowing;
     const move = this.rower && !wasAshore ? this.seat.step(raw, rodInHand, oars, dt) : raw;
     // Ankkuri (#355): renkaalla ja veneen soutajalla, ei kyydissä eikä vanhalla palvelimella.
-    let anchor = c.wasPressed('anchor') && !frozen && !capsized && !host.spectating;
+    let anchor = !onIce && c.wasPressed('anchor') && !frozen && !capsized && !host.spectating;
     const net = host.netWorld;
     const refused =
       !anchor || !net
@@ -295,16 +314,16 @@ export class CraftController {
         this.rower ? this.seat.look : 0,
       );
     } else {
-      const craft = this.inBoat ? CRAFTS.boat : CRAFTS.tube;
       host.tube = stepPlayerTube(
         host.tube,
         step,
         host.water,
         dt,
         host.tubeWind,
-        craft,
-        (p) => host.bottom.depthAt(p),
-        !this.inBoat && f.stage === 'idle',
+        craftFor(this.soloCraft, host.season),
+        // Jäällä ei ankkuroida eikä nousta maihin.
+        onIce ? undefined : (p) => host.bottom.depthAt(p),
+        !onIce && !this.inBoat && f.stage === 'idle',
       );
       this.rowHint = this.inBoat && raw.kick !== 0 && move.kick === 0 ? t('game.rowFishing') : null;
     }
@@ -371,6 +390,7 @@ export class CraftController {
     }
     // Selkä rantaa vasten, mutta viehe ulkona: kerrotaan, miksi maihin ei nousta.
     const touching =
+      !this.onIce &&
       lureOut &&
       input.kick > 0 &&
       (host.water.closestShorePoint(host.tube.pos, TUBE_RADIUS + SHORE.landReach) ?? null) !== null;
@@ -449,7 +469,9 @@ export class CraftController {
     const strokes = Math.floor(this.host.tube.kickPhase * 2);
     if (strokes !== this.strokes) {
       this.strokes = strokes;
-      this.host.sounds.play('paddle');
+      // Kelkalla potku rahisee jäällä kerran kierroksessa.
+      if (!this.onIce) this.host.sounds.play('paddle');
+      else if (strokes === 1) this.host.sounds.play('sledKick');
     }
   }
 

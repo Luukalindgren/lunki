@@ -6,10 +6,12 @@ import {
   STAMINA,
   breakingStrength,
   chargePower,
+  distance,
   formatTime,
   holdForce,
   isAshore,
   isFly,
+  isIce,
   isPole,
   POLE,
   isUntimed,
@@ -19,6 +21,7 @@ import {
   timeLeft,
   type CompetitionSettings,
   type CompetitionState,
+  type Fish,
   type FishPopulation,
   type FishingState,
   type LakeBottom,
@@ -65,6 +68,8 @@ export interface HudHost {
   readonly facing: number;
   readonly viewMode: ViewMode;
   readonly inBoat: boolean;
+  /** Kisa käydään jäällä potkukelkalla ja pilkillä (#140). */
+  readonly onIce: boolean;
   readonly rower: boolean;
   /** Soutaja on airoissa (muuten vapa kädessä, #639). */
   readonly rowing: boolean;
@@ -98,6 +103,11 @@ export interface HudStep {
  */
 /** Perho näin kauan vedessä ilman tärppiä (s): tilanneohje nostosta (#638). */
 const FLY_WATER_HINT = 12;
+/**
+ * Avannon näyttö (#140): poikkileikkauksen puolikas (m) ja kuinka läheltä
+ * avantoa (m) helpolla näkyvät kalat, jotka eivät ole vielä huomanneet pilkkiä.
+ */
+const HOLE_VIEW = { half: 5, near: 3 } as const;
 
 export class HudPresenter {
   private raceHudTimer = 0;
@@ -186,27 +196,41 @@ export class HudPresenter {
       method: f.tackle.method,
       pov: lakeLevel(host.viewMode),
       chase: host.viewMode === 'chase',
-      seat: !host.inBoat ? 'tube' : !host.rower ? 'passenger' : host.rowing ? 'rower' : 'rowerRod',
+      seat: host.onIce
+        ? 'sled'
+        : !host.inBoat
+          ? 'tube'
+          : !host.rower
+            ? 'passenger'
+            : host.rowing
+              ? 'rower'
+              : 'rowerRod',
       crew: host.crewSeats,
       simple,
       ashore,
     });
     const tangle = s.tangle;
     // Opastus seuraa pelaajaa joka askeleella, vaikka tärkeämpi ohje on näkyvissä.
-    const guide = host.guide.update(dt, {
-      fishing: f,
-      fly: isFly(f.tackle),
-      pole: isPole(f.tackle),
-      pos: tube.pos,
-      seat: !host.inBoat ? 'tube' : host.rower ? 'rower' : 'passenger',
-    });
+    // Jäällä (#140) avovesikalastuksen opastus ei päde: kairauksen ja pilkin
+    // laskun ohje tulee jään tilanneohjeesta (`IceController.hint`).
+    const guide = host.onIce
+      ? null
+      : host.guide.update(dt, {
+          fishing: f,
+          fly: isFly(f.tackle),
+          pole: isPole(f.tackle),
+          pos: tube.pos,
+          seat: !host.inBoat ? 'tube' : host.rower ? 'rower' : 'passenger',
+        });
     // Tilanneohje: mitä nyt pitää tehdä. Yksi kerrallaan, tärkein ensin.
     const situation = tangle
       ? `${t('game.tangleStatus', { name: tangle.with, pct: Math.round(tangle.progress * 100) })}\n${controlText('help.tangle')}`
       : f.landing
         ? f.landing.lunge > 0
           ? t('game.lunge')
-          : controlText(f.landing.net ? 'game.landNet' : 'game.landHand')
+          : controlText(
+              isIce(f.tackle) ? 'game.landIce' : f.landing.net ? 'game.landNet' : 'game.landHand',
+            )
         : f.onLand && f.stage === 'water'
           ? controlText('game.stuckOnLand')
           : cast
@@ -233,20 +257,29 @@ export class HudPresenter {
         structure: host.bottom.structureAt(tube.pos),
       }),
     );
+    // Pilkillä (#140) sama näyttö on avannon poikkileikkaus: avanto keskellä,
+    // pohja kummallekin puolelle katseen suunnassa.
+    const jig = isIce(f.tackle);
+    const face = { x: Math.cos(host.facing), y: Math.sin(host.facing) };
     hud.lureSonar.update(dt, f.stage === 'water' && !f.onLand, () => ({
-      tip: tackleTip(f.tackle, tube.pos, host.facing),
+      tip: jig
+        ? { x: f.lure.x - face.x * HOLE_VIEW.half, y: f.lure.y - face.y * HOLE_VIEW.half }
+        : tackleTip(f.tackle, tube.pos, host.facing),
       lure: f.lure,
       depth: f.depth,
       depthAt: (p) => host.bottom.depthAt(p),
       isWater: (p) => host.water.isWater(p),
       structureAt: (p) => host.bottom.structureAt(p),
       bottomTypeAt: (p) => host.bottom.bottomTypeAt(p),
-      fish: host.fish.fish.filter(
-        (x) => x.mode === 'follow' || x.mode === 'struck' || x.id === f.hookedId,
-      ),
+      fish: jig
+        ? this.holeFish(f)
+        : host.fish.fish.filter(
+            (x) => x.mode === 'follow' || x.mode === 'struck' || x.id === f.hookedId,
+          ),
       bite: f.struckId !== null,
       biteAction: biteAction(f),
       bait: isPole(f.tackle),
+      jig,
       hooked: f.hookedId !== null,
       snag: f.snag !== null,
       fouled: f.fouled,
@@ -256,31 +289,53 @@ export class HudPresenter {
     // lippa, siimaa ja jarrua ei tarvitse seurata, ja pohjan syvyys näkyy luotaimessa.
     // Täydellä vieheen ja pohjan syvyys ovat paneelissa vain, kun vieheluotain
     // ei näytä niitä (#786): sama tieto ei toistu kahdessa paikassa.
+    const ice = jig;
     if (simple) hud.setStatus([]);
     else
       hud.setStatus([
         describeTackle(f.tackle),
-        t('game.line', { m: decimal(f.lineLength, 1) }),
+        // Pilkillä siiman pituus on säädetty syvyys, johon pilkki vajoaa.
+        t(ice ? 'game.jigLine' : 'game.line', { m: decimal(f.lineLength, 1) }),
         // Ongella (#570) ei ole kelaa eikä jarrua.
         ...(isPole(f.tackle)
           ? []
-          : [
-              isFly(f.tackle) && !f.onReel
-                ? t('game.flyHand', { m: decimal(f.slack, 1) })
-                : t('game.drag', {
-                    kg: decimal(f.drag, 2),
-                    gear: f.gear === REEL.fastGear ? t('game.fastGear') : f.gear + 1,
-                  }),
-            ]),
+          : ice
+            ? [t('game.iceDrag', { kg: decimal(f.drag, 2) })]
+            : [
+                isFly(f.tackle) && !f.onReel
+                  ? t('game.flyHand', { m: decimal(f.slack, 1) })
+                  : t('game.drag', {
+                      kg: decimal(f.drag, 2),
+                      gear: f.gear === REEL.fastGear ? t('game.fastGear') : f.gear + 1,
+                    }),
+              ]),
         ...(hud.lureSonar.showing
           ? []
           : [
-              t(isPole(f.tackle) ? 'game.baitDepth' : 'game.lureDepth', {
+              t(isPole(f.tackle) ? 'game.baitDepth' : ice ? 'game.jigDepth' : 'game.lureDepth', {
                 m: decimal(f.stage === 'water' && !f.onLand ? f.depth : 0, 1),
               }),
               t('game.bottom', { m: decimal(host.bottom.depthAt(lureOut ? f.lure : tube.pos), 1) }),
             ]),
       ]);
+  }
+
+  /**
+   * Avannon näytön kalat tasoittain (#140): helpolla kaikki avannon lähellä
+   * olevat, normaalilla vain pilkistä kiinnostuneet ja kiinni oleva,
+   * realistisella ei kaloja (pohja ja pilkki riittävät oikeallekin pilkkijälle).
+   */
+  private holeFish(f: FishingState): Fish[] {
+    const { fish, settings } = this.host;
+    if (settings.difficulty === 'realistic') return [];
+    const all = settings.difficulty === 'easy';
+    return fish.fish.filter(
+      (x) =>
+        x.mode === 'follow' ||
+        x.mode === 'struck' ||
+        x.id === f.hookedId ||
+        (all && distance(x.pos, f.lure) < HOLE_VIEW.near),
+    );
   }
 
   /**
@@ -457,6 +512,7 @@ export class HudPresenter {
 export function biteAction(f: FishingState): BiteAction | undefined {
   if (f.struckId === null) return undefined;
   if (isPole(f.tackle)) return f.bite?.phase === 'run' ? 'lift' : 'wait';
-  if (f.strikeBig) return 'twitch';
+  // Pilkillä (#140) vastaisku on aina nykäisy.
+  if (f.strikeBig || isIce(f.tackle)) return 'twitch';
   return isFly(f.tackle) && !f.onReel ? 'strip' : 'reel';
 }

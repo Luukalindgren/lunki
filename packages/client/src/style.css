@@ -1915,8 +1915,10 @@ textarea,
   display: none;
 }
 
+/* Leveämmällä fontilla (Moderni) nimi ja prosentti pysyvät yhdellä rivillä. */
 .hud-bar {
-  width: calc(var(--u) * 34);
+  min-width: calc(var(--u) * 34);
+  white-space: nowrap;
   font-size: calc(var(--u) * 7);
   color: var(--c-text-soft);
 }
@@ -2732,6 +2734,12 @@ textarea,
 .hud.spectator .hud-tension,
 .hud.spectator .hud-power,
 .hud.spectator .hud-gauges {
+  display: none;
+}
+
+/* Jäällä (#140) ei ankkuroida, ja kalastustapa on aina pilkki. */
+.touch-controls.on-ice .touch-anchor,
+.touch-controls.on-ice .touch-method {
   display: none;
 }
 

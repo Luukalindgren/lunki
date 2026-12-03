@@ -71,6 +71,8 @@ export interface LureSonarFrame {
   biteAction?: BiteAction;
   /** Ongella (#570) vieheen paikalla on syötti (#799). */
   bait?: boolean;
+  /** Pilkillä (#140) vieheen paikalla on pilkki avannon alla. */
+  jig?: boolean;
   /** Kala on kiinni. */
   hooked: boolean;
   /** Viehe on tarttunut pohjaan. */
@@ -217,7 +219,8 @@ export class LureSonarDisplay {
       !frame.bite &&
         !frame.snag &&
         !frame.hooked &&
-        (frame.fouled === true || bottom - frame.depth < NEAR_BOTTOM),
+        // Pilkki lepää pohjan tuntumassa eikä tartu siihen.
+        (frame.fouled === true || (!frame.jig && bottom - frame.depth < NEAR_BOTTOM)),
     );
   }
 
@@ -416,10 +419,13 @@ function labelFor(frame: LureSonarFrame, bottom: number, blink: number): string 
   }
   if (frame.snag) return t('lureSonar.snag');
   if (frame.fouled) return t('lureSonar.fouled');
-  return t(frame.bait ? 'lureSonar.baitDepth' : 'lureSonar.depth', {
-    lure: decimal(frame.depth, 1),
-    bottom: decimal(bottom, 1),
-  });
+  return t(
+    frame.bait ? 'lureSonar.baitDepth' : frame.jig ? 'lureSonar.jigDepth' : 'lureSonar.depth',
+    {
+      lure: decimal(frame.depth, 1),
+      bottom: decimal(bottom, 1),
+    },
+  );
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;

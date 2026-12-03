@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LakeMap, Season, Vec2 } from '@lunki/shared';
+import { hasIce, type LakeMap, type Season, type Vec2 } from '@lunki/shared';
 import { LOOK_UNIFORMS } from '../engine/look';
 import { DEPTH_PIXEL, DEPTH_SHADE_GLSL, DEPTH_TEX_RANGE } from './depthShade';
 import { SEASON_COLORS } from './seasonColors';
@@ -20,6 +20,7 @@ export function createLakeMesh(
   season: Season = 'summer',
 ): THREE.Group {
   const colors = SEASON_COLORS[season];
+  waves.uIce.value = hasIce(season) ? 1 : 0;
   const group = new THREE.Group();
   group.name = 'lake';
 
@@ -171,6 +172,8 @@ export function createWaterWaves() {
     uDepthBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
     /** 1 = pohjan sävy piirretään vesishaderissa (ks. createBottomMesh). */
     uBottomShadeOn: { value: 0 },
+    /** Talvi (#140): 1 = järvi on jäässä ja lumen peitossa. */
+    uIce: { value: 0 },
     /** Ilme (#674): syvyyssävyt ja kimalluksen rivit sisäisen pikselin mukaan. */
     ...LOOK_UNIFORMS,
   };
@@ -218,6 +221,7 @@ uniform float uLookDetail;
 uniform vec2 uDrift;
 uniform float uPov;
 uniform float uSheen;
+uniform float uIce;
 uniform vec3 uSkyTint;
 #ifdef SWELL_PATCH
 varying float vSwell;
@@ -433,6 +437,25 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t) 
         modernRipple = smoothstep(0.85, 1.3, ripple) * rippleFar;
         waterTrough = 0.0;
       }
+      if (uIce > 0.5) {
+        // Lumen peittämä jää: tuulen pieksemiä kinoksia ja paljaan jään laikkuja.
+        vec2 ixy = waterXY;
+        vec2 ipx = max(fwidth(ixy), vec2(1e-4));
+        float iPix = max(ipx.x, ipx.y);
+        float bare = smoothstep(0.62, 0.7, waterNoise(ixy / 23.0 + 9.7) * 0.7 + waterNoise(ixy / 7.0) * 0.3);
+        float drift = waterNoise(vec2(dot(ixy, uWaveDir) / 9.0, dot(ixy, crestDir) / 2.2));
+        vec3 snow = mix(vec3(0.80, 0.86, 0.93), vec3(0.93, 0.96, 1.0), smoothstep(0.35, 0.65, drift));
+        float thinI = 1.0 - smoothstep(0.3, 0.7, iPix);
+        float it = clamp(iPix * 0.6, 0.05, 0.6);
+        vec2 s1 = waterDash(ixy, 3.4, 5.0, 0.5 * thinI, uWaveDir, it);
+        snow = mix(snow, vec3(0.62, 0.72, 0.86), s1.x * 0.8);
+        vec3 ice = mix(vec3(0.34, 0.47, 0.60), vec3(0.42, 0.56, 0.68), waterNoise(ixy * 0.8));
+        vec2 c1 = waterDash(ixy + 3.0, 2.1, 77.0, 0.3 * thinI, vec2(0.6, 0.8), it * 0.6);
+        ice = mix(ice, vec3(0.78, 0.86, 0.92), c1.x);
+        sampledDiffuseColor.rgb = mix(snow, ice, bare * 0.9);
+        waterFoam = 0.0;
+        waterTrough = 0.0;
+      }
       diffuseColor *= sampledDiffuseColor;`,
     );
     // Vaahto on valkoista myös varjossa ja pilvisellä säällä.
@@ -445,6 +468,7 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t) 
       // sävy osuisivat paletissa vihreään, ja vesi näyttäisi maalta.
       // Kalastajan silmin pohjaa näkee vain lähelle: kauempana pinta heijastaa
       // taivaanrantaa, ja sävy vaalenee horisonttia kohti.
+      vec3 iceLit = outgoingLight;
       vec3 toEyeW = cameraPosition - vGlitterPos;
       float povNear = uPov > 0.5 ? ${POV_NEAR_GLSL('toEyeW.xz')} : 1.0;
       if (uBottomShadeOn > 0.5) {
@@ -527,6 +551,15 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t) 
           float lit = step(abs(fract(t) - 0.5) * 2.0, len) * on;
           outgoingLight = mix(outgoingLight, uGlitterColor, rowOn * lit);
         }
+      }
+      if (uIce > 0.5) {
+        // Retrossa lämmin valo pyöristäisi lumen paletin hiekkaan: lumi pitää
+        // oman sävynsä ja ottaa valosta vain kirkkauden.
+        if (uLookSharp < 0.5) {
+          const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+          iceLit = diffuseColor.rgb * (dot(iceLit, LUMA) / max(dot(diffuseColor.rgb, LUMA), 1e-3));
+        }
+        outgoingLight = iceLit;
       }
       #include <opaque_fragment>`,
     );

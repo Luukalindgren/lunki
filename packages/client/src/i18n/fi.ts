@@ -256,7 +256,11 @@ export const fi = {
   'settings.timeOfDay': 'Vuorokaudenaika',
   'settings.season': 'Vuodenaika',
   'settings.seasonHint':
-    'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talvi tulee myöhemmin pilkkikauden mukana.',
+    'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö, syksy lokakuun ruska ja talvi helmikuun sydäntalvi jäällä.',
+  'settings.seasonRoomHint':
+    'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talven pilkkikisa on vasta yksinpelissä ja tulee moninpeliin myöhemmin.',
+  'settings.winterHint':
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Talvi on vasta kokeiltavana yksinpelissä: botit, moninpeli, heikko jää ja lumisade tulevat myöhemmin.',
   'settings.weather': 'Sää',
   'settings.lightning': 'Salama',
   'settings.capsize': 'Kaatuminen',
@@ -347,6 +351,9 @@ export const fi = {
   'tackle.beginner': 'Aloittelijan varusteet',
   'tackle.lureInRace':
     'Kisassa vieheet ovat pakissa: {lure} vaihtaa seuraavaan, ja {lure} pohjassa avaa pikavalikon. {method} vaihtaa virvelin ja perhon välillä.',
+  'tackle.iceLure': 'Talven pilkki',
+  'tackle.iceHint':
+    'Talvella kalastetaan pilkkivavalla avannosta, ja siima ja peruke ovat samat kuin virvelissä. Kisassa {lure} vaihtaa pilkkiä.',
   'box.title': 'Viehepakki',
   'box.flyTitle': 'Perhorasia',
   'box.count': '{n}/{max}',
@@ -844,13 +851,18 @@ export const fi = {
     '{poleLift} = vastaisku, kun koho painuu, muulloin koho pois vedestä · {floatShallower}/{floatDeeper} = kohon syvyys',
   'help.poleFight':
     'Kala kiinni: {poleLift} pohjassa = vapa pystyyn, irti = anna kalan vetää · {back} = potki kauemmas',
+  'help.sledMove': '{forward} = potki kelkkaa · {back} = jarruta ja peruuta',
+  'help.sledTurn': '{turn} = käänny · {sprint} = kiivaat potkut (vie kuntoa)',
+  'help.shortSledMove': '{forward} = potki · {back} = jarruta · {turn} = käänny',
   'help.iceDrill':
-    '{castForward} pysähdyksissä = kairaa avanto · avannolla = laske pilkki pohjan tuntumaan',
+    '{drill} pohjassa = pysähdy ja kairaa avanto · {jigDrop} avannolla = laske pilkki pohjan tuntumaan',
   'help.iceJig':
-    'Pilkki vedessä: {reel} lyhyesti = nykäisy (tärpissä vastaisku) · pohjassa = kelaa ylös · {cancel} = pilkki pois',
-  'help.iceFight': 'Kala kiinni: {reel} pohjassa = kelaa · avannolla uusi painallus nostaa kalan',
-  'help.shortIceDrill': '{castForward} = kairaa avanto ja laske pilkki',
-  'help.shortIceJig': '{reel} lyhyesti = nykäisy · kala kiinni: pidä pohjassa',
+    'Pilkki vedessä: {jig} lyhyesti = nykäisy (tärpissä vastaisku) · pohjassa = kelaa ylös · {cancel} = pilkki pois',
+  'help.iceFight': 'Kala kiinni: {jig} pohjassa = kelaa · avannolla uusi painallus nostaa kalan',
+  'help.iceTools':
+    '{lure} = vaihda pilkki (pohjassa: rasia) · {jigShallower}/{jigDeeper} = pilkin syvyys · {sonar} = luotain · {lureSonar} = syvyys',
+  'help.shortIceDrill': '{drill} pohjassa = kairaa avanto · {jigDrop} = laske pilkki',
+  'help.shortIceJig': '{jig} lyhyesti = nykäisy · kala kiinni: pidä pohjassa',
   'help.shortMove': '{forward}/{back} = potki · {turn} = käänny',
   'help.shortCast': '{castForward} pohjassa ja päästä = heitto',
   'help.shortReel': '{pointer|reel} pohjassa = kelaa',
@@ -951,6 +963,7 @@ export const fi = {
   'lureSonar.fouled': 'Rikkaa vieheessä',
   // Sitovat välilyönnit: kapealla ruudulla rivi katkeaa vain kauttaviivan jälkeen.
   'lureSonar.baitDepth': 'Syötti\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
+  'lureSonar.jigDepth': 'Pilkki\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
   'lureSonar.depth': 'Viehe\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
 
   // --- Kosketusohjaimet ---
@@ -998,9 +1011,20 @@ export const fi = {
   'touch.floatShallowerTitle': 'Koho matalammalle',
   'touch.floatDeeper': 'KOHO+',
   'touch.floatDeeperTitle': 'Koho syvemmälle',
+  'touch.jigShallower': 'YLÖS',
+  'touch.jigShallowerTitle': 'Pilkki ylemmäs',
+  'touch.jigDeeper': 'ALAS',
+  'touch.jigDeeperTitle': 'Pilkki syvemmälle',
   'touch.poleLift': 'NOSTA',
   'touch.poleLiftTitle':
     'Nosta vapaa: tärpissä vastaisku, muuten koho pois vedestä, väsytyksessä pidä pohjassa',
+  // Pilkki (#140): sama iso nappi kairaa, laskee pilkin ja nykäisee.
+  'touch.drill': 'KAIRAA',
+  'touch.drillTitle': 'Kairaa avanto: pidä pohjassa, kunnes reikä on valmis',
+  'touch.jigDrop': 'LASKE',
+  'touch.jigDropTitle': 'Laske pilkki avantoon pohjan tuntumaan',
+  'touch.jig': 'NYKÄISE',
+  'touch.jigTitle': 'Lyhyt painallus nykäisee pilkkiä (tärpissä vastaisku), pito kelaa ylös',
   'touch.strip': 'VETO',
   'touch.stripTitle': 'Vedä siimaa (heitossa siimakäden veto)',
   'touch.emote': 'ELE',
@@ -1092,6 +1116,7 @@ export const fi = {
   'game.barLeft': 'Vasen',
   'game.barRight': 'Oikea',
   'game.barFloor': 'Istuin',
+  'game.barHole': 'Avanto',
   'game.barBow': 'Keula',
   'game.barStern': 'Perä',
   'game.bailScoop': 'Äyskäröi {bail}: {part}',
@@ -1146,12 +1171,30 @@ export const fi = {
   'game.fastGear': 'pika',
   'game.baitDepth': 'Syötti {m} m',
   'game.lureDepth': 'Viehe {m} m',
+  'game.jigDepth': 'Pilkki {m} m',
+  'game.jigLine': 'Syvyys {m} m',
+  'game.iceDrag': 'Jarru {kg} kg',
   'game.bottom': 'Pohja {m} m',
   'game.catches': 'Saalis {n} kpl  {total}',
   'game.waves': ' · aallot {m} m',
   'game.lightningRisk': ' · salamavaara!',
   'game.noWind': 'tyyntä',
   'game.quiet': 'Hiljaista – potki muualle, {sonar} näyttää kalat',
+  'game.quietIce': 'Hiljaista – kairaa uusi avanto kauempaa, {sonar} näyttää kalat',
+  // Jää ja avannot (#140).
+  'game.iceNoIce': 'Tässä on maata: kairaa järven jäälle',
+  'game.iceHoleNear': 'Avanto on jo vieressä',
+  'game.iceHoleDone': 'Avanto valmis · vettä {m} m',
+  'game.iceHoleSpooked': 'Avanto valmis · vettä {m} m · kairaus säikäytti matalan kalat',
+  'game.iceDrilling': 'Kairataan avantoa',
+  'game.iceDrillResume': '{drill} pohjassa = jatka kairausta',
+  'game.iceDrillHint': '{drill} pohjassa = kairaa avanto',
+  'game.iceDropHint': '{jigDrop} = laske pilkki avantoon',
+  'game.methodIce': 'Jäällä kalastetaan pilkillä',
+  'game.jigSimple':
+    'Yksinkertaisella ohjauksella pilkkinä on pystypilkki. Muut pilkit saa käyttöön vaihtamalla ohjaustavan Asetuksista.',
+  'game.jigLater': '{jig} vaihtuu, kun pilkki on nostettu avannosta',
+  'game.jigChanged': 'Pilkki: {jig}',
   'game.quietBoat': 'Hiljaista – souda muualle, {sonar} näyttää kalat',
   'game.strike': 'Tärppi!',
   'game.strikeBig': 'Raskas tärppi – nykäise ({twitch})!',
@@ -1163,6 +1206,7 @@ export const fi = {
   'game.jumped': 'Kala hyppää – pidä siima kireällä!',
   'game.escaped': 'Kala irtosi – pidä siima kireällä',
   'game.landHand': 'Kala pinnassa! {land} = nosta kyytiin',
+  'game.landIce': 'Kala avannolla! {land} = nosta jäälle',
   'game.landNet': 'Iso kala pinnassa! {landNet} = haaviin',
   'game.lunge': 'Kala riuhtaisee! Älä nosta nyt',
   'game.lureChanged': 'Viehe: {lure}',
@@ -1307,6 +1351,7 @@ export const fi = {
   'manual.section.spin': 'Virveli',
   'manual.section.fly': 'Perho',
   'manual.section.pole': 'Onki',
+  'manual.section.ice': 'Pilkki',
   'manual.section.weather': 'Sää ja vaarat',
   'manual.section.multiplayer': 'Moninpeli',
   'manual.move.tube': 'Kelluntarengas',
@@ -1384,12 +1429,27 @@ export const fi = {
   'manual.pole.fight': 'Väsytys ja nosto',
   'manual.pole.fightText':
     '{poleLift} pohjassa = vapa pystyssä: siima lyhenee ja kala tulee lähemmäs. Iso kala jaksaa silti vetää, ja kireä siima voi katketa.\nKun päästät irti, vapa laskee ja kala saa viedä siimaa enintään {line} m. Se toimii kuin jarru.\nPotki taaksepäin, jos kala vie liikaa. Lopuksi lyhyellä siimalla vapa nousee pystyyn ja tuo kalan renkaan eteen. Pintaan tullut kala nostetaan kuten virvelillä.',
+  'manual.ice.sled': 'Potkukelkka',
+  'manual.ice.sledText':
+    'Talvella järvi on jäässä ja lumen peitossa, ja jokaisella on potkukelkka. Kalastustapa on pilkki; virveli, perho ja onki odottavat kesää.\n{forward} = potki. Kelkka kulkee menosuuntaan ja liukuu pitkään potkujen välissä. {turn} = käänny, {back} = jarruta.\nVärisi siirtyvät talveen: renkaan väri on kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja karvalakin.',
+  'manual.ice.hole': 'Avanto',
+  'manual.ice.holeText':
+    '{drill} pohjassa = kairaa avanto kelkan eteen. Jos kelkka vielä liukuu, sama painallus jarruttaa sen ensin.\nKairaus kestää noin {s} sekuntia ja vie kuntoa; väsyneenä se on hitaampaa. Jos päästät irti, reikä jää kesken ja sama nappi jatkaa siitä.\nAvannot pysyvät koko kisan, ja valmiille avannolle voi palata: pysähdy niin, että avanto on kelkan edessä.\nAlle {shallow} metrin vedessä kairan ääni säikäyttää lähikalat hetkeksi.',
+  'manual.ice.jig': 'Pilkkiminen',
+  'manual.ice.jigText':
+    '{jigDrop} avannolla = laske pilkki. Se vajoaa {off} cm pohjan yläpuolelle.\n{jig} lyhyesti = nykäisy. Kala kiinnostuu nykäisystä ja ottaa useimmiten tauolla sen jälkeen: nykäise, odota hetki ja nykäise taas. Pitkään paikallaan ollut pilkki ei kiinnosta.\n{jigShallower}/{jigDeeper} = pilkki ylemmäs tai syvemmälle {step} cm kerrallaan. {jig} pohjassa kelaa pilkkiä ylös, ja {cancel} nostaa sen pois avannosta.\n{lure} = vaihda pilkki. Pystypilkki on yleispilkki ahvenelle, tasapainopilkki isoille ahvenille ja petokaloille, ja morri toukalla särkikaloille ja aralle kalalle.',
+  'manual.ice.find': 'Kalan etsiminen',
+  'manual.ice.findText':
+    'Jään alla kala ei näe kalastajaa, mutta se huomaa pilkin vain läheltä. Kalaa etsitään kairaamalla: jos avannolla ei tapahdu mitään, siirry ja kairaa uusi.\nLuotain ({sonar}) näyttää kalat kelkan alla jään läpi. Avannon näyttö ({lureSonar}) näyttää pohjan ja pilkin; helpolla siinä näkyvät myös avannon lähellä uivat kalat ja normaalilla pilkistä kiinnostuneet.\nAvannon alla riuhtova kala hiljentää lähikalat hetkeksi, joten hyväkin avanto ehtyy.',
+  'manual.ice.fight': 'Tärppi, väsytys ja nosto',
+  'manual.ice.fightText':
+    'Tärpissä {jig} lyhyesti = vastaisku. Liian myöhään nykäisty kala pääsee irti.\nKala kiinni: {jig} pohjassa = kelaa. Siima on pystysuorassa avannon alla, ja jarru antaa siimaa, kun kala vetää. Ohut siima katkeaa, jos kelaat väkisin vetävää kalaa.\nKun kalan pää on avannossa, {land} nostaa sen jäälle.',
   'manual.weather.sky': 'Sää',
   'manual.weather.skyText':
     'Sää vaihtuu kisan aikana valitun säätason mukaan: tyyni, tuulinen, sade, ukkonen tai myrsky. Ajastimen alla näkyy säätila ja tuuli.\nSade ja ukkonen tulevat rintamana tuulen yläpuolelta: tumma pilvivalli nousee taivaanrantaan noin {front} minuuttia ennen ja lähestyy. Ukkosrintaman alla välkkyy kaukaisia salamoita, ja jyrinä kuuluu sen suunnasta. Sade alkaa, kun rintama on kohdalla.\nHelpolla ja normaalilla muutoksesta varoitetaan myös tekstillä: taivas tummuu, tuuli yltyy tai kaukaa kuuluu jyrinää. Realistisella ukkosen tulon näkee vain taivaalta ja kuulee jyrinästä.\nTuuli kaartaa heittoa ja nostaa selällä isompia aaltoja kuin poukamassa.',
   'manual.weather.season': 'Vuodenajat',
   'manual.weather.seasonText':
-    'Kisan kausi valitaan kisan asetuksista: kevät, kesä tai syksy. Talvi tulee pilkkikauden mukana.\nKeväällä (vesi {spring} °C) lehdet ovat vasta puhkeamassa, kala ui matalassa rannan tuntumassa, hauki on vireä ja linnut laulavat. Tuulista ja sateista.\nKesällä (vesi {summer} °C) yö jää valoisaksi. Lämmin pintavesi ajaa viileän veden kalat syvälle: iso hauki väijyy syvänteen reunalla, taimen ui syvällä pohjan tuntumassa ja made on laiska. Vain kesällä ukkosesta voi syntyä trombi.\nSyksyllä (vesi {autumn} °C) päivä on lyhyt ja yö pimeä. Kala syö talveksi ja isot hauet liikkuvat, mutta särki ja ahven ovat syvemmällä. Myrskyjä on enemmän.\nKeväällä ja syksyllä kirkkaana yönä pohjoistaivaalla voi näkyä revontulia.\nKylmässä, alle {cold} °C vedessä kaatuminen pitää pidempään sivussa. Kausi näkyy saaliin tiedoissa ja saalispäiväkirjassa.',
+    'Kisan kausi valitaan kisan asetuksista: kevät, kesä, syksy tai talvi.\nKeväällä (vesi {spring} °C) lehdet ovat vasta puhkeamassa, kala ui matalassa rannan tuntumassa, hauki on vireä ja linnut laulavat. Tuulista ja sateista.\nKesällä (vesi {summer} °C) yö jää valoisaksi. Lämmin pintavesi ajaa viileän veden kalat syvälle: iso hauki väijyy syvänteen reunalla, taimen ui syvällä pohjan tuntumassa ja made on laiska. Vain kesällä ukkosesta voi syntyä trombi.\nSyksyllä (vesi {autumn} °C) päivä on lyhyt ja yö pimeä. Kala syö talveksi ja isot hauet liikkuvat, mutta särki ja ahven ovat syvemmällä. Myrskyjä on enemmän.\nTalvella (vesi {winter} °C) järvi on jäässä: kuljetaan potkukelkalla ja pilkitään avannosta (ks. Pilkki). Päivä on lyhyt ja aurinko matalalla, eikä ukkosta ole.\nKeväällä ja syksyllä kirkkaana yönä pohjoistaivaalla voi näkyä revontulia.\nKylmässä, alle {cold} °C vedessä kaatuminen pitää pidempään sivussa. Kausi näkyy saaliin tiedoissa ja saalispäiväkirjassa.',
   'manual.weather.lightning': 'Ukkonen ja salama',
   'manual.weather.lightningText':
     'Salama osuu vain kalastajaan, jonka vapa on ylhäällä: viehe heitossa tai vedessä tai kala kiinni. Viehe kelalla olet turvassa.\nRiski on suurin selällä ja pienin rannan tuntumassa.\nOsuma polttaa siiman poikki, ja sitten seuraa kisan rangaistus.',

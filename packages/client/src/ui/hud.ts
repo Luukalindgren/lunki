@@ -596,13 +596,16 @@ export class Hud {
     ];
     // Kaikki tässä tilassa mahdolliset rivit: niiden mukaan varataan tila.
     // Liikkumisen rivit kulkupelin mukaan: räpylät, airot tai kyyti (#263).
-    const moves = Object.values(MOVE_HELP);
+    const { sled, ...open } = MOVE_HELP;
+    const moves = Object.values(open);
     const bases = this.spectator
       ? [HELP.spectator]
-      : [
-          HELP.shore,
-          ...[HELP.spin, HELP.fly, HELP.pole].flatMap((b) => moves.map((m) => [...m, ...b])),
-        ];
+      : c.seat === 'sled'
+        ? [[...sled, ...HELP.ice]]
+        : [
+            HELP.shore,
+            ...[HELP.spin, HELP.fly, HELP.pole].flatMap((b) => moves.map((m) => [...m, ...b])),
+          ];
     // Maalla (#457) kävely ja rannan toiminnot, täyttökisassa (#458) renkaalla
     // pumppu ja veneellä äyskäri (#495): kalastus ja potkut eivät silloin toimi.
     const base = this.spectator
@@ -620,7 +623,11 @@ export class Hud {
     const short =
       ((this.helpLevel === 'short' && !this.touch) || c.simple) && !this.spectator && !c.ashore
         ? [
-            ...(c.seat === 'tube' ? (['help.shortMove'] as const) : MOVE_HELP[c.seat]),
+            ...(c.seat === 'tube'
+              ? (['help.shortMove'] as const)
+              : c.seat === 'sled'
+                ? (['help.shortSledMove'] as const)
+                : MOVE_HELP[c.seat]),
             ...SHORT_HELP[c.method],
             c.simple ? ('help.shortHide' as const) : ('help.shortMore' as const),
           ]
@@ -739,8 +746,9 @@ export interface HelpContext {
   /**
    * Kulkupeli: kelluntarengas, veneen soutaja tai kyytiläinen (#263).
    * Soutajalla on oma ohjeensa airoissa ja vapa kädessä (`rowerRod`, #639).
+   * Jäällä kulkupeli on potkukelkka (`sled`, #140) ja kalastustapa pilkki.
    */
-  seat: 'tube' | 'rower' | 'rowerRod' | 'passenger';
+  seat: 'tube' | 'rower' | 'rowerRod' | 'passenger' | 'sled';
   /** Moninpelin veneessä paikkaa voi vaihtaa venekunnan kesken (#357). */
   crew?: boolean;
   /** Yksinkertainen ohjaus (#638): ohje on aina lyhyt, koska muita nappeja ei tarvita. */
@@ -785,7 +793,7 @@ const HELP = {
   spin: ['help.castForward', 'help.cast', 'help.reel', 'help.gear', 'help.tools'],
   fly: ['help.flyCast', 'help.flyCast2', 'help.flyStrip', 'help.flyReel', 'help.tools'],
   pole: ['help.poleCast', 'help.poleLift', 'help.poleFight', 'help.tools'],
-  ice: ['help.iceDrill', 'help.iceJig', 'help.iceFight', 'help.tools'],
+  ice: ['help.iceDrill', 'help.iceJig', 'help.iceFight', 'help.iceTools'],
   spectator: ['help.spectate'],
   shore: ['help.walk', 'help.shoreAct'],
   race: ['help.shoreRace'],
@@ -829,6 +837,7 @@ const MOVE_HELP = {
   rower: ['help.row', 'help.rowTurn'],
   rowerRod: ['help.rowRod', 'help.rowRodTurn'],
   passenger: ['help.passenger', 'help.passengerTurn'],
+  sled: ['help.sledMove', 'help.sledTurn'],
 } as const satisfies Record<HelpContext['seat'], readonly MsgKey[]>;
 
 function el(tag: 'div', className: string): HTMLDivElement {

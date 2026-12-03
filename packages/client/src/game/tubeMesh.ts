@@ -112,7 +112,11 @@ export function createTubeMesh(appearance: Appearance = DEFAULT_APPEARANCE): THR
   head.position.set(0.04, 0.9, 0);
   group.add(head);
 
-  for (const part of createHat(shirtMat)) group.add(part);
+  for (const part of createHat(shirtMat)) {
+    // Talvella (#140) lierihatun tilalla on karvalakki (`sledFigure.ts`).
+    part.userData.hat = true;
+    group.add(part);
+  }
 
   // Vartalo hartioista istuimelle: sama renkaassa ja veneen tuhdolla, jotta
   // muiden silmin hartioiden alta ei näy läpi.
@@ -169,6 +173,12 @@ const ROD_LENGTH = 2.1;
 /** Onkivapa (#570): pitkä vapa pystymmässä, jotta kärki on simulaation kärjen kohdalla. */
 const POLE_LENGTH = 5;
 const POLE_REST = 0.55;
+/**
+ * Pilkkivapa (#140): lyhyt vapa osoittaa alas avantoon ja kääntyy sisään
+ * (`yaw`, rad), jotta kärki on kalastajan edessä avannon päällä eikä oikean
+ * käden kohdalla.
+ */
+const ICE_ROD_SHAPE = { length: 0.62, rest: -0.28, yaw: 0.68 } as const;
 const ROD_SEGMENTS = 8;
 /** Lepoasennon nousukulma (rad). */
 const ROD_REST = 0.25;
@@ -285,8 +295,8 @@ function createRod(): THREE.Group {
 
 /**
  * Vavan malli kalastustavan mukaan: perhovapa (#236) on vihreä ja kela on
- * kahvan tyvessä, onkivapa (#570) on pitkä vaalea vapa ilman kelaa, muuten
- * virveli.
+ * kahvan tyvessä, onkivapa (#570) on pitkä vaalea vapa ilman kelaa,
+ * pilkkivapa (#140) lyhyt ja avantoon päin, muuten virveli.
  */
 export function setRodKind(group: THREE.Object3D, method: Method): void {
   const rod = group.getObjectByName('rod');
@@ -294,11 +304,13 @@ export function setRodKind(group: THREE.Object3D, method: Method): void {
   rod.userData.method = method;
   const fly = method === 'fly';
   const pole = method === 'pole';
-  rod.userData.length = pole ? POLE_LENGTH : ROD_LENGTH;
-  rod.userData.rest = pole ? POLE_REST : ROD_REST;
+  const ice = method === 'ice';
+  rod.userData.length = pole ? POLE_LENGTH : ice ? ICE_ROD_SHAPE.length : ROD_LENGTH;
+  rod.userData.rest = pole ? POLE_REST : ice ? ICE_ROD_SHAPE.rest : ROD_REST;
+  rod.userData.yaw = ice ? ICE_ROD_SHAPE.yaw : 0;
   const color = fly ? ROD_COLOR.flyRod : pole ? ROD_COLOR.poleRod : ROD_COLOR.rod;
   rod.traverse((c) => {
-    if (c.name === 'rod-reel') c.visible = method === 'spin';
+    if (c.name === 'rod-reel') c.visible = method === 'spin' || ice;
     else if (c.name === 'rod-fly-reel') c.visible = fly;
     else if (c.name === 'rod-blank' || c.name === 'rod-line')
       ((c as THREE.Mesh).material as THREE.MeshLambertMaterial).color.setHex(color);
@@ -323,10 +335,12 @@ export function aimRod(
   const target = pose.pull
     ? group.worldToLocal(toWorld(pose.pull, -Math.max(0, pose.pull.depth)))
     : null;
-  const yaw = target
-    ? Math.max(-ROD_YAW, Math.min(ROD_YAW, Math.atan2(-target.z, target.x))) *
-      Math.min(1, pose.bend / 0.6)
-    : 0;
+  const yaw =
+    ((rod.userData.yaw as number | undefined) ?? 0) +
+    (target
+      ? Math.max(-ROD_YAW, Math.min(ROD_YAW, Math.atan2(-target.z, target.x))) *
+        Math.min(1, pose.bend / 0.6)
+      : 0);
   const { dir, pull, d, up, right, m } = rodV;
   dir.set(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.sin(yaw));
   let pullDir: THREE.Vector3 | null = null;
@@ -337,7 +351,7 @@ export function aimRod(
   // Kahva ja kela ovat suorat; vain aihio etukahvasta kärkeen taipuu.
   up.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
   right.crossVectors(dir, up);
-  const blankLength = length - HANDLE.blank;
+  const blankLength = Math.max(0.1, length - HANDLE.blank);
   bendRod(
     d.copy(ROD_BUTT).addScaledVector(dir, HANDLE.blank),
     dir,
@@ -375,7 +389,7 @@ const SKIN = 0xe0cf9c;
 export const ARM_LENGTH = 0.5;
 const HAND = 0.22;
 /** Lepoasento: käsivarsi eteen alas (kulma pystystä, rad), oikea vavan kahvalla. */
-const REST = { left: 0.6, right: 1.05 };
+export const REST = { left: 0.6, right: 1.05 };
 /** Olkapää (oikea; vasen peilikuvana). */
 const SHOULDER = { x: 0.05, y: 0.72, z: 0.42 };
 /** Kahvan pää: oikean kämmenen keskeltä vavan suuntaa taaksepäin. */
@@ -396,6 +410,7 @@ function createArm(side: -1 | 1, shirt: THREE.Material, skin: THREE.Material): T
   sleeve.name = 'shirt';
   sleeve.position.y = -ARM_LENGTH / 2;
   const hand = new THREE.Mesh(new THREE.BoxGeometry(HAND, HAND, HAND), skin);
+  hand.name = 'hand';
   hand.position.y = -ARM_LENGTH - HAND / 2;
   // Peukalo ja keskisormi osoittavat käsivarren "yläpuolelle" (paikallinen +x):
   // eteen ojennetulla kädellä ylös.
@@ -564,11 +579,17 @@ function finX(kickPhase: number, i: number, scull: Scull): number {
   return FIN_X + Math.sin((kickPhase + i * 0.5) * Math.PI * 2) * 0.25 + side * paddle;
 }
 
-/** Vaihtaa renkaan, räpylöiden, paidan ja hatun värit (osat jakavat materiaalit). */
+/**
+ * Vaihtaa renkaan, räpylöiden, paidan ja hatun värit (osat jakavat materiaalit).
+ * Talvella (#140) renkaan väri on kelkan, räpylöiden saappaiden ja rukkasten
+ * ja paidan pilkkihaalarin ja karvalakin (`userData.tint`).
+ */
 export function applyAppearance(group: THREE.Group, a: Appearance): void {
   group.traverse((child) => {
-    const color =
-      child.name === 'tube'
+    const tint = child.userData.tint as 'tube' | 'fins' | 'shirt' | undefined;
+    const color = tint
+      ? a[tint]
+      : child.name === 'tube'
         ? a.tube
         : child.name === 'fin'
           ? a.fins

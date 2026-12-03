@@ -64,6 +64,8 @@ export class FishingView {
   povPixel = 0.005;
   /** Kalastaja on maissa (#457): maalta ei heitetä, joten tähtäystä ei näytetä. */
   ashore = false;
+  /** Jäällä (#140) pilkki on avannon alla: tähtäintä, varjoa ja veden merkkejä ei ole. */
+  ice = false;
   /** Kalastuksen vaikeustaso: vieheen pyörteet (#391). */
   difficulty: Difficulty = 'normal';
   /** Pelaajan valitsema siiman väri. */
@@ -200,7 +202,7 @@ export class FishingView {
     rodEnd: LinePoint | null = null,
   ): void {
     // Nostovaiheessa kala näkyy kuvana pinnassa, ei varjona.
-    this.fishShadow.visible = !!hooked && hooked.depth < 1.6 && !s.landing;
+    this.fishShadow.visible = !this.ice && !!hooked && hooked.depth < 1.6 && !s.landing;
     if (hooked) {
       const len = Math.cbrt(hooked.weight / 0.012) / 10; // ahvenen pituus (m) painosta
       this.fishShadow.scale.setScalar(len / 1.1);
@@ -223,6 +225,7 @@ export class FishingView {
     // Kalastajan silmin tähtäimenä on hiiri; osumakohta näkyy vasta latauksessa.
     const aiming =
       !this.ashore &&
+      !this.ice &&
       (this.pov ? s.stage === 'charging' : s.stage === 'idle' || s.stage === 'charging');
     this.aimLine.visible = aiming;
     this.aimMarker.visible = aiming;
@@ -270,7 +273,7 @@ export class FishingView {
       const bottom = ctx.depthAt(s.lure);
       const depth = s.stage === 'water' ? s.depth : 0;
       const strike = !pole && s.stage === 'water' && s.struckId !== null && s.hookedId === null;
-      if (strike) this.strikeSigns(s);
+      if (strike && !this.ice) this.strikeSigns(s);
       if (pole && !s.landing) this.updateFloat(s, height, shownTip);
       else if (!s.landing)
         this.marker.update({
@@ -287,7 +290,7 @@ export class FishingView {
           pixel: this.pov ? this.povPixel : this.metersPerPixel,
           tug: strike ? this.strikeTugAt(s, shownTip) : undefined,
         });
-      if (s.stage === 'water') this.updateLureSigns(s, bottom, dt);
+      if (s.stage === 'water' && !this.ice) this.updateLureSigns(s, bottom, dt);
       // Siima roikkuu vavan kärjestä kaarena veteen ja jatkaa pinnalla fysiikan muotoa.
       this.taut += (tautness(s.tension) - this.taut) * Math.min(1, dt * 4);
       // Tärppi: kala nykii viehettä, ja siima kiristyy ja löystyy nykäyksittäin.
@@ -317,6 +320,7 @@ export class FishingView {
       toWorld(shownTip, tipY),
       ctx.tubePos,
       ctx.heading,
+      this.ice ? (ctx.hole ?? null) : null,
     );
     this.splash.update(dt);
     this.lureSigns.update(dt);

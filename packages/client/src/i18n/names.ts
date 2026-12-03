@@ -1,5 +1,6 @@
 import {
   BAITS,
+  ICE_LURES,
   UNTIMED,
   fishLengthCm,
   BoatSeat,
@@ -128,9 +129,13 @@ export const iceLureHint = (id: IceLureId) => t(`iceLure.${id}.hint`);
 export const poleBaitName = (id: BaitId) => t(`bait.${id}`);
 export const poleBaitHint = (id: BaitId) => t(`bait.${id}.hint`);
 
-/** Päiväkirjan tai kisan tekstinä tallennettu syötti: perho tai ongen syötti. */
-export const stringBaitName = (id: FlyId | BaitId) =>
-  Object.hasOwn(BAITS, id) ? poleBaitName(id as BaitId) : flyName(id as FlyId);
+/** Päiväkirjan tai kisan tekstinä tallennettu syötti: perho, ongen syötti tai pilkki. */
+export const stringBaitName = (id: FlyId | BaitId | IceLureId) =>
+  Object.hasOwn(BAITS, id)
+    ? poleBaitName(id as BaitId)
+    : Object.hasOwn(ICE_LURES, id)
+      ? iceLureName(id as IceLureId)
+      : flyName(id as FlyId);
 
 /** Kohon syvyys tekstinä pelaajan kielellä: "1,25 m". */
 export const floatDepthText = (m: number) => t('tackle.floatDepthValue', { m: shortDecimal(m) });

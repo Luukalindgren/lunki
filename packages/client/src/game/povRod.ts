@@ -345,7 +345,15 @@ export class PovRod {
     s: FishingState,
     cranking: boolean,
     lineColor: number,
-    style: { tipY?: number; fly?: boolean; pole?: boolean; bend?: number; pose?: RodPose } = {},
+    style: {
+      tipY?: number;
+      fly?: boolean;
+      pole?: boolean;
+      bend?: number;
+      pose?: RodPose;
+      /** Käden korkeus renkaan istuinta ylempänä (m): kelkalla istuva on korkeammalla (#140). */
+      raise?: number;
+    } = {},
   ): LinePoint {
     const pole = style.pole === true;
     const tipY = style.tipY ?? (pole ? POLE_TIP_Y : ROD_TIP_Y);
@@ -364,7 +372,7 @@ export class PovRod {
       x: pos.x + Math.cos(heading) * ROD.seatForward + Math.cos(heading - Math.PI / 2) * side,
       y: pos.y + Math.sin(heading) * ROD.seatForward + Math.sin(heading - Math.PI / 2) * side,
     };
-    v.seat.copy(toWorld(seat2, ROD.seatHeight));
+    v.seat.copy(toWorld(seat2, ROD.seatHeight + (style.raise ?? 0)));
     v.tip.copy(toWorld(tip, tipY));
     const length = v.seat.distanceTo(v.tip);
     v.f.subVectors(v.tip, v.seat).normalize();

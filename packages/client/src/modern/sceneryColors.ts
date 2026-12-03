@@ -99,6 +99,31 @@ export const SCENERY_COLORS: Record<Season, SceneryColors> = {
     },
     ground: 0x94893f,
   },
-  // Pilkkikauteen (#140) asti kesän värit: talvi ei ole vielä valittavissa.
-  winter: SUMMER,
+  // Helmikuun puoliväli (#140): lumi peittää maan ja rannat, havujen kärjissä
+  // on lunta ja koivut ovat paljaita, joten latvus on pieni risujen sävyinen huntu.
+  winter: {
+    ...SUMMER,
+    spruce: [0x2c5444, 0x4f7866, 0xe3ebf0, 0x22463a],
+    pine: [0x55806a, 0x8fae9e, 0xe6edf2, 0x3c6650],
+    birch: [0x9a8f96, 0xb0a6ac, 0x877c84, 0xc8c0c6],
+    birchCrown: 0.6,
+    shore: [0xe4ebf0, 0xdde6ec, 0xd6e0e6, 0xcdd8de],
+    rock: [0xa9adb6, 0xdfe6ec, 0x8f8e9c],
+    reed: [0xa58a5a, 0xe6d9a8],
+    grass: [0xb9a878, 0xe6dcb0],
+    reedBed: ['#e6d9a8', '#c9b27e', '#a58a5a', '#f0ead0'],
+    areas: {
+      forest: 0xc4d2d0,
+      field: 0xeaf0f4,
+      residential: 0xdde5ea,
+      wetland: 0xdfe6e6,
+      reeds: 0xe2dcc0,
+      scrub: 0xcfd9d6,
+      beach: 0xe9eef2,
+      bare: 0xd6dde2,
+      water: 0xd3dee6,
+    },
+    ground: 0xd5dfe2,
+    lines: { road: 0xcfd3d6, track: 0xd9dfe2, path: 0xdfe5e8, stream: 0xb9cfdc },
+  },
 };

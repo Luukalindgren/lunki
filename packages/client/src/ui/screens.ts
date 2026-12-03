@@ -26,6 +26,9 @@ import {
   isPole,
   POLE,
   BAIT_IDS,
+  ICE_LURE_IDS,
+  hasIce,
+  seasonTackle,
   clampFloatDepth,
   type Method,
   NAME_MAX_LENGTH,
@@ -162,6 +165,8 @@ import {
   stringBaitName,
   poleBaitName,
   poleBaitHint,
+  iceLureName,
+  iceLureHint,
   floatDepthText,
   flyRodHint,
   flyRodName,
@@ -334,9 +339,12 @@ const difficultyOptions = (): [string, string][] =>
   (Object.keys(DIFFICULTY_NAMES) as Difficulty[]).map((d) => [d, difficultyName(d)]);
 const timeOfDayOptions = (): [string, string][] =>
   TIME_OF_DAY_IDS.map((v) => [v, timeOfDayName(v)]);
-/** Talvi näkyy, mutta ei ole valittavissa ennen pilkkikautta (#427, #140). */
-const seasonOptions = (): [string, string, boolean][] =>
-  SEASON_IDS.map((v) => [v, seasonName(v), !SEASONS[v].available]);
+/**
+ * Kisan kaudet. Talvi (#140) on valittavissa yksinpelissä; moninpelin aulassa
+ * (`rooms`) se näkyy, mutta ei ole vielä valittavissa.
+ */
+const seasonOptions = (rooms = false): [string, string, boolean][] =>
+  SEASON_IDS.map((v) => [v, seasonName(v), !(rooms ? SEASONS[v].rooms : SEASONS[v].available)]);
 const weatherOptions = (): [string, string][] =>
   WEATHER_LEVEL_IDS.map((v) => [v, weatherLevelName(v)]);
 const penaltyOptions = (): [string, string][] => PENALTY_IDS.map((p) => [p, penaltyName(p)]);
@@ -648,14 +656,19 @@ export class Screens {
     appearance: { current: Appearance; onChange: (a: Appearance) => void },
     /** Varusteet näkyvät yhteenvetona; ne vaihdetaan päävalikossa (#383). */
     tackle: Tackle,
+    /**
+     * Kauden vaihto talveen tai pois rakentaa näkymän uudelleen (#140): kauden
+     * rivi pidetään ruudulla tässä kohdassa (px), vaikka sen yltä jäi rivejä pois.
+     */
+    seasonAt?: number,
   ): void {
     const settings = { ...initial };
     const setAppearance = (next: Appearance) => {
       appearance = { ...appearance, current: next };
       appearance.onChange(next);
     };
-    const reopen = () =>
-      this.showSoloSetup({ ...settings }, onStart, onBack, onPickStart, appearance, tackle);
+    const reopen = (at?: number) =>
+      this.showSoloSetup({ ...settings }, onStart, onBack, onPickStart, appearance, tackle, at);
     let craft = loadCraft();
     const colors = () =>
       this.colorsSummary(
@@ -664,12 +677,23 @@ export class Screens {
           this.showColors(
             'solo-colors',
             { current: appearance.current, onChange: setAppearance },
-            reopen,
+            () => reopen(),
             craft,
           ),
         craft,
       );
     let current = colors();
+    const winter = hasIce(seasonOf(settings));
+    const seasonRow = this.choice(
+      t('settings.season'),
+      seasonOptions(),
+      seasonOf(settings),
+      (v) => {
+        settings.season = v as Season;
+        // Talven valinnat ovat eri kuin avoveden: näkymä rakennetaan uudelleen.
+        if (hasIce(seasonOf(settings)) !== winter) reopen(seasonRow.getBoundingClientRect().top);
+      },
+    );
     const panel = this.panel('solo');
     panel.append(
       h('h2', t('solo.title')),
@@ -679,7 +703,11 @@ export class Screens {
         String(settings.durationMinutes),
         (v) => (settings.durationMinutes = Number(v)),
       ),
-      ...this.launchChoice(!!settings.inflate, (inflate) => (settings.inflate = inflate)),
+      // Talvella (#140) lähdetään kelkalla jäältä: täyttökisaa, ukkosta, maalle
+      // heittoa ja kulkupelin valintaa ei ole.
+      ...(winter
+        ? []
+        : this.launchChoice(!!settings.inflate, (inflate) => (settings.inflate = inflate))),
       this.startChoice(
         settings.start ?? null,
         () => (settings.start = null),
@@ -693,82 +721,84 @@ export class Screens {
       ),
       h('p', t('settings.difficultyHint'), 'hint'),
       this.speciesChoice(settings.species ?? [], (list) => (settings.species = list)),
-      this.choice(
-        t('settings.season'),
-        seasonOptions(),
-        seasonOf(settings),
-        (v) => (settings.season = v as Season),
-      ),
+      seasonRow,
       this.choice(
         t('settings.timeOfDay'),
         timeOfDayOptions(),
         settings.timeOfDay ?? 'day',
         (v) => (settings.timeOfDay = v as TimeOfDay),
       ),
-      h('p', t('settings.seasonHint'), 'hint'),
+      h('p', t(winter ? 'settings.winterHint' : 'settings.seasonHint'), 'hint'),
       this.choice(
         t('settings.weather'),
         weatherOptions(),
         settings.weather ?? 'realistic',
         (v) => (settings.weather = v as WeatherLevel),
       ),
-      this.choice(
-        t('settings.lightning'),
-        penaltyOptions(),
-        settings.lightningPenalty ?? 'time-out',
-        (v) => (settings.lightningPenalty = v as Penalty),
-      ),
-      this.choice(
-        t('settings.capsize'),
-        penaltyOptions(),
-        settings.capsizePenalty ?? 'none',
-        (v) => (settings.capsizePenalty = v as Penalty),
-      ),
-      this.choice(
-        t('settings.land'),
-        landOptions(),
-        String(settings.landPenalty ?? 30),
-        (v) => (settings.landPenalty = Number(v)),
-      ),
-      h('p', t('settings.hazardHint'), 'hint'),
-      // Botit (#624): taito näkyy vain, kun botteja on.
-      this.choice(
-        t('settings.soloBots'),
-        SOLO_BOT_COUNTS.map((n) => [String(n), n === 0 ? t('settings.soloBotsNone') : String(n)]),
-        String(settings.soloBots ?? 0),
-        (v) => {
-          settings.soloBots = Number(v);
-          reopen();
-        },
-      ),
-      ...(settings.soloBots
-        ? [
+      ...(winter
+        ? []
+        : [
             this.choice(
-              t('settings.botLevel'),
-              BOT_LEVEL_OPTIONS.map((o) => [o.value, botLevelName(o.value)]),
-              settings.botLevel ?? 'mixed',
-              (v) => (settings.botLevel = v as BotLevel),
+              t('settings.lightning'),
+              penaltyOptions(),
+              settings.lightningPenalty ?? 'time-out',
+              (v) => (settings.lightningPenalty = v as Penalty),
             ),
-          ]
-        : []),
-      h('p', t('settings.soloBotsHint'), 'hint'),
-      this.choice(
-        t('settings.craft'),
-        CRAFT_IDS.map((c) => [c, craftName(c)]),
-        craft,
-        (v) => {
-          craft = v as Craft;
-          saveCraft(craft);
-          // Värien kuva ja valinnat kulkupelin mukaan (veneessä ei räpylöitä).
-          const next = colors();
-          current.replaceWith(next);
-          current = next;
-        },
-      ),
-      h('p', t('solo.craftHint'), 'hint'),
+            this.choice(
+              t('settings.capsize'),
+              penaltyOptions(),
+              settings.capsizePenalty ?? 'none',
+              (v) => (settings.capsizePenalty = v as Penalty),
+            ),
+            this.choice(
+              t('settings.land'),
+              landOptions(),
+              String(settings.landPenalty ?? 30),
+              (v) => (settings.landPenalty = Number(v)),
+            ),
+            h('p', t('settings.hazardHint'), 'hint'),
+            // Botit (#624): taito näkyy vain, kun botteja on.
+            this.choice(
+              t('settings.soloBots'),
+              SOLO_BOT_COUNTS.map((n) => [
+                String(n),
+                n === 0 ? t('settings.soloBotsNone') : String(n),
+              ]),
+              String(settings.soloBots ?? 0),
+              (v) => {
+                settings.soloBots = Number(v);
+                reopen();
+              },
+            ),
+            ...(settings.soloBots
+              ? [
+                  this.choice(
+                    t('settings.botLevel'),
+                    BOT_LEVEL_OPTIONS.map((o) => [o.value, botLevelName(o.value)]),
+                    settings.botLevel ?? 'mixed',
+                    (v) => (settings.botLevel = v as BotLevel),
+                  ),
+                ]
+              : []),
+            h('p', t('settings.soloBotsHint'), 'hint'),
+            this.choice(
+              t('settings.craft'),
+              CRAFT_IDS.map((c) => [c, craftName(c)]),
+              craft,
+              (v) => {
+                craft = v as Craft;
+                saveCraft(craft);
+                // Värien kuva ja valinnat kulkupelin mukaan (veneessä ei räpylöitä).
+                const next = colors();
+                current.replaceWith(next);
+                current = next;
+              },
+            ),
+            h('p', t('solo.craftHint'), 'hint'),
+          ]),
       // Värit omassa näkymässään; paluu säilyttää kesken olevat valinnat.
       // Varusteet laitetaan kuntoon päävalikossa (#383).
-      this.tackleNote(tackle),
+      this.tackleNote(seasonTackle(tackle, seasonOf(settings))),
       current,
       this.buttons([
         [
@@ -782,6 +812,7 @@ export class Screens {
       ]),
     );
     this.show(panel, { back: onBack });
+    if (seasonAt !== undefined) panel.scrollTop += seasonRow.getBoundingClientRect().top - seasonAt;
   }
 
   /** Moninpelin aloitus: nimimerkki, uusi huone tai liittyminen koodilla. */
@@ -2908,7 +2939,7 @@ export class Screens {
       // Vanha palvelin ei tunne kausia: kisa on silloin aina kesällä.
       ...(canSeason
         ? [
-            this.choice(t('settings.season'), seasonOptions(), s.season, (v) =>
+            this.choice(t('settings.season'), seasonOptions(true), s.season, (v) =>
               change({ season: v as Season }),
             ),
           ]
@@ -2916,7 +2947,7 @@ export class Screens {
       this.choice(t('settings.timeOfDay'), timeOfDayOptions(), s.timeOfDay, (v) =>
         change({ timeOfDay: v as TimeOfDay }),
       ),
-      ...(canSeason ? [h('p', t('settings.seasonHint'), 'hint')] : []),
+      ...(canSeason ? [h('p', t('settings.seasonRoomHint'), 'hint')] : []),
       this.choice(t('settings.weather'), weatherOptions(), s.weather, (v) =>
         change({ weather: v as WeatherLevel }),
       ),
@@ -3091,6 +3122,17 @@ export class Screens {
       );
     }
     box.append(h('p', controlText('tackle.lureInRace'), 'hint'));
+    // Talven pilkki (#140): jäällä kalastustapa on pilkki kauden mukaan.
+    box.append(
+      this.choice(
+        t('tackle.iceLure'),
+        ICE_LURE_IDS.map((id) => [id, iceLureName(id)]),
+        tk.iceLure,
+        (v) => set({ iceLure: v as Tackle['iceLure'] }),
+      ),
+      hint(() => iceLureHint(tk.iceLure)),
+      h('p', controlText('tackle.iceHint'), 'hint'),
+    );
     // Vieheet ja perhot ovat pakissa, joten ne säilyvät ennallaan.
     const reset: Tackle = pole
       ? {

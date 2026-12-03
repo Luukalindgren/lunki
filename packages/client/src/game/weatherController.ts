@@ -18,6 +18,7 @@ import {
   planWaterspouts,
   planWeather,
   seasonOf,
+  hasIce,
   capsizeTimeOut,
   isColdWater,
   resolveStrike,
@@ -550,8 +551,10 @@ export class WeatherController {
     this.thunderNow = w.sky === 'thunder' || w.sky === 'storm';
     this.updateSky(dt);
     this.applyLight();
-    this.updateWaves(dt, w.windSpeed, w.windDir);
-    const hs = this.waves.heightAt(host.tube.pos, w.windSpeed);
+    // Jäällä (#140) ei ole aallokkoa: pinta ei liiku eikä kelkka keinu.
+    const waveWind = hasIce(seasonOf(host.settings)) ? 0 : w.windSpeed;
+    this.updateWaves(dt, waveWind, w.windDir);
+    const hs = this.waves.heightAt(host.tube.pos, waveWind);
     const spout = this.nearestSpout();
     // Lisätiedot toiselle riville, jotta kapeallakin ruudulla rivi mahtuu.
     const extra = (

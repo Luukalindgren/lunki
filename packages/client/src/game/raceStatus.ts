@@ -6,14 +6,15 @@ import {
   type CompetitionState,
   type BaitId,
   type FlyId,
+  type IceLureId,
   type PlayerResult,
   type SpeciesId,
 } from '@lunki/shared';
 import { isMine } from './raceScoreboard';
 import type { LureSlot } from './tackleBox';
 
-/** Viehe, perho tai ongen syötti (#570), jolla oma kala saatiin. */
-export type Bait = LureSlot | FlyId | BaitId;
+/** Viehe, perho, ongen syötti (#570) tai pilkki (#140), jolla oma kala saatiin. */
+export type Bait = LureSlot | FlyId | BaitId | IceLureId;
 
 /**
  * Kisan tilanne taukovalikkoon (#469): kalat, paino ja kolmantena
