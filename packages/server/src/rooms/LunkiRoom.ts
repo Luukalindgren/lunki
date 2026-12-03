@@ -2,6 +2,20 @@ import { Room, ServerError, type Client } from '@colyseus/core';
 import {
   SHORE_PROTOCOL,
   BAIL_PROTOCOL,
+  ICE_PROTOCOL,
+  ICE_CRACK,
+  ICE,
+  holeInReach,
+  hasIce,
+  iceBreak,
+  newDriller,
+  openCrack,
+  planCracks,
+  planWeakIce,
+  type Crack,
+  type CrackEvent,
+  type IceFallMessage,
+  type WeakSpot,
   WHITEFISH_PROTOCOL,
   beachedBoat,
   createBailer,
@@ -146,8 +160,16 @@ import {
 import { recordStore } from '../records';
 import { releaseCode, reserveCode } from './codes';
 import { moveToBoat, packCrews, seatChange } from './crews';
-import { FROZEN, followBoat, isPassenger, rowerOf, stepSims, type Sim } from './simulation';
-import { CatchState, DepartedState, LunkiState, PlayerState } from './state';
+import {
+  FROZEN,
+  followBoat,
+  isPassenger,
+  rowerOf,
+  stepSims,
+  type IceRules,
+  type Sim,
+} from './simulation';
+import { CatchState, DepartedState, HoleState, LunkiState, PlayerState } from './state';
 
 /** Pelaajan varusteet tilasta (ennätyksiin). */
 const playerTackle = (p: PlayerState): Tackle =>
@@ -267,6 +289,18 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
   private nextWave = 0;
   /** Kisan trombit. */
   private spouts: Waterspout[] = [];
+  /**
+   * Jään vaarat (#140): heikon jään kohdat, tulevat railot ja jo paukahtaneet
+   * railot. Tyhjiä avovesikausina.
+   */
+  private weakIce: WeakSpot[] = [];
+  private crackEvents: CrackEvent[] = [];
+  private nextCrack = 0;
+  private cracks: Crack[] = [];
+  /** Kisan avannot kairausjärjestyksessä (sama lista kuin tilan `holes`). */
+  private iceHoles: Vec2[] = [];
+  /** Pilkkijän paikka edellisellä askeleella: heikko jää pettää vain sille tultaessa. */
+  private readonly icePos = new Map<string, Vec2>();
   /** Kelaako pelaaja juuri nyt (siimojen sotkeutumiseen). */
   private readonly reeling = new Map<string, boolean>();
   /** Selvityksen jälkeen siima ei sotkeudu heti uudelleen (kisa-aika, s). */
@@ -362,8 +396,15 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         p.lureStage = 0;
         sim.rodInHand = false;
       }
+      // Jäällä (#140) kairataan vain, kun pilkki on kädessä eikä jäähy estä.
+      // Lähtölaskennan ratkaisee askel (`stepSims`): viesti voi tulla sen aikana.
+      sim.canDrill =
+        p.lureStage === LureStage.none &&
+        !this.timedOut(client.sessionId) &&
+        !this.capsized(client.sessionId);
       // Maihin saa nousta renkaalla, kun viehe on sisällä ja asiakas osaa rantautumisen (#457).
       sim.canLand =
+        !sim.driller &&
         !sim.boat &&
         p.lureStage === LureStage.none &&
         (this.state.protocols.get(client.sessionId) ?? 0) >= SHORE_PROTOCOL;
@@ -380,8 +421,13 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         client.send(ServerMsg.castRejected);
         return;
       }
-      if (isPlausibleSplash(sim.tube.pos, { x: Number(msg?.x), y: Number(msg?.y) }))
-        sim.splashed = true;
+      const at = { x: Number(msg?.x), y: Number(msg?.y) };
+      // Jäällä (#140) pilkki lasketaan vain avantoon, jonka palvelin tuntee.
+      const open =
+        !sim.driller ||
+        (holeInReach(this.iceHoles, sim.tube.pos, sim.tube.heading) !== null &&
+          this.iceHoles.some((h) => distance(h, at) <= ICE.holeReach));
+      if (open && isPlausibleSplash(sim.tube.pos, at)) sim.splashed = true;
       else client.send(ServerMsg.castRejected);
     });
 
@@ -442,6 +488,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       this.tangleFree.clear();
       this.stock = null;
       this.fishGens.clear();
+      this.clearIce();
       this.state.catches.clear();
       this.state.clock = 0;
       this.state.countdown = 0;
@@ -453,6 +500,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         p.tangledWith = '';
         p.untangle = 0;
         p.seatAsk = 0;
+        p.drill = 0;
       });
       this.seats.clear();
       this.state.departed.clear();
@@ -575,6 +623,14 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
             s.startY = start?.y ?? 0;
             changed = true;
           }
+        } else if (
+          key === 'season' &&
+          hasIce(seasonOf({ season: value as string })) &&
+          this.hasOutdatedClient(ICE_PROTOCOL)
+        ) {
+          // Vanha asiakas ei osaa jäätä (#140): kelkkaa, avantoja eikä jään vaaroja.
+          blockedBy = Math.max(blockedBy, ICE_PROTOCOL);
+          continue;
         } else if (key === 'inflate' && value === true && this.hasOutdatedClient(BAIL_PROTOCOL)) {
           // Vanha asiakas ei osaa täyttökisaa (#458).
           blockedBy = Math.max(blockedBy, BAIL_PROTOCOL);
@@ -602,6 +658,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         void this.setMatchmaking({ maxClients: this.maxClients });
         this.fillSeats();
       }
+      // Jäällä (#140) kaikilla on potkukelkka: veneet ja venekunnat puretaan.
+      if (this.onIce)
+        this.state.players.forEach((p) => {
+          p.boat = p.seat = p.seatAsk = 0;
+        });
       // Muuttuneet säännöt: muiden pitää kuitata valmius uudelleen.
       if (changed) this.state.players.forEach((p) => (p.ready = false));
       // Botit pelaajamäärän ja valinnan mukaan; ne ovat aina valmiina.
@@ -618,7 +679,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     // Aulassa kulkupeli (#263): toisen veneeseen, omaan uuteen veneeseen tai renkaalle.
     this.onMessage(ClientMsg.boat, (client, boat: unknown) => {
       const p = this.state.players.get(client.sessionId);
-      if (!p || p.spectator || this.state.phase !== 'lobby') return;
+      if (!p || p.spectator || this.state.phase !== 'lobby' || this.onIce) return;
       // Vanha asiakas ei osaa venettä: ennen päivitystä kaikki ovat renkailla.
       if (boat !== BOAT_TUBE && this.hasOutdatedClient()) return;
       const anglers = [...this.state.players.entries()].filter(([, q]) => !q.spectator);
@@ -690,6 +751,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         return;
       }
       this.state.seed = (Math.random() * 2 ** 32) >>> 0;
+      this.clearIce();
       this.spawnPlayers(this.state.seed);
       // Sama kalakanta kuin pelaajilla (Game: Rng(seed) ja huoneen lajisto).
       this.stock = createFishPopulation(
@@ -722,6 +784,13 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         this.durationOverride ?? this.state.settings.durationMinutes * 60,
       );
       this.nextWave = 0;
+      // Jään vaarat (#140) samasta siemenestä kuin asiakkailla; avovedessä tyhjiä.
+      this.weakIce = planWeakIce(this.weather, this.state.seed, water, LUNKINJARVI.bounds);
+      this.crackEvents = planCracks(
+        this.weather,
+        this.state.seed,
+        this.durationOverride ?? this.state.settings.durationMinutes * 60,
+      );
       this.spouts = planWaterspouts(
         this.weather,
         this.state.seed,
@@ -750,6 +819,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     const outdated =
       (this.hasBoats() && clientProtocol(options) < BOAT_PROTOCOL) ||
       (this.state.settings.inflate && clientProtocol(options) < BAIL_PROTOCOL) ||
+      (this.onIce && clientProtocol(options) < ICE_PROTOCOL) ||
       (this.state.settings.species.includes('whitefish') &&
         clientProtocol(options) < WHITEFISH_PROTOCOL);
     // Vanha asiakas ei osaa piirtää venettä eikä istua kyydissä.
@@ -769,6 +839,22 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     if (options.spectate === true && this.spectatorCount() < SPECTATOR_SLOTS)
       return { spectator: true };
     throw new ServerError(4403, refusal);
+  }
+
+  /** Kisa käydään jäällä (#140): potkukelkat, avannot ja jään vaarat. */
+  private get onIce(): boolean {
+    return hasIce(seasonOf(this.state.settings));
+  }
+
+  /** Avannot ja jään vaarat pois: uusi kisa alkaa ehjältä jäältä. */
+  private clearIce() {
+    this.weakIce = [];
+    this.crackEvents = [];
+    this.nextCrack = 0;
+    this.cracks = [];
+    this.iceHoles = [];
+    this.icePos.clear();
+    this.state.holes.clear();
   }
 
   /** Joku huoneessa on valinnut veneen (#263). */
@@ -956,6 +1042,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       if (!this.state.hostId) this.state.hostId = client.sessionId;
       client.send(ServerMsg.chatHistory, this.chatLog);
       this.sendFloatDepths(client);
+      this.sendCracks(client);
       return;
     }
     // Sama selain uudesta välilehdestä: katkennut yhteys luovuttaa paikkansa,
@@ -979,6 +1066,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     }
     client.send(ServerMsg.chatHistory, this.chatLog);
     this.sendFloatDepths(client);
+    this.sendCracks(client);
   }
 
   /** Kisassa ollut palaa: paikka odottaa tai yhteys on vielä katkenneena. */
@@ -1002,7 +1090,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.state.departed.delete(seat.sessionId);
     for (const c of this.state.catches) if (c.player === seat.sessionId) c.player = id;
     if (seat.sim) {
-      const sim: Sim = { ...seat.sim, inputs: new InputQueue() };
+      const sim: Sim = { ...seat.sim, inputs: new InputQueue(), mainHeld: false };
       if (sim.boat) this.reboard(sim, seat);
       this.sims.set(id, sim);
       p.boat = sim.boat ?? 0;
@@ -1072,6 +1160,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       splashed: false,
       lastCatchAt: -Infinity,
       ...(boat && { boat, seat: BoatSeat.rower }),
+      ...(this.onIce && { driller: newDriller() }),
     });
     p.boat = boat;
     p.seat = BoatSeat.rower;
@@ -1124,6 +1213,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     // Katkon aikana tulleet viestit.
     client.send(ServerMsg.chatHistory, this.chatLog);
     this.sendFloatDepths(client);
+    this.sendCracks(client);
   }
 
   /** Pelaajan varusteet ennätykseen; ongen syötti ja kohon syvyys tilan ulkopuolelta (#847). */
@@ -1302,7 +1392,9 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       first = false;
       return near;
     };
-    const row = set.inflate ? fullInflateRow(water, rowNear, crafts.length, seed) : [];
+    // Jäällä lähdetään kelkalla suoraan: täyttökisaa ei ole (#140).
+    const row =
+      set.inflate && !this.onIce ? fullInflateRow(water, rowNear, crafts.length, seed) : [];
     const crews = new Map<number, [string, PlayerState][]>();
     this.state.players.forEach((p, id) => {
       if (!p.spectator && aboard(p)) crews.set(p.boat, [...(crews.get(p.boat) ?? []), [id, p]]);
@@ -1382,9 +1474,26 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     };
     const depthAt = st.phase === 'playing' ? fishWorld().depthAt : undefined;
     if (st.phase === 'playing') this.stepBots(weather, base);
-    for (const i of stepSims(sims, water, st.phase === 'countdown', base && wind, depthAt)) {
+    const onIce = this.onIce;
+    // Kisan päätyttyä ei enää kairata.
+    const ice: IceRules | undefined =
+      onIce && st.phase !== 'finished' ? { holes: this.iceHoles, drilled: [] } : undefined;
+    const moved = stepSims(
+      sims,
+      water,
+      st.phase === 'countdown',
+      base && wind,
+      // Jäällä ei ankkuroida.
+      onIce ? undefined : depthAt,
+      ice,
+    );
+    if (ice && st.phase === 'playing') this.stepIce(ids, sims, ice);
+    for (const i of moved) {
       const p = this.state.players.get(ids[i]!);
-      if (p) writeTube(p, sims[i]!.tube, sims[i]!.inputs.lastSeq);
+      if (!p) continue;
+      writeTube(p, sims[i]!.tube, sims[i]!.inputs.lastSeq);
+      const drill = sims[i]!.driller?.drill;
+      p.drill = drill ? 1 + Math.min(1, drill.progress) : 0;
     }
     if (st.phase === 'playing') {
       this.catchInSpouts();
@@ -1396,6 +1505,69 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
           this.seatAskUntil.delete(id);
         }
     }
+  }
+
+  /**
+   * Jään askel (#140): valmistuneet avannot tilaan, railot paukahtavat kisan
+   * kellon mukaan jonkun pilkkijän lähelle, ja jää pettää sen alta, joka ajaa
+   * heikolle jäälle tai auki olevaan railoon. Sama koodi kuin yksinpelissä
+   * (`WeatherController.updateIce`).
+   */
+  private stepIce(ids: string[], sims: Sim[], ice: IceRules) {
+    const st = this.state;
+    for (const { hole } of ice.drilled) {
+      const h = new HoleState();
+      h.x = hole.x;
+      h.y = hole.y;
+      st.holes.push(h);
+    }
+    // Vanhin avanto jäätyy umpeen, kun enimmäismäärä täyttyy (`addHole`).
+    while (st.holes.length > this.iceHoles.length) st.holes.shift();
+    while (
+      this.nextCrack < this.crackEvents.length &&
+      this.crackEvents[this.nextCrack]!.t - ICE_CRACK.warning <= st.clock
+    ) {
+      const targets = ids.flatMap((id, i) => (this.capsized(id) ? [] : [sims[i]!.tube.pos]));
+      const crack = openCrack(
+        this.crackEvents[this.nextCrack++]!,
+        targets,
+        water,
+        LUNKINJARVI.bounds,
+      );
+      this.cracks.push(crack);
+      this.broadcast(ServerMsg.crack, crack);
+    }
+    const falls: IceFallMessage['falls'] = [];
+    ids.forEach((id, i) => {
+      const sim = sims[i]!;
+      const pos = sim.tube.pos;
+      const from = this.icePos.get(id) ?? pos;
+      this.icePos.set(id, pos);
+      const p = st.players.get(id);
+      if (!p || this.capsized(id)) return;
+      const fall = iceBreak(this.weakIce, this.cracks, st.clock, from, pos);
+      if (!fall) return;
+      // Ylös kömmitään kantavalle jäälle; rannan vieressä jäädään paikalleen.
+      const out = water.isWater(fall.out) ? fall.out : from;
+      sim.tube = { ...sim.tube, pos: out, vel: { x: 0, y: 0 }, angVel: 0 };
+      if (sim.driller) sim.driller.drill = null;
+      this.icePos.set(id, out);
+      writeTube(p, sim.tube, sim.inputs.lastSeq);
+      p.drill = 0;
+      p.capsizedUntil = st.clock + BIG_WAVE.recover;
+      this.punish(
+        id,
+        isPenalty(st.settings.capsizePenalty) ? st.settings.capsizePenalty : 'none',
+        capsizeTimeOut(seasonOf(st.settings)),
+      );
+      falls.push({ id, x: fall.hole.x, y: fall.hole.y });
+    });
+    if (falls.length > 0) this.broadcast(ServerMsg.iceFall, { falls } satisfies IceFallMessage);
+  }
+
+  /** Liittyvälle jo paukahtaneet railot, jotka eivät ole vielä jäätyneet umpeen (#140). */
+  private sendCracks(client: Client): void {
+    for (const c of this.cracks) if (c.until > this.state.clock) client.send(ServerMsg.crack, c);
   }
 
   /**
@@ -1421,6 +1593,9 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       );
       if (p.untangle >= 1) this.untangle(id, p.tangledWith, 'untangled', id);
     }
+    // Jäällä (#140) siimat kulkevat avannoista suoraan alas eivätkä sotkeudu,
+    // vaikka kaksi pilkkisi samasta avannosta.
+    if (this.onIce) return;
     const lines = [...this.sims.entries()].flatMap(([id, sim]) => {
       const p = st.players.get(id);
       if (!p || p.tangledWith || p.lureStage < LureStage.water) return [];
@@ -1739,8 +1914,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
   private syncBots() {
     const st = this.state;
     if (st.phase !== 'lobby') return;
+    // Botit eivät vielä osaa pilkkiä (#140): jäällä paikat jäävät tyhjiksi.
     const want =
-      st.settings.bots === 'fill' ? Math.max(0, st.settings.maxPlayers - this.anglerCount()) : 0;
+      st.settings.bots === 'fill' && !this.onIce
+        ? Math.max(0, st.settings.maxPlayers - this.anglerCount())
+        : 0;
     const ids = [...st.players.keys()].filter(isBotId).sort((a, b) => botIndex(a) - botIndex(b));
     while (ids.length > want) this.removeBot(ids.pop()!);
     for (let i = 0; ids.length < want; i++) {

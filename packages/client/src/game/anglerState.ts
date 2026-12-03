@@ -10,6 +10,8 @@ export interface FollowedAngler {
   pole?: boolean;
   /** Ongen kohon syvyys (m) palvelimelta (#822). */
   floatDepth?: number | undefined;
+  /** Kairaa avantoa jäällä (#140): edistyminen 0–1. */
+  drill?: number | undefined;
 }
 
 /**
@@ -17,9 +19,26 @@ export interface FollowedAngler {
  * pituus, esim. "Onki · kala kiinni · 9,1 m". `surfaced` = kala pinnassa
  * nostettavana (#813). Siiman pituus on suora matka vieheeseen. Ongella
  * mukana on kohon syvyys, ja kun koho makaa kuvassa kyljellään (`lying`,
- * sama sääntö kuin kuvassa), vaihe on "syötti pohjassa" (#828).
+ * sama sääntö kuin kuvassa), vaihe on "syötti pohjassa" (#828). Jäällä (`ice`,
+ * #140) rivi kertoo kairauksen ja pilkin vaiheen, esim. "Pilkki · kairaa 60 %".
  */
-export function anglerState(p: FollowedAngler, surfaced = false, lying = false): string {
+export function anglerState(
+  p: FollowedAngler,
+  surfaced = false,
+  lying = false,
+  ice = false,
+): string {
+  if (ice) {
+    const stage =
+      p.drill !== undefined
+        ? t('spectate.iceDrill', { pct: Math.floor(p.drill * 100) })
+        : p.lure === null || p.lureStage === LureStage.none
+          ? t('spectate.iceIn')
+          : p.lureStage === LureStage.hooked
+            ? t(surfaced ? 'spectate.iceSurfaced' : 'spectate.stageHooked')
+            : t('spectate.iceWater');
+    return `${t('method.ice')} · ${stage}`;
+  }
   const method = t(p.fly ? 'method.fly' : p.pole ? 'method.pole' : 'method.spin');
   const out = p.lure !== null && p.lureStage !== LureStage.none;
   const hooked = out && p.lureStage === LureStage.hooked;

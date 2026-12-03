@@ -11,6 +11,7 @@ import {
   botIndex,
   botSkillFor,
   BOT_PROTOCOL,
+  ICE_PROTOCOL,
   type BotSkill,
   isSpeciesId,
   isTimeOfDay,
@@ -41,6 +42,9 @@ import {
   type EmoteMessage,
   type SurfacedFish,
   type SurfacedMessage,
+  type Crack,
+  type IceFallMessage,
+  isCrack,
   isSurfacedFish,
   isFloatDepthMessage,
   SURFACED_PROTOCOL,
@@ -266,6 +270,8 @@ export interface OldVersionView {
   whitefish: boolean;
   /** Täyttökisa ei käy (#458). */
   inflate: boolean;
+  /** Talven pilkkikisa ei käy (#140). */
+  ice: boolean;
 }
 
 export interface LobbyView {
@@ -293,6 +299,8 @@ export interface LobbyView {
   canInflate: boolean;
   /** Palvelin osaa botit (#624). */
   canBots: boolean;
+  /** Palvelin osaa talven jään: kelkan, avannot ja jään vaarat (#140). */
+  canIce: boolean;
   /** Vanhan version pelaajat (#554); null = kaikilla on palvelimen versio. */
   oldVersion: OldVersionView | null;
 }
@@ -343,6 +351,8 @@ export interface PlayerSchema {
   inflateSeed?: number;
   /** Veneen vesillelasku täyttökisassa (#458); vanha palvelin ei lähetä. */
   boatLaunch?: Partial<LaunchNet>;
+  /** Kairaus jäällä (#140): 0 = ei kairaa, muuten edistyminen + 1; vanha palvelin ei lähetä. */
+  drill?: number;
   ack: number;
   lureX: number;
   lureY: number;
@@ -407,6 +417,8 @@ export interface StateSchema {
   catches: Iterable<CatchSchema>;
   /** Kesken kisan lähteneet (vanha sessionId); puuttuu vanhalta palvelimelta. */
   departed?: Map<string, { name: string; boat: number; early: boolean }>;
+  /** Kisan avannot (#140); puuttuu vanhalta palvelimelta. */
+  holes?: { length: number; at(i: number): { x: number; y: number } | undefined };
   /** Puuttuu palvelimelta, joka on vanhempi kuin PROTOCOL_VERSION 2. */
   protocol?: number;
   /** Pelaajien asiakasversiot (sessionId → protokolla, #554); vanha palvelin ei lähetä. */
@@ -460,6 +472,15 @@ export class NetSession {
    * koska syvyys tulee varusteiden mukana ennen kisaa.
    */
   readonly floatDepths = new Map<string, number>();
+  /**
+   * Kisan paukahtaneet railot (#140). Talteen täällä, koska kesken kisan
+   * liittyvä saa auki olevat railot ennen kuin peli on käynnissä.
+   */
+  cracks: Crack[] = [];
+  /** Jää paukahti: uusi railo. */
+  onCrack: ((crack: Crack) => void) | null = null;
+  /** Jää petti kalastajien alta. */
+  onIceFall: ((msg: IceFallMessage) => void) | null = null;
   /** Viimeisimmät chat-viestit, vanhin ensin. */
   chat: ChatMessage[] = [];
   /** Päättyneen kisan tilastot sessionId:n mukaan (#367); uusi kisa tyhjentää. */
@@ -496,6 +517,7 @@ export class NetSession {
     });
     room.onMessage(ServerMsg.started, (m: StartedMessage) => {
       this.raceStats = new Map();
+      this.cracks = [];
       this.onStarted?.(m, this.view());
     });
     room.onMessage(ServerMsg.stats, (m: unknown) => {
@@ -531,6 +553,15 @@ export class NetSession {
     });
     room.onMessage(ServerMsg.surfaced, (m: SurfacedMessage) => {
       if (m && typeof m.from === 'string' && isSurfacedFish(m)) this.onSurfaced?.(m);
+    });
+    room.onMessage(ServerMsg.crack, (m: unknown) => {
+      // Katkon jälkeen palvelin lähettää auki olevat railot uudelleen.
+      if (!isCrack(m) || this.cracks.some((c) => c.t === m.t)) return;
+      this.cracks.push(m);
+      this.onCrack?.(m);
+    });
+    room.onMessage(ServerMsg.iceFall, (m: IceFallMessage) => {
+      if (Array.isArray(m?.falls)) this.onIceFall?.(m);
     });
     room.onMessage(ServerMsg.floatDepth, (m: unknown) => {
       if (isFloatDepthMessage(m))
@@ -670,6 +701,7 @@ export class NetSession {
       canSeason: this.serverProtocol >= SEASON_PROTOCOL,
       canInflate: this.serverProtocol >= INFLATE_PROTOCOL,
       canBots: this.serverProtocol >= BOT_PROTOCOL,
+      canIce: this.serverProtocol >= ICE_PROTOCOL,
       oldVersion:
         old.length === 0
           ? null
@@ -678,6 +710,7 @@ export class NetSession {
               // Samat rajat kuin palvelimen asetusten suodatuksessa.
               whitefish: this.serverProtocol >= WHITEFISH_PROTOCOL && oldest < WHITEFISH_PROTOCOL,
               inflate: this.serverProtocol >= BAIL_PROTOCOL && oldest < BAIL_PROTOCOL,
+              ice: this.serverProtocol >= ICE_PROTOCOL && oldest < ICE_PROTOCOL,
             },
     };
   }

@@ -572,6 +572,7 @@ export class FishingController {
     if (events.splash && iceGear) {
       // Pilkki molskahtaa avantoon: pieni loiske, ei renkaita jäälle.
       sounds.play('jigDrop');
+      net?.sendSplash(events.splash);
     } else if (events.splash) {
       // Perho laskeutuu pienellä roiskeella, popperi isommalla (#236).
       const tk = host.fishing.tackle;

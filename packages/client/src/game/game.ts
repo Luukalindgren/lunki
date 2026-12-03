@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import {
+  drillSpot,
+  holeInReach,
+  type Crack,
   breakingStrength,
   isFly,
   isPole,
@@ -132,7 +135,7 @@ import { Guide, loadGuide } from './guide';
 import { WeatherController, type WeatherHost } from './weatherController';
 import { IceController, type IceHost } from './iceController';
 import { IceHolesView } from './iceHolesView';
-import { poseSled, setSledFigure, showSledBody, sledEye } from './sledFigure';
+import { poseSled, setSledFigure, showSledBody, sledEye, sledOffset } from './sledFigure';
 
 export type { NetLink } from './netBridge';
 
@@ -193,7 +196,12 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
   readonly water: WaterBody;
   readonly bottom: LakeBottom;
   /** Järven syvyys (m): muiden ongen koho makaa, kun syötti on pohjassa (#822). */
+  /** Kairauksen nappi oli pohjassa edellisellä askeleella (#140). */
+  private drillWasHeld = false;
   private readonly depthAt = (p: Vec2): number => this.bottom.depthAt(p);
+  /** Avanto kalastajan edessä (#140): muiden kalastajien istuma-asento. */
+  private readonly holeAt = (pos: Vec2, heading: number): Vec2 | null =>
+    holeInReach(this.ice.holes, pos, heading);
   tube: TubeState;
   prevTube: TubeState;
   /**
@@ -623,6 +631,26 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     this.weather.onCapsize(cause);
   }
 
+  /** Palvelimen viesti: jää paukahti ja railo repeää (#140). */
+  onCrack(crack: Crack, quiet = false): void {
+    this.weather.onCrack(crack, quiet);
+  }
+
+  /** Palvelimen viesti: jää petti oman kelkan alta kohdassa `hole`. */
+  onIceFall(hole: Vec2): void {
+    this.weather.onIceFall(hole);
+  }
+
+  /** Jonkun muun alta petti jää: aukko näkyviin ja loiskahdus suunnastaan. */
+  onRemoteIceFall(hole: Vec2): void {
+    this.weather.onRemoteIceFall(hole);
+  }
+
+  /** Moninpelissä avannot ovat palvelimen ja kaikkien yhteisiä (#140). */
+  get sharedHoles(): boolean {
+    return this.net !== null;
+  }
+
   startFlight(flight: SpoutFlight | null): void {
     this.weather.startFlight(flight);
   }
@@ -799,17 +827,22 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     // Maalla välilyönnin toiminto katsotaan ennen askelta: kyytiin hypyn aikana
     // toimintoa ei enää ole, eikä sama painallus ole heittoyritys (#464).
     const shoreAction = this.craft.shoreAction;
-    this.craft.step(dt, { frozen, capsized, reelHeld });
-    if (onIce)
-      this.ice.step(dt, {
-        frozen: frozen || capsized || timeOut > 0 || this.emoteActive,
-        held: reelHeld,
-        pressed:
-          (c.wasPressed('pointer') && !fingerOff) ||
-          c.wasPressed('castForward') ||
-          c.wasPressed('drill') ||
-          c.wasPressed('jigDrop'),
-      });
+    const iceFrozen = frozen || capsized || timeOut > 0 || this.emoteActive;
+    // Kairauksen nappi: pohjassa, kun iso nappi on pohjassa eikä jäähy estä, ja
+    // painallus on sen nouseva reuna. Moninpelissä palvelin kairaa samasta
+    // tiedosta (syötteen `main`) samalla tilakoneella. Oman avannon kuittausta
+    // odottaessa nappi pidetään palvelimelle pohjassa.
+    const drillHeld = onIce && reelHeld && !iceFrozen;
+    const drillPressed = drillHeld && !this.drillWasHeld;
+    this.drillWasHeld = drillHeld;
+    this.craft.step(dt, {
+      frozen,
+      capsized,
+      reelHeld,
+      iceMain: drillHeld || (onIce && this.ice.awaiting),
+    });
+    if (onIce && net) this.ice.syncHoles(net.world.holes, dt);
+    if (onIce) this.ice.step(dt, { frozen: iceFrozen, held: drillHeld, pressed: drillPressed });
     const f = this.fishing;
     // Maalta ei kalasteta (#457): heitto ei lähde, ja yritys kertoo miksi.
     const ashore = this.craft.ashore;
@@ -1100,7 +1133,13 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
    * omassa POV:ssa. Vavan asento (heitto, vastaisku, väsytyksen taipuma)
    * tulee muiden piirrosta, ja siima lähtee tämän vavan kärjestä.
    */
-  private followedPov(o: RemotePlayer, pos: Vec2, heading: number): void {
+  private followedPov(
+    o: RemotePlayer,
+    pos: Vec2,
+    heading: number,
+    /** Kelkalla (#140): pilkkivavan käden korkeus silmistä (m); null avovedessä. */
+    sledRaise: number | null = null,
+  ): void {
     const remote = this.net!.remoteView;
     const pose = remote.poseOf(o.id);
     const tube = this.povTube;
@@ -1108,7 +1147,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       tube.setAppearance(o.appearance);
       this.followedLook = o.id;
     }
-    tube.group.visible = o.boat === 0;
+    // Kelkalla seurattavan kelkka ja kaira ovat muiden piirroksen hahmossa.
+    tube.group.visible = o.boat === 0 && sledRaise === null;
     const now = performance.now();
     const rock = this.weather.shownRock;
     if (tube.group.visible) {
@@ -1135,8 +1175,14 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     const side = rodSideOffset(heading);
     // Onkijalla on pitkä vapa kuten omassa kuvassa (#811).
     const tip = rodTip(pos, heading, o.pole === true ? POLE.reach : CAST.rodReach);
-    tip.x += side.x;
-    tip.y += side.y;
+    // Pilkkivavan kärki on avannon yllä, ei oikean käden linjalla.
+    // Väsytyksessä kala ui jään alla, mutta siima kulkee yhä avannosta.
+    if (sledRaise !== null)
+      Object.assign(tip, this.holeAt(o.pos, heading) ?? drillSpot(o.pos, heading));
+    else {
+      tip.x += side.x;
+      tip.y += side.y;
+    }
     const length = o.lure ? distance(pos, o.lure) : 0;
     const cranking = o.lureStage === LureStage.water && length < this.followedLine - 0.005;
     this.followedLine = length;
@@ -1157,7 +1203,12 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       state,
       cranking,
       o.appearance.line,
-      { fly: o.fly === true, pole: o.pole === true, pose },
+      {
+        fly: o.fly === true,
+        pole: o.pole === true,
+        pose,
+        ...(sledRaise !== null && { tipY: ICE_ROD.tipHeight, raise: sledRaise }),
+      },
     );
     remote.firstPerson = { id: o.id, tip: toWorld(end, end.h) };
   }
@@ -1344,11 +1395,15 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     // Kelkalla (#140) sama hahmo piirretään silminkin: oma vartalo piiloon,
     // kelkka, kaira ja avanto näkyviin. Pilkkivapa on kädessä vain istuessa.
     const icePose = this.ice.active && !this.spectating ? this.ice.poseAt(alpha) : null;
-    const jigging = icePose !== null && icePose.sit > 0.5 && icePose.drill < 0.5;
+    // Katsojan silmin (#564) seurattavan kelkka ja asento tulevat muiden piirrosta.
+    const watched = eyes && this.ice.active ? this.net!.remoteView.sledPoseOf(eyes.id) : null;
+    const sledPose = icePose ?? watched;
+    const jigging = sledPose !== null && sledPose.sit > 0.5 && sledPose.drill < 0.5;
     this.tubeMesh.visible = (!pov || icePose !== null) && !this.spectating && !standing;
     if (icePose) showSledBody(this.tubeMesh, !pov);
     this.povRod.group.visible =
-      (pov && !this.spectating && !standing && (!icePose || jigging)) || eyes !== null;
+      (pov && !this.spectating && !standing && (!icePose || jigging)) ||
+      (eyes !== null && (!watched || jigging));
     // Paikanvaihdossa (#357) hahmo liukuu uudelle paikalle ja vene keinahtaa.
     const now = performance.now() / 1000;
     const boatNo = w && !this.spectating ? w.boat : 0;
@@ -1397,6 +1452,10 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         this.tubeMesh.rotation.x = PLUNGE_TILT * sunk;
       }
       this.tubeMesh.position.copy(toWorld(eyeAt, height));
+    } else if (watched) {
+      const o = sledOffset(watched.sit, watched.drill);
+      eyeAt = { x: body.x + Math.cos(heading) * o.x, y: body.y + Math.sin(heading) * o.x };
+      eyeHeight = sledEye(watched.sit, watched.drill);
     }
     // Vavan liike (nosto, taipuma); siima lähtee piirretyn vavan kärjestä.
     const rodPose = this.angler.rodPose();
@@ -1455,15 +1514,15 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
                   // Pumpatessa (#458) katse alas renkaaseen ja pumppuun.
                   pitch: shore.inflate ? -0.7 : -0.15,
                 }
-              : icePose
+              : sledPose
                 ? // Kelkalla (#140) silmät ovat seisovan tai istuvan korkeudella, katse avantoon.
                   {
                     lift: eyeHeight - EYE_HEIGHT,
                     roll: 0,
                     pitch:
                       SLED_VIEW.ride +
-                      (SLED_VIEW.sit - SLED_VIEW.ride) * icePose.sit * (1 - icePose.drill) +
-                      (SLED_VIEW.drill - SLED_VIEW.ride) * icePose.drill,
+                      (SLED_VIEW.sit - SLED_VIEW.ride) * sledPose.sit * (1 - sledPose.drill) +
+                      (SLED_VIEW.drill - SLED_VIEW.ride) * sledPose.drill,
                   }
                 : {
                     lift: sway.lift - 0.7 * (roll / Math.PI) + seated + BOAT_LAND_LEAN.lift * lean,
@@ -1471,7 +1530,13 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
                     pitch: sway.pitch - BOAT_LAND_LEAN.pitch * lean,
                   },
       );
-      if (eyes) this.followedPov(eyes, pos, heading);
+      if (eyes)
+        this.followedPov(
+          eyes,
+          watched ? eyeAt : pos,
+          heading,
+          watched ? eyeHeight - EYE_HEIGHT - SLED_VIEW.hand : null,
+        );
       else this.updatePovTube(body, heading, roll, air !== null || standing);
       // Vapa oikeasta kädestä kärkeen; kärki on siiman alkupiste.
       const side = rodSideOffset(heading);
@@ -1553,8 +1618,19 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         follower = f;
     // Jään alla seuraava kala ei näy pinnalla.
     this.fishingView.follower = this.ice.active ? null : (follower?.pos ?? null);
-    if (this.ice.active)
-      this.iceHoles.update(this.ice.holes, this.ice.drill, lake ? null : this.view.metersPerPixel);
+    if (this.ice.active) {
+      // Oma ja muiden kesken oleva kairaus: sohjorengas kasvaa kairan alla.
+      const drills = this.ice.drill ? [this.ice.drill] : [];
+      for (const o of this.net?.world.others() ?? [])
+        if (o.drill !== undefined)
+          drills.push({ at: drillSpot(o.pos, o.heading), progress: o.drill });
+      this.iceHoles.update(
+        this.ice.holes,
+        this.ice.version,
+        drills,
+        lake ? null : this.view.metersPerPixel,
+      );
+    }
     this.fishingView.update(
       this.fishing,
       this.angler.context(),
@@ -1618,6 +1694,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         }));
       const remote = this.net.remoteView;
       remote.pov = lake;
+      remote.ice = this.ice.active;
+      remote.holeAt = this.holeAt;
       remote.heightAt = groundAt;
       remote.depthAt = this.depthAt;
       remote.pixel = remote.pov ? this.pov.pixelSize : this.view.metersPerPixel;
@@ -1627,6 +1705,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     if (bots) {
       const remote = bots.remoteView;
       remote.pov = lake;
+      remote.ice = this.ice.active;
+      remote.holeAt = this.holeAt;
       remote.heightAt = groundAt;
       remote.pixel = remote.pov ? this.pov.pixelSize : this.view.metersPerPixel;
       remote.update(bots.others(), this.camera, this.stage!.canvas, this.tube.pos);

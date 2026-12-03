@@ -114,6 +114,8 @@ export interface CraftStep {
   frozen: boolean;
   capsized: boolean;
   reelHeld: boolean;
+  /** Jäällä (#140) iso nappi on pohjassa: palvelin kairaa siitä (syötteen `main`). */
+  iceMain: boolean;
 }
 
 /**
@@ -258,7 +260,9 @@ export class CraftController {
         : read;
     // Kelkalla kalastaja katsoo menosuuntaan: {forward} potkii eteen ja {back} jarruttaa.
     const onIce = this.onIce;
-    const raw = onIce ? { ...turned, kick: hold === 'brake' ? -1 : -turned.kick } : turned;
+    const raw = onIce
+      ? { ...turned, kick: hold === 'brake' ? -1 : -turned.kick, ...(s.iceMain && { main: true }) }
+      : turned;
     const rodStage = host.fishing.stage;
     const rodInHand =
       rodStage === 'charging' ||

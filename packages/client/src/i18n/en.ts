@@ -255,9 +255,11 @@ export const en: Record<keyof typeof fi, string> = {
   'settings.seasonHint':
     'Spring is early May, summer the nightless nights of early July, autumn the October foliage and winter mid-February on the ice.',
   'settings.seasonRoomHint':
-    'Spring is early May, summer the nightless nights of early July and autumn the October foliage. Winter ice fishing is single player only for now and comes to multiplayer later.',
+    'Spring is early May, summer the nightless nights of early July and autumn the October foliage. Winter ice fishing becomes available once the game server is updated.',
   'settings.winterHint':
-    'Winter is mid-February: the lake is frozen, you travel on a kicksled and fish with a jig through a hole you drill yourself. Winter is a solo trial for now: bots and multiplayer come later.',
+    'Winter is mid-February: the lake is frozen, you travel on a kicksled and fish with a jig through a hole you drill yourself. Bots come onto the ice later.',
+  'settings.winterRoomHint':
+    'Winter is mid-February: the lake is frozen, everyone travels on a kicksled and fishes with a jig. Holes are shared: you may fish a hole someone else drilled. Bots come onto the ice later.',
   'settings.weather': 'Weather',
   'settings.lightning': 'Lightning',
   'settings.capsize': 'Capsizing',
@@ -476,6 +478,8 @@ export const en: Record<keyof typeof fi, string> = {
   'lobby.you': ' (you)',
   'lobby.oldVersion': 'old version',
   'lobby.oldVersionHint': '{names}: old game version. Ask them to reload the page.',
+  'lobby.oldVersionIce':
+    '{names}: old game version. Winter ice fishing is unavailable until the page is reloaded.',
   'lobby.oldVersionWhitefish':
     '{names}: old game version. Whitefish is unavailable until the page is reloaded.',
   'lobby.oldVersionInflate':
@@ -1286,6 +1290,10 @@ export const en: Record<keyof typeof fi, string> = {
   'spectate.stageSurfaced': 'fish at the surface',
   'spectate.stageBottom': 'bait on the bottom',
   'spectate.floatDepth': 'float {m} m',
+  'spectate.iceDrill': 'drilling {pct} %',
+  'spectate.iceIn': 'jig in hand',
+  'spectate.iceWater': 'jigging',
+  'spectate.iceSurfaced': 'fish at the hole',
   // Big screen and auto director (#564).
   'broadcast.live': 'LIVE · {who} · {what}',
   'broadcast.screenName': 'Big screen',
@@ -1442,7 +1450,7 @@ export const en: Record<keyof typeof fi, string> = {
     'In winter the lake is frozen and covered in snow, and everyone has a kicksled. The method is ice fishing; spinning, fly and pole wait for summer.\n{forward} = kick. The sled runs the way it points and glides a long way between kicks. {turn} = turn, {back} = brake.\nYour colours carry over: the tube colour is the sled, the fins are the boots and mittens, and the shirt is the winter suit and fur hat.',
   'manual.ice.hole': 'The hole',
   'manual.ice.holeText':
-    'Hold {drill} = drill a hole in front of the sled. If the sled is still gliding, the same press brakes it first.\nDrilling takes about {s} seconds and costs stamina; it is slower when you are tired. If you let go, the hole stays unfinished and the same button carries on.\nHoles last the whole competition, and you can return to a finished one: stop with the hole in front of the sled.\nIn water shallower than {shallow} m the auger scares nearby fish for a while.',
+    'Hold {drill} = drill a hole in front of the sled. If the sled is still gliding, the same press brakes it first.\nDrilling takes about {s} seconds and costs stamina; it is slower when you are tired. If you let go, the hole stays unfinished and the same button carries on.\nHoles last the whole competition, and you can return to a finished one: stop with the hole in front of the sled. In multiplayer the holes are shared, and you may fish from a hole someone else drilled.\nIn water shallower than {shallow} m the auger scares nearby fish for a while.',
   'manual.ice.jig': 'Jigging',
   'manual.ice.jigText':
     '{jigDrop} at a hole = lower the jig. It sinks to {off} cm above the bottom.\n{jig} briefly = twitch. A twitch draws fish in and they mostly bite in the pause after it: twitch, wait a moment and twitch again. A jig that has hung still for long is ignored.\n{jigShallower}/{jigDeeper} = jig up or down {step} cm at a time. Holding {jig} reels the jig up, and {cancel} lifts it out of the hole.\n{lure} = change the jig. The vertical jig is an all-rounder for perch, the balance jig is for big perch and predators, and the mormyshka with a maggot is for roach, bream and wary fish.',

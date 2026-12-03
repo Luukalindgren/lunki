@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SEASONS, SEASON_IDS, isPlayableSeason, isRoomSeason, isSeason, seasonOf } from './season';
+import { SEASONS, SEASON_IDS, isPlayableSeason, isSeason, seasonOf } from './season';
 import {
   START_HOUR,
   TIME_OF_DAY_IDS,
@@ -149,13 +149,11 @@ it('tunnistaa kelvolliset arvot', () => {
   expect(isTimeOfDay('toString')).toBe(false);
 });
 
-it('talvi on pelattava kausi, moninpelin huoneessa ei vielä (#140)', () => {
+it('talvi on pelattava kausi (#140)', () => {
   for (const s of SEASON_IDS) expect(isSeason(s)).toBe(true);
   expect(isSeason('toString')).toBe(false);
   expect(isPlayableSeason('autumn')).toBe(true);
   expect(isPlayableSeason('winter')).toBe(true);
-  expect(isRoomSeason('autumn')).toBe(true);
-  expect(isRoomSeason('winter')).toBe(false);
   expect(seasonOf({ season: 'winter' })).toBe('winter');
   expect(seasonOf({ season: 'monsoon' })).toBe('summer');
   expect(seasonOf({})).toBe('summer');

@@ -28,6 +28,7 @@ function setup(season: 'summer' | 'winter' = 'winter', onWater = true) {
     rng: new Rng(1),
     settings: { ...DEFAULT_SETTINGS, season },
     spectating: false,
+    sharedHoles: false,
     tube: {
       pos: { x: 0, y: 0 },
       vel: { x: 0, y: 0 },
@@ -146,5 +147,55 @@ describe('jää ja avannot (#140)', () => {
     const now = ice.poseAt(1).sit;
     expect(ice.poseAt(0).sit).toBe(1);
     expect(ice.poseAt(0.5).sit).toBeCloseTo((1 + now) / 2, 6);
+  });
+
+  it('moninpelissä avannot tulevat palvelimelta, ja oma avanto odottaa kuittausta', () => {
+    const { host, ice, hold } = setup();
+    (host as { sharedHoles: boolean }).sharedHoles = true;
+    // Toisen kairaama avanto näkyy heti.
+    const far = [{ x: 30, y: 4 }];
+    ice.syncHoles(far, DT);
+    expect(ice.holes).toEqual(far);
+    const version = ice.version;
+    // Sama lista uudestaan ei muuta mitään.
+    ice.syncHoles(far, DT);
+    expect(ice.version).toBe(version);
+
+    // Oma avanto valmistuu ensin omassa selaimessa ja pysyy listassa.
+    hold(ICE.drillTime + 0.2);
+    expect(ice.awaiting).toBe(true);
+    const mine = ice.hole!;
+    ice.syncHoles(far, DT);
+    expect(ice.holes).toHaveLength(2);
+    expect(ice.holes).toContainEqual(mine);
+    // Palvelin kuittaa: avanto on listassa vain kerran, eikä nappia enää pidetä.
+    ice.syncHoles([...far, { x: mine.x, y: mine.y }], DT);
+    expect(ice.awaiting).toBe(false);
+    expect(ice.holes).toHaveLength(2);
+  });
+
+  it('kuittaamaton oma avanto katoaa hetken päästä', () => {
+    const { host, ice, hold } = setup();
+    (host as { sharedHoles: boolean }).sharedHoles = true;
+    const none: never[] = [];
+    hold(ICE.drillTime + 0.2);
+    expect(ice.awaiting).toBe(true);
+    for (let i = 0; i < 4 * 60; i++) ice.syncHoles(none, DT);
+    expect(ice.awaiting).toBe(false);
+    expect(ice.holes).toHaveLength(0);
+  });
+
+  it('palvelimen avanto päättää oman kesken olevan kairauksen', () => {
+    const { host, ice, hold, played } = setup();
+    (host as { sharedHoles: boolean }).sharedHoles = true;
+    hold(ICE.drillTime * 0.9);
+    expect(ice.drill).not.toBeNull();
+    const at = ice.drill!.at;
+    ice.syncHoles([{ x: at.x, y: at.y }], DT);
+    expect(ice.drill).toBeNull();
+    expect(ice.working).toBe(false);
+    expect(ice.awaiting).toBe(false);
+    expect(ice.holes).toHaveLength(1);
+    expect(played).toContain('holeDone');
   });
 });

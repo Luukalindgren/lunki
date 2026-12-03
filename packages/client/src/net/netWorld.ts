@@ -16,7 +16,11 @@ import {
   BIG_WAVE,
   BoatSeat,
   anchorFromNet,
-  CRAFTS,
+  craftFor,
+  seasonOf,
+  hasIce,
+  type Crack,
+  type IceFallMessage,
   LureStage,
   NET_DT,
   passengerInput,
@@ -106,6 +110,8 @@ export interface RemotePlayer {
   bailing?: BailPose;
   /** Soutajalla: vene rannalla täyttökisassa (#458). */
   launch?: BoatLaunch;
+  /** Kairaa avantoa jäällä (#140): edistyminen 0–1; puuttuu, kun ei kairaa. */
+  drill?: number;
 }
 
 /** Äyskäröijä piirtohetkellä (#458): seisoo veneen laidan vieressä katse veneeseen. */
@@ -268,8 +274,14 @@ export class NetWorld {
       seatAsk: number | null;
       /** Vieheen vaihe edellisessä tilassa: lennosta veteen = roiske (#371). */
       lureStage: number;
+      /** Kairaus jäällä (#140): edistyminen 0–1 tai null. */
+      drill: number | null;
     }
   >();
+  /** Kisa käydään jäällä (#140): kulkupelinä on potkukelkka. */
+  private ice = false;
+  /** Kisan avannot palvelimelta (#140); lista vaihtuu, kun avannot muuttuvat. */
+  holes: readonly Vec2[] = [];
   /** Oma paikka veneessä; 0/0 = kelluntarengas. */
   private ownBoat = 0;
   private ownSeat: number = BoatSeat.rower;
@@ -319,8 +331,12 @@ export class NetWorld {
   onChatBubble: ((msg: ChatMessage) => void) | null = null;
   /** Uusi punnittu saalis kisan aikana ja saajan paikka (tulossivun karttaan, tunnisteena nimi). */
   onCatchSeen: ((mark: RaceCatchMark, own: boolean, player: string) => void) | null = null;
-  /** Toisen pelaajan viehe putosi veteen (roiskeen ääni, #371). */
-  onRemoteSplash: ((pos: Vec2) => void) | null = null;
+  /** Toisen pelaajan viehe putosi veteen (roiskeen ääni, #371); `jig` = pilkki avantoon. */
+  onRemoteSplash: ((pos: Vec2, jig: boolean) => void) | null = null;
+  /** Jää paukahti: railo repeää varoitusajan päästä (#140). */
+  onCrack: ((crack: Crack) => void) | null = null;
+  /** Jää petti kalastajien alta (#140). */
+  onIceFall: ((msg: IceFallMessage) => void) | null = null;
 
   constructor(
     private readonly session: NetSession,
@@ -349,6 +365,15 @@ export class NetWorld {
     session.onEmote = (m) => this.onEmote?.(m);
     session.onSurfaced = (m) => this.onSurfaced?.(m);
     session.onChatBubble = (m) => this.onChatBubble?.(m);
+    session.onCrack = (c) => this.onCrack?.(c);
+    session.onIceFall = (m) => this.onIceFall?.(m);
+    this.ice = hasIce(seasonOf(session.room.state.settings ?? {}));
+    this.predictor.craft = craftFor('tube', seasonOf(session.room.state.settings ?? {}));
+  }
+
+  /** Jo paukahtaneet railot (#140): kesken kisan tullut saa ne liittyessään. */
+  get cracks(): readonly Crack[] {
+    return this.session.cracks;
   }
 
   /** Oma kala nousi pintaan: muut piirtävät sen (#813). */
@@ -508,7 +533,8 @@ export class NetWorld {
 
   /** Ankkuri käyttöön ennakoinnissa, jos palvelin osaa sen. */
   enableAnchor(depthAt: DepthAt): void {
-    if (this.canAnchor) this.predictor.depthAt = depthAt;
+    // Jäällä ei ankkuroida (#140).
+    if (this.canAnchor && !this.ice) this.predictor.depthAt = depthAt;
   }
 
   /** Palvelin laskee rantautumisen (#457); vanhan kanssa ranta on seinä. */
@@ -601,7 +627,8 @@ export class NetWorld {
     this.renderOffset.x *= decay;
     this.renderOffset.y *= decay;
     // Maihin renkaalla, kun viehe on sisällä (sama sääntö kuin palvelimella, #457).
-    this.predictor.canLand = this.canLand && !this.ownBoat && lureStage === LureStage.none;
+    this.predictor.canLand =
+      this.canLand && !this.ice && !this.ownBoat && lureStage === LureStage.none;
     let tube = this.predictor.step(this.effectiveInput(input, lureStage, reeling), wind);
     // Kyydissä paikka tulee veneestä, sellaisena kuin se piirretään.
     const boat = this.passenger ? this.rowerOfOwnBoat() : null;
@@ -614,6 +641,9 @@ export class NetWorld {
 
   private onState(s: StateSchema): void {
     const stamp = this.stamps.stamp(this.clock(), s.phase === 'playing' ? s.clock : null);
+    const season = seasonOf(s.settings ?? {});
+    this.ice = hasIce(season);
+    this.syncHoles(s);
     const seen = new Set<string>();
     const others: CraftBody[] = [];
     s.players.forEach((p, id) => {
@@ -624,7 +654,7 @@ export class NetWorld {
         this.ownBoat = p.boat ?? 0;
         this.ownSeat = this.ownBoat ? (p.seat ?? 0) : BoatSeat.rower;
         this.ownSeatAsk = p.seatAsk ? p.seatAsk - 1 : null;
-        this.predictor.craft = this.ownBoat && !this.passenger ? CRAFTS.boat : CRAFTS.tube;
+        this.predictor.craft = craftFor(this.ownBoat && !this.passenger ? 'boat' : 'tube', season);
         if (this.passenger) {
           // Kyydissä ennakoidaan vain kääntyminen; paikka tulee veneestä.
           this.predictor.reconcile(toTube(p), p.ack);
@@ -642,7 +672,8 @@ export class NetWorld {
         return;
       }
       // Kyytiläiset ovat veneen sisällä: törmätään vain aluksiin.
-      if (rower) others.push({ tube: toTube(p), craft: p.boat ? CRAFTS.boat : CRAFTS.tube });
+      if (rower)
+        others.push({ tube: toTube(p), craft: craftFor(p.boat ? 'boat' : 'tube', season) });
       seen.add(id);
       let r = this.remotes.get(id);
       if (!r) {
@@ -660,6 +691,7 @@ export class NetWorld {
           capsizedUntil: 0,
           lureStage: p.lureStage,
           ashore: false,
+          drill: null,
         };
         this.peerConnected.set(id, p.connected);
         this.remotes.set(id, r);
@@ -675,9 +707,13 @@ export class NetWorld {
       r.seatAsk = p.seatAsk ? p.seatAsk - 1 : null;
       r.vel = { x: p.vx, y: p.vy };
       r.capsizedUntil = p.capsizedUntil;
+      r.drill = p.drill ? Math.min(1, p.drill - 1) : null;
       r.anchor = anchorFromNet(p);
       if (r.lureStage === LureStage.flight && p.lureStage === LureStage.water)
-        this.onRemoteSplash?.({ x: p.lureX, y: p.lureY });
+        this.onRemoteSplash?.({ x: p.lureX, y: p.lureY }, false);
+      // Pilkki lasketaan avantoon suoraan kädestä (#140).
+      else if (this.ice && r.lureStage === LureStage.none && p.lureStage === LureStage.water)
+        this.onRemoteSplash?.({ x: p.lureX, y: p.lureY }, true);
       r.lureStage = p.lureStage;
       r.ashore = (p.shore ?? 0) > 0 || !!p.boatLaunch?.launch || !!p.boatLaunch?.bail;
       const was = this.peerConnected.get(id);
@@ -732,6 +768,20 @@ export class NetWorld {
         );
     }
     this.seenCatches = catches.length;
+  }
+
+  /** Avannot tilasta (#140): uusi lista vain, kun avannot muuttuivat. */
+  private syncHoles(s: StateSchema): void {
+    const n = s.holes?.length ?? 0;
+    const last = n > 0 ? s.holes!.at(n - 1) : undefined;
+    const mine = this.holes[this.holes.length - 1];
+    if (n === this.holes.length && last?.x === mine?.x && last?.y === mine?.y) return;
+    const list: Vec2[] = [];
+    for (let i = 0; i < n; i++) {
+      const h = s.holes!.at(i);
+      if (h) list.push({ x: h.x, y: h.y });
+    }
+    this.holes = list;
   }
 
   /** Toisen pelaajan tila piirtohetkellä `t` (paikallinen kello miinus viive). */
@@ -841,6 +891,7 @@ export class NetWorld {
         seat: r.seat,
         look: r.boat && r.seat === BoatSeat.rower ? s.look : 0,
         roll: this.rollOf(r),
+        ...(r.drill !== null && { drill: r.drill }),
         ...(r.anchor && !air && { anchor: r.anchor }),
         ...(s.shore && { shore: s.shore }),
         ...(s.launch && { launch: s.launch }),
@@ -887,5 +938,7 @@ export class NetWorld {
     this.session.onEmote = null;
     this.session.onSurfaced = null;
     this.session.onChatBubble = null;
+    this.session.onCrack = null;
+    this.session.onIceFall = null;
   }
 }

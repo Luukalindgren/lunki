@@ -47,6 +47,7 @@ import { LureMarker, markerPosition } from './lureMarker';
 import { lureColor } from './lureColor';
 import { AshoreFigure } from './shoreView';
 import { LandingView } from './landingView';
+import { poseSled, setSledFigure, showSledBody } from './sledFigure';
 
 /**
  * Pintaan noussut kala on nostettavana tätä lähempänä kalastajaa (m): kärjen
@@ -65,6 +66,15 @@ const LINE_VERTS = AIR_SAMPLES + 2;
 
 /** Suurin uskottava kääntymisen nopeus (rad/s): suunnan hyppäys ei heilauta räpylöitä. */
 const TURN_MAX = 1.5;
+/** Kelkalla (#140) asennon vaihdon kesto (s) kuten omassa kuvassa: istuutuminen ja kairalle siirtyminen. */
+const SLED_POSE_TIME = { sit: 0.45, drill: 0.4 } as const;
+/** Jäihin pudonnut vajoaa näin paljon (m) ja kallistuu (rad), kuten omassa kuvassa. */
+const PLUNGE = { sink: 1.1, tilt: 0.3 } as const;
+/** Kaira pysähtyy, kun kairaus ei ole edennyt näin pitkään aikaan (ms): tila tulee 20 kertaa sekunnissa. */
+const DRILL_IDLE_MS = 250;
+
+const approach = (v: number, target: number, step: number) =>
+  v < target ? Math.min(target, v + step) : Math.max(target, v - step);
 
 interface Entry {
   tube: THREE.Group;
@@ -112,6 +122,15 @@ interface Entry {
   fishAt: Vec2 | null;
   /** Kalan pinta ja nosto kuten omassa kuvassa (#813); luodaan ensimmäisestä. */
   landing: LandingView | null;
+  /** Kelkalla (#140): istuminen ja kairaus 0–1 sekä kairan pyörimisaika (s). */
+  sit: number;
+  drill: number;
+  turned: number;
+  /** Viimeksi nähty kairauksen edistyminen ja sen hetki (ms): kaira pyörii vain, kun reikä syvenee. */
+  drilled: number;
+  drilledAt: number;
+  /** Aukko, johon hän putosi jään pettäessä; null, kun hän on jäällä. */
+  plunge: Vec2 | null;
 }
 
 /** Piirtää muut pelaajat, heidän vieheensä ja nimilaput. */
@@ -133,6 +152,12 @@ export class RemotePlayersView {
   heightAt: (p: Vec2) => number = () => 0;
   /** Järven syvyys: muiden koho makaa, kun syötti on pohjassa (#822). */
   depthAt: ((p: Vec2) => number) | null = null;
+  /**
+   * Kisa käydään jäällä (#140): muut ovat potkukelkalla talviasussa, ja
+   * `holeAt` kertoo, onko kalastajan edessä avanto (istuuko hän pilkillä).
+   */
+  ice = false;
+  holeAt: ((pos: Vec2, heading: number) => Vec2 | null) | null = null;
   /**
    * Katsoja seuraa tätä kalastajaa tämän silmin (#564): hahmo ja nimilappu
    * piiloon, ja siima lähtee katsojan kuvan vavan kärjestä `tip`.
@@ -181,17 +206,31 @@ export class RemotePlayersView {
     const e = this.entries.get(id);
     const from = at ?? e?.fishAt;
     if (!e || !from) return;
-    const by = landingBy(species, weight);
+    // Avannosta kala nostetaan käsin, isokin: haavi ei mahdu avantoon (#140).
+    const size = landingBy(species, weight);
+    const by = this.ice && size === 'net' ? 'hand' : size;
     if (!e.landing) {
       e.landing = new LandingView();
       this.group.add(e.landing.group);
     }
     e.landing.start({ by, at: { ...from } }, species, weight);
     // Roiske nostopaikkaan kuten kalastajan omassa kuvassa saaliin tullessa.
-    this.splashes.start(from);
+    if (!this.ice) this.splashes.start(from);
     e.rod.pulse(ROD_MOTION.landed[by], 0.35);
     e.surfaced = null;
     e.fishAt = null;
+  }
+
+  /** Jää petti pelaajan alta kohdassa `hole` (#140): hän vajoaa aukkoon kumossa-ajan. */
+  plunge(id: string, hole: Vec2): void {
+    const e = this.entries.get(id);
+    if (e) e.plunge = hole;
+  }
+
+  /** Kelkalla olevan asento (istuminen ja kairaus 0–1) katsojan silmin -kuvaan. */
+  sledPoseOf(id: string): { sit: number; drill: number } {
+    const e = this.entries.get(id);
+    return { sit: e?.sit ?? 0, drill: e?.drill ?? 0 };
   }
 
   private bubble(id: string, content: BubbleContent, now: number): void {
@@ -239,12 +278,15 @@ export class RemotePlayersView {
       if (!sameAppearance(e.appearance, p.appearance)) this.recolor(e, p.appearance);
       // Veneessä kalastaja istuu (vene piirretään BoatsView'ssa); soutaja voi
       // kääntyä tuhdolla (look), ja kaatuessa koko miehistö kallistuu veneen mukana.
-      setSeated(e.tube, p.boat > 0);
+      if (!this.ice) setSeated(e.tube, p.boat > 0);
       e.tube.position.copy(toWorld(p.pos, (p.lift ?? 0) + (p.boat > 0 ? SEATED_LIFT : 0)));
       e.tube.rotation.y = p.heading + p.look;
       e.tube.rotation.x = p.tumble ?? p.roll;
-      setRodKind(e.tube, p.fly === true ? 'fly' : p.pole === true ? 'pole' : 'spin');
-      e.pole = p.pole === true;
+      setRodKind(
+        e.tube,
+        this.ice ? 'ice' : p.fly === true ? 'fly' : p.pole === true ? 'pole' : 'spin',
+      );
+      e.pole = p.pole === true && !this.ice;
       // Kääntymisen nopeus piirretyistä suunnista: verkon yli tulee vain suunta.
       const turned = e.heading === null || dt <= 0 ? 0 : wrapAngle(p.heading - e.heading) / dt;
       e.turn += (Math.max(-TURN_MAX, Math.min(TURN_MAX, turned)) - e.turn) * Math.min(1, dt * 8);
@@ -252,7 +294,9 @@ export class RemotePlayersView {
       animateFins(e.tube, p.kickPhase, turnScull(p.heading, e.turn));
       const standing = !!p.shore || !!p.bailing;
       const eyes = this.firstPerson?.id === p.id ? this.firstPerson : null;
-      e.tube.visible = !standing && !eyes;
+      // Kelkalla (#140) hahmo piirretään silminkin: vartalo piiloon, kelkka ja kaira näkyviin.
+      e.tube.visible = !standing && (!eyes || this.ice);
+      if (this.ice) this.poseOnIce(e, p, dt, eyes !== null);
       if (standing && !e.ashore) {
         e.ashore = new AshoreFigure(p.appearance);
         this.group.add(e.ashore.group);
@@ -301,10 +345,12 @@ export class RemotePlayersView {
         e.landing.pov = this.pov;
         e.landing.update(
           fish,
-          fish !== null && landingBy(fish.species, fish.weight) === 'net',
+          !this.ice && fish !== null && landingBy(fish.species, fish.weight) === 'net',
           tip,
           p.pos,
           heading,
+          // Avannolla kalan pää nousee avannosta (#140).
+          this.ice ? (this.holeAt?.(p.pos, p.heading) ?? p.lure) : null,
         );
       } else if (hooked && e.surfaced) {
         e.landing = new LandingView();
@@ -417,15 +463,17 @@ export class RemotePlayersView {
     const bend = surfaced ? 0 : max * Math.min(1, pose.bend + pose.jerk * 4);
     const base = surfaced ? ROD_MOTION.landing : ROD_MOTION.fight;
     const lift = Math.max(base, ROD_MOTION.pole.uprightLift * pose.upright);
-    e.pose = { ...e.rod.step(lift, bend, dt), pull: { ...fish, depth: surfaced ? 0 : 1 } };
+    // Jäällä (#140) kala ui jään alla, ja siima kulkee avannosta suoraan alas.
+    const end = (this.ice && this.holeAt?.(p.pos, p.heading)) || fish;
+    e.pose = { ...e.rod.step(lift, bend, dt), pull: { ...end, depth: surfaced ? 0 : 1 } };
     const w = eyes ?? aimRod(e.tube, e.pose, this.tip);
-    const pts = hangLine([{ x: w.x, y: -w.z }, fish], w.y, surfaced ? REMOTE_TAUT : 1, 0.05);
+    const pts = hangLine([{ x: w.x, y: -w.z }, end], w.y, surfaced ? REMOTE_TAUT : 1, 0.05);
     const pos = e.line.geometry.attributes.position as THREE.BufferAttribute;
     writeLine(pos, pts);
     pos.needsUpdate = true;
     e.line.geometry.computeBoundingSphere();
     if (surfaced) {
-      if (e.surfaceSplash) this.splashes.start(fish, 0.6);
+      if (e.surfaceSplash) this.splashes.start(fish, this.ice ? 0.2 : 0.6);
       e.surfaceSplash = false;
       // Kala näkyy itse pinnassa (LandingView), joten merkkiä ei piirretä.
       e.lure.hide();
@@ -433,7 +481,8 @@ export class RemotePlayersView {
       return w;
     }
     this.mark(e, fish, 0, 1);
-    if (pose.splash !== null) this.splashes.start(fish, pose.splash);
+    // Jään alla riuhtova kala ei molski pinnassa.
+    if (pose.splash !== null && !this.ice) this.splashes.start(fish, pose.splash);
     return w;
   }
 
@@ -486,6 +535,12 @@ export class RemotePlayersView {
 
   /** Vieheen merkki: muiden vieheen syvyyttä ja tilaa ei tiedetä; ongen koho voi maata. */
   private mark(e: Entry, at: Vec2, height: number, dip = 0, lie?: Vec2): void {
+    // Pilkki on jään alla (#140): merkkiä ei piirretä.
+    if (this.ice) {
+      e.lure.hide();
+      e.float.hide();
+      return;
+    }
     if (e.pole) {
       e.lure.hide();
       e.float.update({ at, height, pov: this.pov, pixel: this.pixel, dip, lie });
@@ -549,9 +604,61 @@ export class RemotePlayersView {
       surfaceSplash: false,
       fishAt: null,
       landing: null,
+      sit: 0,
+      drill: 0,
+      turned: 0,
+      drilled: 0,
+      drilledAt: 0,
+      plunge: null,
     };
     this.entries.set(id, e);
     return e;
+  }
+
+  /**
+   * Talven hahmo (#140): sama kelkka, kaira ja asennot kuin omassa kuvassa.
+   * Kairaus tulee palvelimen tilasta; pilkillä istutaan, kun pilkki on vedessä
+   * tai kalastaja on pysähtynyt avannon ääreen.
+   */
+  private poseOnIce(e: Entry, p: RemotePlayer, dt: number, eyes: boolean): void {
+    setSledFigure(e.tube, true, p.appearance);
+    const drilling = p.drill !== undefined;
+    const sitting =
+      !drilling &&
+      (p.lureStage !== LureStage.none || (p.kickPhase === 0 && !!this.holeAt?.(p.pos, p.heading)));
+    e.sit = approach(e.sit, sitting ? 1 : 0, dt / SLED_POSE_TIME.sit);
+    e.drill = approach(e.drill, drilling ? 1 : 0, dt / SLED_POSE_TIME.drill);
+    // Kesken jätetty reikä odottaa kaira pystyssä: se pyörii vain, kun tila etenee.
+    const now = performance.now();
+    if (p.drill !== undefined && p.drill !== e.drilled) {
+      e.drilled = p.drill;
+      e.drilledAt = now;
+    }
+    if (drilling && now - e.drilledAt < DRILL_IDLE_MS) e.turned += dt;
+    showSledBody(e.tube, !eyes);
+    const o = poseSled(e.tube, {
+      sit: e.sit,
+      drill: e.drill,
+      progress: p.drill ?? null,
+      kickPhase: p.kickPhase,
+      emoting: e.emote !== null,
+      time: e.turned,
+    });
+    let at = {
+      x: p.pos.x + Math.cos(p.heading) * o.x,
+      y: p.pos.y + Math.sin(p.heading) * o.x,
+    };
+    let height = o.y;
+    // Jään pettäessä hän vajoaa aukkoon hartioitaan myöten ja kömpii lopuksi ylös.
+    const sunk = p.roll / Math.PI;
+    e.tube.rotation.x = 0;
+    if (sunk <= 0) e.plunge = null;
+    else if (e.plunge) {
+      at = { x: at.x + (e.plunge.x - at.x) * sunk, y: at.y + (e.plunge.y - at.y) * sunk };
+      height -= PLUNGE.sink * sunk;
+      e.tube.rotation.x = PLUNGE.tilt * sunk;
+    }
+    e.tube.position.copy(toWorld(at, height));
   }
 
   private recolor(e: Entry, a: Appearance): void {

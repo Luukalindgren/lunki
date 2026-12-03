@@ -152,6 +152,23 @@ export interface Crack {
   behind: number;
 }
 
+/** Kelpaako verkon yli tullut viesti railoksi. */
+export function isCrack(v: unknown): v is Crack {
+  if (!v || typeof v !== 'object') return false;
+  const c = v as Partial<Crack>;
+  const num = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
+  return (
+    num(c.t) &&
+    num(c.until) &&
+    num(c.dir) &&
+    num(c.ahead) &&
+    num(c.behind) &&
+    !!c.at &&
+    num(c.at.x) &&
+    num(c.at.y)
+  );
+}
+
 /**
  * Railon paikka paukahduksen hetkellä: se kulkee jonkun jäällä olevan
  * pilkkijän (`targets`) läheltä ja alkaa hänestä sivummalta. Ilman

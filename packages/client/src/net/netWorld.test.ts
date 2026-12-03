@@ -231,3 +231,55 @@ describe('vene (#263)', () => {
     expect(world.boats(own)[0]).toMatchObject({ boat: 1, pos: own.pos, kickPhase: 0.3 });
   });
 });
+
+describe('talvi moninpelissä (#140)', () => {
+  it('avannot ja muiden kairaus tulevat palvelimen tilasta', () => {
+    const players = new Map([
+      ['me', { ...player('Minä', 0, 0, 'spoon'), drill: 0 }],
+      ['y', { ...player('Ystävä', 0, 0, 'spoon'), drill: 0 }],
+    ]);
+    const list: { x: number; y: number }[] = [];
+    const holes = {
+      get length() {
+        return list.length;
+      },
+      at: (i: number) => list[i],
+    };
+    const state = {
+      players,
+      catches: [],
+      phase: 'playing',
+      clock: 0,
+      settings: { season: 'winter' },
+      holes,
+    };
+    const session = { sessionId: 'me', room: { state } } as unknown as NetSession;
+    let now = 1;
+    const world = new NetWorld(session, new WaterBody(LUNKINJARVI), () => now);
+    const tick = () => {
+      now += 0.05;
+      state.clock += 0.05;
+      session.onState?.(state as never);
+    };
+    tick();
+    expect(world.holes).toEqual([]);
+    const empty = world.holes;
+    tick();
+    // Muuttumaton lista on sama olio: piirto ja jää eivät rakenna avantoja uudelleen.
+    expect(world.holes).toBe(empty);
+    list.push({ x: 3, y: 4 });
+    players.get('y')!.drill = 1.6;
+    tick();
+    tick();
+    tick();
+    expect(world.holes).toEqual([{ x: 3, y: 4 }]);
+    const other = world.others()[0]!;
+    expect(other.drill).toBeCloseTo(0.6, 5);
+    // Kairaus päättyi: kenttä jää pois.
+    players.get('y')!.drill = 0;
+    tick();
+    tick();
+    tick();
+    expect(world.others()[0]!.drill).toBeUndefined();
+  });
+});

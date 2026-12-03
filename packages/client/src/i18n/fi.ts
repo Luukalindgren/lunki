@@ -260,9 +260,11 @@ export const fi = {
   'settings.seasonHint':
     'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö, syksy lokakuun ruska ja talvi helmikuun sydäntalvi jäällä.',
   'settings.seasonRoomHint':
-    'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talven pilkkikisa on vasta yksinpelissä ja tulee moninpeliin myöhemmin.',
+    'Kevät on toukokuun alku, kesä heinäkuun alun yötön yö ja syksy lokakuun ruska. Talven pilkkikisa tulee valittavaksi, kun pelipalvelin on päivitetty.',
   'settings.winterHint':
-    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Talvi on vasta kokeiltavana yksinpelissä: botit ja moninpeli tulevat myöhemmin.',
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kulkupelinä on potkukelkka ja kalastustapana pilkki. Avanto kairataan itse. Botit tulevat jäälle myöhemmin.',
+  'settings.winterRoomHint':
+    'Talvi on helmikuun puoliväli: järvi on jäässä, kaikilla on potkukelkka ja kalastustapana pilkki. Avannot ovat yhteisiä: toisen kairaamasta avannosta saa pilkkiä. Botit tulevat jäälle myöhemmin.',
   'settings.weather': 'Sää',
   'settings.lightning': 'Salama',
   'settings.capsize': 'Kaatuminen',
@@ -478,6 +480,8 @@ export const fi = {
   'lobby.you': ' (sinä)',
   'lobby.oldVersion': 'vanha versio',
   'lobby.oldVersionHint': '{names} pelaa vanhalla versiolla. Pyydä lataamaan sivu uudelleen.',
+  'lobby.oldVersionIce':
+    '{names} pelaa vanhalla versiolla: talven pilkkikisa ei ole käytössä, ennen kuin sivu ladataan uudelleen.',
   'lobby.oldVersionWhitefish':
     '{names} pelaa vanhalla versiolla: siika ei ole käytössä, ennen kuin sivu ladataan uudelleen.',
   'lobby.oldVersionInflate':
@@ -1289,6 +1293,10 @@ export const fi = {
   'spectate.stageSurfaced': 'kala pinnassa',
   'spectate.stageBottom': 'syötti pohjassa',
   'spectate.floatDepth': 'koho {m} m',
+  'spectate.iceDrill': 'kairaa {pct} %',
+  'spectate.iceIn': 'pilkki kädessä',
+  'spectate.iceWater': 'pilkkii',
+  'spectate.iceSurfaced': 'kala avannolla',
   // Iso näyttö ja automaattinen ohjaaja (#564).
   'broadcast.live': 'SUORA · {who} · {what}',
   'broadcast.screenName': 'Iso näyttö',
@@ -1445,7 +1453,7 @@ export const fi = {
     'Talvella järvi on jäässä ja lumen peitossa, ja jokaisella on potkukelkka. Kalastustapa on pilkki; virveli, perho ja onki odottavat kesää.\n{forward} = potki. Kelkka kulkee menosuuntaan ja liukuu pitkään potkujen välissä. {turn} = käänny, {back} = jarruta.\nVärisi siirtyvät talveen: renkaan väri on kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja karvalakin.',
   'manual.ice.hole': 'Avanto',
   'manual.ice.holeText':
-    '{drill} pohjassa = kairaa avanto kelkan eteen. Jos kelkka vielä liukuu, sama painallus jarruttaa sen ensin.\nKairaus kestää noin {s} sekuntia ja vie kuntoa; väsyneenä se on hitaampaa. Jos päästät irti, reikä jää kesken ja sama nappi jatkaa siitä.\nAvannot pysyvät koko kisan, ja valmiille avannolle voi palata: pysähdy niin, että avanto on kelkan edessä.\nAlle {shallow} metrin vedessä kairan ääni säikäyttää lähikalat hetkeksi.',
+    '{drill} pohjassa = kairaa avanto kelkan eteen. Jos kelkka vielä liukuu, sama painallus jarruttaa sen ensin.\nKairaus kestää noin {s} sekuntia ja vie kuntoa; väsyneenä se on hitaampaa. Jos päästät irti, reikä jää kesken ja sama nappi jatkaa siitä.\nAvannot pysyvät koko kisan, ja valmiille avannolle voi palata: pysähdy niin, että avanto on kelkan edessä. Moninpelissä avannot ovat yhteisiä, ja toisen kairaamasta avannosta saa pilkkiä.\nAlle {shallow} metrin vedessä kairan ääni säikäyttää lähikalat hetkeksi.',
   'manual.ice.jig': 'Pilkkiminen',
   'manual.ice.jigText':
     '{jigDrop} avannolla = laske pilkki. Se vajoaa {off} cm pohjan yläpuolelle.\n{jig} lyhyesti = nykäisy. Kala kiinnostuu nykäisystä ja ottaa useimmiten tauolla sen jälkeen: nykäise, odota hetki ja nykäise taas. Pitkään paikallaan ollut pilkki ei kiinnosta.\n{jigShallower}/{jigDeeper} = pilkki ylemmäs tai syvemmälle {step} cm kerrallaan. {jig} pohjassa kelaa pilkkiä ylös, ja {cancel} nostaa sen pois avannosta.\n{lure} = vaihda pilkki. Pystypilkki on yleispilkki ahvenelle, tasapainopilkki isoille ahvenille ja petokaloille, ja morri toukalla särkikaloille ja aralle kalalle.',

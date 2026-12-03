@@ -340,11 +340,11 @@ const difficultyOptions = (): [string, string][] =>
 const timeOfDayOptions = (): [string, string][] =>
   TIME_OF_DAY_IDS.map((v) => [v, timeOfDayName(v)]);
 /**
- * Kisan kaudet. Talvi (#140) on valittavissa yksinpelissä; moninpelin aulassa
- * (`rooms`) se näkyy, mutta ei ole vielä valittavissa.
+ * Kisan kaudet. Aulassa talvi (#140) näkyy, mutta ei ole valittavissa, jos
+ * palvelin ei vielä osaa jäätä (`ice` false).
  */
-const seasonOptions = (rooms = false): [string, string, boolean][] =>
-  SEASON_IDS.map((v) => [v, seasonName(v), !(rooms ? SEASONS[v].rooms : SEASONS[v].available)]);
+const seasonOptions = (ice = true): [string, string, boolean][] =>
+  SEASON_IDS.map((v) => [v, seasonName(v), !SEASONS[v].available || (!ice && hasIce(v))]);
 const weatherOptions = (): [string, string][] =>
   WEATHER_LEVEL_IDS.map((v) => [v, weatherLevelName(v)]);
 const penaltyOptions = (): [string, string][] => PENALTY_IDS.map((p) => [p, penaltyName(p)]);
@@ -1049,7 +1049,10 @@ export class Screens {
     let botsShown = 0;
     const listed = v.players.filter((p) => !p.bot || ++botsShown <= LOBBY_BOT_ROWS);
     const shown = { ...v, players: listed };
-    if (v.canBoat) list.append(...this.crewRows(shown, playerRow, actions.onBoat, actions.onSeat));
+    // Jäällä (#140) kaikilla on potkukelkka: veneitä ja miehistöjä ei ole.
+    const winter = hasIce(v.settings.season);
+    if (v.canBoat && !winter)
+      list.append(...this.crewRows(shown, playerRow, actions.onBoat, actions.onSeat));
     else for (const p of listed) list.appendChild(playerRow(p));
     if (hidden > 0) {
       const more = h('li', t('lobby.moreBots', { n: hidden }), 'lobby-bot lobby-more-bots');
@@ -1082,7 +1085,7 @@ export class Screens {
       ...(v.oldVersion ? [h('p', oldVersionHint(v.oldVersion), 'hint lobby-old')] : []),
     );
     // Oma kulkupeli: rengas tai oma vene; kyytiin pääsee veneen Liity-napista.
-    if (v.canBoat && me && !me.spectator) {
+    if (v.canBoat && !winter && me && !me.spectator) {
       panel.append(
         this.choice(
           t('settings.craft'),
@@ -1133,6 +1136,7 @@ export class Screens {
             v.canSeason,
             v.canInflate,
             v.canBots,
+            v.canIce,
           )
         : this.settingsSummary(v.settings),
       // Katsoja ei kalasta, joten varusteita ei tarvita. Varusteet päävalikosta (#383).
@@ -2898,14 +2902,20 @@ export class Screens {
     canSeason: boolean,
     canInflate: boolean,
     canBots: boolean,
+    canIce: boolean,
   ): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings';
+    // Talvella (#140) lähdetään kelkalla jäältä: täyttökisaa, ukkosta ja maalle
+    // heittoa ei ole, ja kaatumisen tilalla on jäihin putoaminen.
+    const winter = hasIce(s.season);
     box.append(
       this.choice(t('settings.duration'), durationOptions(), String(s.durationMinutes), (v) =>
         change({ durationMinutes: Number(v) }),
       ),
-      ...(canInflate ? this.launchChoice(!!s.inflate, (inflate) => change({ inflate })) : []),
+      ...(canInflate && !winter
+        ? this.launchChoice(!!s.inflate, (inflate) => change({ inflate }))
+        : []),
       this.startChoice(s.start ?? null, () => change({ start: null }), pickStart),
       this.choice(
         t('settings.winRule'),
@@ -2923,7 +2933,7 @@ export class Screens {
         (v) => change({ maxPlayers: Number(v) }),
       ),
       // Botit (#624) ovat kisan sääntö: ne täyttävät tyhjät kalastajapaikat.
-      ...(canBots
+      ...(canBots && !winter
         ? [
             this.choice(
               t('settings.bots'),
@@ -2948,7 +2958,7 @@ export class Screens {
       // Vanha palvelin ei tunne kausia: kisa on silloin aina kesällä.
       ...(canSeason
         ? [
-            this.choice(t('settings.season'), seasonOptions(true), s.season, (v) =>
+            this.choice(t('settings.season'), seasonOptions(canIce), s.season, (v) =>
               change({ season: v as Season }),
             ),
           ]
@@ -2956,19 +2966,42 @@ export class Screens {
       this.choice(t('settings.timeOfDay'), timeOfDayOptions(), s.timeOfDay, (v) =>
         change({ timeOfDay: v as TimeOfDay }),
       ),
-      ...(canSeason ? [h('p', t('settings.seasonRoomHint'), 'hint')] : []),
+      ...(canSeason
+        ? [
+            h(
+              'p',
+              t(
+                winter
+                  ? 'settings.winterRoomHint'
+                  : canIce
+                    ? 'settings.seasonHint'
+                    : 'settings.seasonRoomHint',
+              ),
+              'hint',
+            ),
+          ]
+        : []),
       this.choice(t('settings.weather'), weatherOptions(), s.weather, (v) =>
         change({ weather: v as WeatherLevel }),
       ),
-      this.choice(t('settings.lightning'), penaltyOptions(), s.lightningPenalty, (v) =>
-        change({ lightningPenalty: v as Penalty }),
-      ),
-      this.choice(t('settings.capsize'), penaltyOptions(), s.capsizePenalty, (v) =>
-        change({ capsizePenalty: v as Penalty }),
-      ),
-      this.choice(t('settings.land'), landOptions(), String(s.landPenalty), (v) =>
-        change({ landPenalty: Number(v) }),
-      ),
+      ...(winter
+        ? [
+            this.choice(t('settings.capsizeIce'), penaltyOptions(), s.capsizePenalty, (v) =>
+              change({ capsizePenalty: v as Penalty }),
+            ),
+            h('p', t('settings.hazardHintIce'), 'hint'),
+          ]
+        : [
+            this.choice(t('settings.lightning'), penaltyOptions(), s.lightningPenalty, (v) =>
+              change({ lightningPenalty: v as Penalty }),
+            ),
+            this.choice(t('settings.capsize'), penaltyOptions(), s.capsizePenalty, (v) =>
+              change({ capsizePenalty: v as Penalty }),
+            ),
+            this.choice(t('settings.land'), landOptions(), String(s.landPenalty), (v) =>
+              change({ landPenalty: Number(v) }),
+            ),
+          ]),
       this.choice(
         t('settings.lateJoin'),
         LATE_JOIN_OPTIONS.map((o) => [o.value, lateJoinName(o.value)]),
@@ -3334,12 +3367,14 @@ export class Screens {
   private settingsSummary(s: RoomSettings): HTMLElement {
     const box = document.createElement('div');
     box.className = 'settings-summary';
+    // Jäällä (#140) ei ole ukkosta, maalle heittoa, botteja eikä täyttökisaa.
+    const winter = hasIce(s.season);
     const rows: [string, string][] = [
       [t('settings.duration'), t('common.minutes', { n: s.durationMinutes })],
       [t('settings.winRule'), winRuleName(s.winRule)],
       [t('settings.difficultyShort'), difficultyName(s.difficulty)],
       [t('settings.maxPlayers'), String(s.maxPlayers)],
-      ...(s.bots === 'fill'
+      ...(s.bots === 'fill' && !winter
         ? [
             [t('settings.bots'), `${botFillName(s.bots)} (${botLevelName(s.botLevel)})`] as [
               string,
@@ -3350,15 +3385,26 @@ export class Screens {
       [t('settings.season'), seasonName(s.season)],
       [t('settings.timeOfDay'), timeOfDayName(s.timeOfDay)],
       [t('settings.weather'), weatherLevelName(s.weather)],
-      [
-        t('settings.lightningCapsize'),
-        `${penaltyName(s.lightningPenalty)} / ${penaltyName(s.capsizePenalty)}`,
-      ],
-      [t('settings.land'), landPenaltyName(s.landPenalty)],
+      ...((winter
+        ? [[t('settings.capsizeIce'), penaltyName(s.capsizePenalty)]]
+        : [
+            [
+              t('settings.lightningCapsize'),
+              `${penaltyName(s.lightningPenalty)} / ${penaltyName(s.capsizePenalty)}`,
+            ],
+            [t('settings.land'), landPenaltyName(s.landPenalty)],
+          ]) as [string, string][]),
       [t('settings.lateJoin'), lateJoinName(s.lateJoin)],
       [t('settings.species'), s.species.map(speciesName).join(', ')],
       [t('settings.start'), startText(s.start ?? null)],
-      [t('settings.launch'), t(s.inflate ? 'launch.inflate' : 'launch.water')],
+      ...(winter
+        ? []
+        : [
+            [t('settings.launch'), t(s.inflate ? 'launch.inflate' : 'launch.water')] as [
+              string,
+              string,
+            ],
+          ]),
     ];
     for (const [k, v] of rows) {
       const row = document.createElement('div');
@@ -3496,6 +3542,8 @@ export function oldVersionHint(old: OldVersionView): string {
   if (old.whitefish && old.inflate) return t('lobby.oldVersionBoth', { names });
   if (old.whitefish) return t('lobby.oldVersionWhitefish', { names });
   if (old.inflate) return t('lobby.oldVersionInflate', { names });
+  // Uusin raja viimeisenä: vanhempi versio estää myös talven, ja sen oma rivi kertoo enemmän.
+  if (old.ice) return t('lobby.oldVersionIce', { names });
   return t('lobby.oldVersionHint', { names });
 }
 
