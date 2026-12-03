@@ -10,6 +10,7 @@ import {
   lookAt,
   moonPhaseFor,
   skyDirection,
+  snowSkyColor,
   starTurn,
 } from './skyView';
 
@@ -219,5 +220,36 @@ describe('kuu ja tähtitaivas', () => {
     part.update(h, 0, 0, calm);
     expect(full.glitter.amount).toBeGreaterThan(0);
     expect(part.glitter.amount / full.glitter.amount).toBeCloseTo(moonIllumination(0.35), 1);
+  });
+});
+
+describe('pyrytaivas (#888)', () => {
+  const luma = (c: THREE.Color) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
+
+  it('päivällä pyrytaivas on vaalea ja yöllä tumma, eikä jää päivänvaaleaksi', () => {
+    const noon = snowSkyColor(lookAt(13, 'winter').horizon);
+    const night = snowSkyColor(lookAt(22, 'winter').horizon);
+    expect(luma(noon)).toBeGreaterThan(0.5);
+    expect(luma(night)).toBeLessThan(luma(noon) * 0.4);
+  });
+
+  it('lumimyrskyn taivaanranta on yöllä tummempi kuin päivällä', () => {
+    const horizon = (hours: number) => {
+      const sky = new SkyView('winter');
+      sky.snow = 1;
+      sky.update(hours, 0, 0, calm);
+      return luma(sky.lighting.horizon);
+    };
+    expect(horizon(22)).toBeLessThan(horizon(13) * 0.4);
+  });
+
+  it('pyrytaivas on kaukosumun sävyä, jotta ranta katoaa siihen', () => {
+    const sky = new SkyView('winter');
+    sky.snow = 1;
+    sky.update(22, 0, 0, calm);
+    // Usvan väri on sRGB-arvoina, taivaan väri työtilassa: verrataan sRGB:nä.
+    const horizon = sky.lighting.horizon.clone().convertLinearToSRGB();
+    for (const k of ['r', 'g', 'b'] as const)
+      expect(Math.abs(horizon[k] - sky.grade.mist[k])).toBeLessThan(0.15);
   });
 });

@@ -206,7 +206,7 @@ describe('tilannenapit kosketuksella', () => {
     expect(contextActions(spin({ stage: 'water', onLand: true }), false).tool).toBe('cut');
   });
 
-  it('pilkki (#140): KAIRAA tai LASKE, vedessä NYKÄISE ja kala avannolla NOSTA', () => {
+  it('pilkki (#140): KAIRAA tai LASKE, vedessä NYKÄISE, kala kiinni KELAA ja avannolla NOSTA', () => {
     const ice = (s: Partial<FishingState> = {}) =>
       spin({ ...s, tackle: { ...DEFAULT_TACKLE, method: 'ice' } });
     // Ilman avantoa iso nappi kairaa, avannon ääressä laskee pilkin.
@@ -218,7 +218,14 @@ describe('tilannenapit kosketuksella', () => {
       line: 'lineGrip',
       tool: 'cancel',
     });
-    expect(contextActions(ice({ stage: 'water', hookedId: 1 }), false).tool).toBe('cut');
+    // Kala kiinni: nappi kelaa pohjassa pidettynä, joten se on KELAA (#889).
+    expect(contextActions(ice({ stage: 'water', hookedId: 1 }), false)).toEqual({
+      main: 'reel',
+      line: 'lineGrip',
+      tool: 'cut',
+    });
+    // Tärpissä vastaisku on yhä nykäisy.
+    expect(contextActions(ice({ stage: 'water', struckId: 1 }), false).main).toBe('jig');
     expect(
       contextActions(
         ice({ stage: 'water', hookedId: 1, landing: { age: 0, net: false, lunge: 0 } }),

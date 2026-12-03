@@ -556,7 +556,8 @@ export function contextActions(
   if (isIce(f.tackle) && !shore) {
     const hooked = f.hookedId !== null;
     return {
-      main: f.landing ? 'land' : f.stage === 'water' ? 'jig' : ice,
+      // Kala kiinni: pidetty nappi kelaa, joten se on KELAA kuten virvelillä (#889).
+      main: f.landing ? 'land' : hooked ? 'reel' : f.stage === 'water' ? 'jig' : ice,
       line: 'lineGrip',
       // Pilkki vedessä: PERU kelaa sen pois avannosta. Kala kiinni: KATKO.
       tool: f.stage === 'water' && !hooked ? 'cancel' : 'cut',
