@@ -1,0 +1,459 @@
+diff --git a/packages/client/src/dev/winterProto.ts b/packages/client/src/dev/winterProto.ts
+new file mode 100644
+index 0000000..b560b51
+--- /dev/null
++++ b/packages/client/src/dev/winterProto.ts
+@@ -0,0 +1,247 @@
++import * as THREE from 'three';
++import { DEFAULT_APPEARANCE, type Appearance, type Vec2 } from '@lunki/shared';
++import { AshoreFigure } from '../game/shoreView';
++import { playerColorMaterial } from '../game/playerColor';
++import { fishImage } from '../ui/fishArt';
++import { lureImage } from '../ui/lureArt';
++
++/**
++ * Prototyyppi (#140): talven ja pilkkimisen rekvisiitta kuvia varten. Ei
++ * pelikoodia: mallit lisätään kohtaukseen käsin selaimen konsolista
++ * (`window.lunkiProto`).
++ */
++const lit = (color: number) => new THREE.MeshLambertMaterial({ color });
++const flat = (color: number) => new THREE.MeshBasicMaterial({ color });
++
++const at = (p: Vec2, y = 0) => new THREE.Vector3(p.x, y, -p.y);
++
++function box(w: number, h: number, d: number, color: number, x = 0, y = 0, z = 0): THREE.Mesh {
++  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lit(color));
++  m.position.set(x, y, z);
++  return m;
++}
++
++function disc(r: number, color: number, y: number, basic = true): THREE.Mesh {
++  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), basic ? flat(color) : lit(color));
++  m.rotation.x = -Math.PI / 2;
++  m.position.y = y;
++  return m;
++}
++
++/** Avanto: sohjorengas, kairauslastu ja tumma reikä. */
++export function hole(scale = 1): THREE.Group {
++  const g = new THREE.Group();
++  const slush = disc(0.42 * scale, 0xb9c9d9, 0.012, false);
++  const rim = disc(0.2 * scale, 0x8fa6bd, 0.016, false);
++  const water = disc(0.13 * scale, 0x0a1826, 0.02);
++  const heap = new THREE.Mesh(new THREE.SphereGeometry(0.22 * scale, 10, 6), lit(0xeef3f8));
++  heap.scale.y = 0.35;
++  heap.position.set(0.3 * scale, 0, 0.28 * scale);
++  g.add(slush, rim, water, heap);
++  return g;
++}
++
++/** Pilkkijakkara-reppu. */
++export function stool(): THREE.Group {
++  const g = new THREE.Group();
++  g.add(box(0.36, 0.34, 0.3, 0x2f4a36, 0, 0.19, 0));
++  g.add(box(0.4, 0.05, 0.34, 0x1c2a22, 0, 0.385, 0));
++  for (const sx of [-1, 1])
++    for (const sz of [-1, 1]) g.add(box(0.03, 0.2, 0.03, 0x8e99a4, sx * 0.17, 0.1, sz * 0.14));
++  return g;
++}
++
++/** Potkukelkka: jalakset, istuin, tolpat ja aisa. Keula +x. */
++export function sled(color = 0xb9844a): THREE.Group {
++  const g = new THREE.Group();
++  const steel = 0x6f7b88;
++  for (const s of [-1, 1]) {
++    g.add(box(1.9, 0.025, 0.03, steel, -0.35, 0.02, s * 0.2));
++    // Jalaksen käyrä kärki.
++    const tip = box(0.3, 0.025, 0.03, steel, 0.7, 0.1, s * 0.2);
++    tip.rotation.z = 0.6;
++    g.add(tip);
++    g.add(box(0.04, 0.92, 0.04, color, 0.05, 0.48, s * 0.2));
++    g.add(box(0.04, 0.42, 0.04, color, 0.5, 0.22, s * 0.2));
++    const brace = box(0.62, 0.035, 0.035, color, 0.27, 0.62, s * 0.2);
++    brace.rotation.z = -0.62;
++    g.add(brace);
++  }
++  g.add(box(0.5, 0.04, 0.44, color, 0.3, 0.44, 0));
++  for (const dx of [0.12, 0.3, 0.48]) g.add(box(0.1, 0.02, 0.44, 0x8a6a42, dx, 0.47, 0));
++  g.add(box(0.05, 0.05, 0.52, color, 0.05, 0.94, 0));
++  return g;
++}
++
++/** Jääkaira pystyssä lumessa. */
++export function auger(): THREE.Group {
++  const g = new THREE.Group();
++  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.2, 8), lit(0x8e99a4));
++  shaft.position.y = 0.6;
++  g.add(shaft);
++  for (let i = 0; i < 7; i++) {
++    const turn = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), lit(0x2b6fb0));
++    turn.position.y = 0.06 + i * 0.075;
++    turn.rotation.z = 0.25 * (i % 2 ? 1 : -1);
++    g.add(turn);
++  }
++  g.add(box(0.26, 0.03, 0.03, 0x8e99a4, 0.13, 1.2, 0));
++  g.add(box(0.03, 0.2, 0.03, 0x8e99a4, 0.26, 1.1, 0));
++  g.add(box(0.05, 0.14, 0.05, 0xd94a2b, 0.26, 1.0, 0));
++  g.add(box(0.05, 0.12, 0.05, 0xd94a2b, 0, 1.27, 0));
++  return g;
++}
++
++/** Pilkkivapa: kahva, kela, lyhyt vapa ja kärki. Kärki +x, pituus noin 0,5 m. */
++export function jigRod(): THREE.Group {
++  const g = new THREE.Group();
++  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.16, 8), lit(0x1c1c22));
++  handle.rotation.z = Math.PI / 2;
++  handle.position.x = 0.08;
++  const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.025, 14), lit(0xd94a2b));
++  reel.rotation.x = Math.PI / 2;
++  reel.position.set(0.1, -0.045, 0);
++  const blank = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.008, 0.36, 6), lit(0xf2c230));
++  blank.rotation.z = -Math.PI / 2;
++  blank.position.x = 0.34;
++  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.08, 5), lit(0xf04a2c));
++  tip.rotation.z = Math.PI / 2;
++  tip.position.x = 0.56;
++  g.add(handle, reel, blank, tip);
++  g.userData.tip = new THREE.Vector3(0.6, 0, 0);
++  return g;
++}
++
++/** Lapanen ja hihansuu kahvan ympärillä (POV). */
++export function mitten(color = 0xc23a2a): THREE.Group {
++  const g = new THREE.Group();
++  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), lit(color));
++  hand.scale.set(1.3, 0.9, 1);
++  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.15, 10), lit(0x24384c));
++  cuff.rotation.z = Math.PI / 2;
++  cuff.position.x = -0.12;
++  g.add(hand, cuff);
++  return g;
++}
++
++/** Siima kahden pisteen välillä. */
++export function line(a: THREE.Vector3, b: THREE.Vector3, color = 0x20242a): THREE.Line {
++  const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
++  return new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
++}
++
++/** Jäljet lumessa pisteiden kautta: askelet tai kelkan kaksi jalasta. */
++export function tracks(points: Vec2[], kind: 'feet' | 'sled' = 'feet'): THREE.Group {
++  const g = new THREE.Group();
++  const mat = lit(0xc2cbd2);
++  for (let i = 1; i < points.length; i++) {
++    const a = points[i - 1]!;
++    const b = points[i]!;
++    const len = Math.hypot(b.x - a.x, b.y - a.y);
++    const dir = Math.atan2(b.y - a.y, b.x - a.x);
++    if (kind === 'sled') {
++      for (const s of [-1, 1]) {
++        const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.05), mat);
++        m.rotation.set(-Math.PI / 2, 0, dir);
++        m.position.set(
++          (a.x + b.x) / 2 - Math.sin(dir) * 0.2 * s,
++          0.011,
++          -((a.y + b.y) / 2 + Math.cos(dir) * 0.2 * s),
++        );
++        g.add(m);
++      }
++      continue;
++    }
++    const steps = Math.floor(len / 0.7);
++    for (let k = 0; k < steps; k++) {
++      const t = (k + 0.5) / steps;
++      const side = k % 2 ? 1 : -1;
++      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.13), mat);
++      m.rotation.set(-Math.PI / 2, 0, dir);
++      m.position.set(
++        a.x + (b.x - a.x) * t - Math.sin(dir) * 0.12 * side,
++        0.011,
++        -(a.y + (b.y - a.y) * t + Math.cos(dir) * 0.12 * side),
++      );
++      g.add(m);
++    }
++  }
++  return g;
++}
++
++/** Heikon jään laikku: tummempi, märkä jää. */
++export function weakIce(r: number): THREE.Mesh {
++  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), lit(0x5f7f9c));
++  m.rotation.x = -Math.PI / 2;
++  m.position.y = 0.008;
++  return m;
++}
++
++/** Kalastaja talvivarusteissa: pilkkihaalari, karvalakki ja saappaat. */
++export function winterAngler(look: Partial<Appearance> = {}): AshoreFigure {
++  const appearance = { ...DEFAULT_APPEARANCE, ...look };
++  const f = new AshoreFigure(appearance);
++  const parts = f as unknown as { angler: THREE.Group; legs: THREE.Group[] };
++  const suit = playerColorMaterial(appearance.shirt);
++  const LEG = 0.82;
++  for (const leg of parts.legs) {
++    (leg.children[0] as THREE.Mesh).material = suit;
++    const boot = leg.children[1] as THREE.Mesh;
++    boot.material = lit(0x1c1f24);
++    leg.add(box(0.2, 0.3, 0.2, 0x1c1f24, 0, -LEG + 0.19, 0));
++    leg.add(box(0.185, 0.035, 0.185, 0xdfe5ea, 0, -LEG + 0.42, 0));
++  }
++  parts.angler.traverse((o) => {
++    const m = o as THREE.Mesh;
++    const g = m.geometry as THREE.CylinderGeometry | undefined;
++    if (g?.type === 'CylinderGeometry' && g.parameters.radiusBottom === 0.26) m.visible = false;
++  });
++  const fur = 0x4a3524;
++  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.18, 0.09, 12), lit(fur));
++  band.position.set(0.04, 0.985 + LEG, 0);
++  parts.angler.add(band);
++  for (const s of [-1, 1]) parts.angler.add(box(0.15, 0.17, 0.05, fur, 0.02, 0.9 + LEG, s * 0.16));
++  return f;
++}
++
++export function installWinterProto(game: { scene: THREE.Scene }): void {
++  const group = new THREE.Group();
++  group.name = 'winter-proto';
++  game.scene.add(group);
++  const place = (o: THREE.Object3D, p: Vec2, heading = 0, y = 0) => {
++    o.position.add(at(p, y));
++    o.rotation.y = heading;
++    group.add(o);
++    return o;
++  };
++  Object.assign(window, {
++    lunkiProto: {
++      THREE,
++      group,
++      at,
++      place,
++      hole,
++      stool,
++      sled,
++      auger,
++      jigRod,
++      mitten,
++      line,
++      tracks,
++      weakIce,
++      winterAngler,
++      ring,
++      fishImage,
++      lureImage,
++      clear: () => group.clear(),
++    },
++  });
++}
++
++/** Ohut rengas jäällä (esim. 5 m:n sääntö). */
++export function ring(r: number, color = 0xd94a2b, width = 0.12): THREE.Mesh {
++  const m = new THREE.Mesh(new THREE.RingGeometry(r - width, r, 48), flat(color));
++  m.rotation.x = -Math.PI / 2;
++  m.position.y = 0.03;
++  return m;
++}
+diff --git a/packages/client/src/game/game.ts b/packages/client/src/game/game.ts
+index 6d8c020..ad2f23f 100644
+--- a/packages/client/src/game/game.ts
++++ b/packages/client/src/game/game.ts
+@@ -93,7 +93,7 @@ import type { Shot } from './director';
+ import type { RemotePlayer } from '../net/netWorld';
+ import { REST_POSE, lakePoint } from './rodMotion';
+ import { PovTube } from './povTube';
+-import { AshoreFigure, STANDING_EYE, wadeGround } from './shoreView';
++import { AshoreFigure, PROTO_ICE, STANDING_EYE, wadeGround } from './shoreView';
+ import { loadAppearance } from './appearance';
+ import { loadTackle } from './tackle';
+ import { TopDownCamera } from './topDownCamera';
+@@ -350,6 +350,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
+     this.weather.applyLight();
+     this.scene.add(createBottomMesh(this.bottom, this.waterWaves));
+     this.scene.add(this.fishShadow.mesh, this.fishSigns.group, this.birds.group);
++    PROTO_ICE.on = seasonOf(settings) === 'winter';
+     this.ashoreFigure = new AshoreFigure(this.appearance);
+     this.scene.add(
+       this.tubeMesh,
+diff --git a/packages/client/src/game/shoreView.ts b/packages/client/src/game/shoreView.ts
+index 6d5f025..3221c5f 100644
+--- a/packages/client/src/game/shoreView.ts
++++ b/packages/client/src/game/shoreView.ts
+@@ -49,7 +49,8 @@ export const STANDING_EYE = 1.6;
+  * tämän syvyydeltä (m). Airoja kiinnittävä venekunta kahlaa veneen vieressä.
+  */
+ const WADE = -0.6;
+-export const wadeGround = (h: number): number => Math.max(WADE, h);
++export const PROTO_ICE = { on: false };
++export const wadeGround = (h: number): number => Math.max(PROTO_ICE.on ? 0 : WADE, h);
+ /** Tyhjän ponttoonin litteys (osuus täydestä korkeudesta). */
+ const FLAT = 0.2;
+ /** Äyskäröijä kumartuu kauhaistessa (m). */
+diff --git a/packages/client/src/game/skyView.ts b/packages/client/src/game/skyView.ts
+index 64a2041..ab37ce6 100644
+--- a/packages/client/src/game/skyView.ts
++++ b/packages/client/src/game/skyView.ts
+@@ -434,6 +434,25 @@ function seasonLooks(season: Season): [number, Look][] {
+       [24, dark],
+     ];
+   }
++  if (season === 'winter') {
++    // 15.2.: aurinko noin 7.50–17.10 ja korkeimmillaan 17°.
++    const t = tinted([0.94, 1, 1.1], 0.8);
++    const dark = t(DARK_NIGHT);
++    const day = t(blend(DAY, GOLDEN, 0.12), { clouds: 0.25, horizon: 0xdcebf4, fog: [500, 2600] });
++    return [
++      [0, dark],
++      [6.2, dark],
++      [7.3, t(DAWN, { mist: 0.2 })],
++      [8.6, t(SUNRISE, { mist: 0.1 })],
++      [10.5, day],
++      [14.5, day],
++      [16.2, t(GOLDEN)],
++      [17.2, t(SUNSET)],
++      [18.1, t(DUSK)],
++      [19, dark],
++      [24, dark],
++    ];
++  }
+   // 1.7. (myös talvi pilkkikauteen asti): aurinko 3.56–23.00, yötön yö.
+   const t = tinted([1.05, 1.02, 0.93], 1.15);
+   const night = t(WHITE_NIGHT);
+diff --git a/packages/client/src/main.ts b/packages/client/src/main.ts
+index 1bdbe9a..c00b4e2 100644
+--- a/packages/client/src/main.ts
++++ b/packages/client/src/main.ts
+@@ -83,6 +83,7 @@ import {
+ import { addLifetimeRace, type LifetimeStats } from './game/lifetimeStats';
+ import { dismissBootLoader } from './ui/loader';
+ import { Bench } from './dev/bench';
++import { installWinterProto } from './dev/winterProto';
+ import { clearLastRoom, loadIdentity, loadLastRoom, saveLastRoom, saveName } from './net/identity';
+ import {
+   NetSession,
+@@ -433,7 +434,10 @@ function startGame(s: CompetitionSettings, seed = devSeed, challenge: Challenge
+   hud.setStandingMessage(practice ? controlText('mp.practiceNote') : null);
+   touch?.setMultiplayer(session !== null);
+   touch?.setSpectator(game.spectating);
+-  if (import.meta.env.DEV) Object.assign(window, { lunki: game });
++  if (import.meta.env.DEV) {
++    Object.assign(window, { lunki: game });
++    installWinterProto(game);
++  }
+   paused = false;
+   screens.hide();
+   hud.setVisible(true);
+diff --git a/packages/client/src/world/lakeMesh.ts b/packages/client/src/world/lakeMesh.ts
+index 0bd53a7..c45b4ba 100644
+--- a/packages/client/src/world/lakeMesh.ts
++++ b/packages/client/src/world/lakeMesh.ts
+@@ -20,6 +20,7 @@ export function createLakeMesh(
+   season: Season = 'summer',
+ ): THREE.Group {
+   const colors = SEASON_COLORS[season];
++  waves.uIce.value = season === 'winter' ? 1 : 0;
+   const group = new THREE.Group();
+   group.name = 'lake';
+ 
+@@ -171,6 +172,8 @@ export function createWaterWaves() {
+     uDepthBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
+     /** 1 = pohjan sävy piirretään vesishaderissa (ks. createBottomMesh). */
+     uBottomShadeOn: { value: 0 },
++    /** Prototyyppi (#140): 1 = järvi on jäässä ja lumen peitossa. */
++    uIce: { value: 0 },
+     /** Ilme (#674): syvyyssävyt ja kimalluksen rivit sisäisen pikselin mukaan. */
+     ...LOOK_UNIFORMS,
+   };
+@@ -218,6 +221,7 @@ uniform float uLookDetail;
+ uniform vec2 uDrift;
+ uniform float uPov;
+ uniform float uSheen;
++uniform float uIce;
+ uniform vec3 uSkyTint;
+ #ifdef SWELL_PATCH
+ varying float vSwell;
+@@ -433,6 +437,25 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t)
+         modernRipple = smoothstep(0.85, 1.3, ripple) * rippleFar;
+         waterTrough = 0.0;
+       }
++      if (uIce > 0.5) {
++        // Lumen peittämä jää: tuulen pieksemiä kinoksia ja paljaan jään laikkuja.
++        vec2 ixy = waterXY;
++        vec2 ipx = max(fwidth(ixy), vec2(1e-4));
++        float iPix = max(ipx.x, ipx.y);
++        float bare = smoothstep(0.62, 0.7, waterNoise(ixy / 23.0 + 9.7) * 0.7 + waterNoise(ixy / 7.0) * 0.3);
++        float drift = waterNoise(vec2(dot(ixy, uWaveDir) / 9.0, dot(ixy, crestDir) / 2.2));
++        vec3 snow = mix(vec3(0.80, 0.86, 0.93), vec3(0.93, 0.96, 1.0), smoothstep(0.35, 0.65, drift));
++        float thinI = 1.0 - smoothstep(0.3, 0.7, iPix);
++        float it = clamp(iPix * 0.6, 0.05, 0.6);
++        vec2 s1 = waterDash(ixy, 3.4, 5.0, 0.5 * thinI, uWaveDir, it);
++        snow = mix(snow, vec3(0.62, 0.72, 0.86), s1.x * 0.8);
++        vec3 ice = mix(vec3(0.34, 0.47, 0.60), vec3(0.42, 0.56, 0.68), waterNoise(ixy * 0.8));
++        vec2 c1 = waterDash(ixy + 3.0, 2.1, 77.0, 0.3 * thinI, vec2(0.6, 0.8), it * 0.6);
++        ice = mix(ice, vec3(0.78, 0.86, 0.92), c1.x);
++        sampledDiffuseColor.rgb = mix(snow, ice, bare * 0.9);
++        waterFoam = 0.0;
++        waterTrough = 0.0;
++      }
+       diffuseColor *= sampledDiffuseColor;`,
+     );
+     // Vaahto on valkoista myös varjossa ja pilvisellä säällä.
+@@ -445,6 +468,7 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t)
+       // sävy osuisivat paletissa vihreään, ja vesi näyttäisi maalta.
+       // Kalastajan silmin pohjaa näkee vain lähelle: kauempana pinta heijastaa
+       // taivaanrantaa, ja sävy vaalenee horisonttia kohti.
++      vec3 iceLit = outgoingLight;
+       vec3 toEyeW = cameraPosition - vGlitterPos;
+       float povNear = uPov > 0.5 ? ${POV_NEAR_GLSL('toEyeW.xz')} : 1.0;
+       if (uBottomShadeOn > 0.5) {
+@@ -528,6 +552,7 @@ vec2 waterDash(vec2 p, float cell, float seed, float chance, vec2 dir, float t)
+           outgoingLight = mix(outgoingLight, uGlitterColor, rowOn * lit);
+         }
+       }
++      if (uIce > 0.5) outgoingLight = iceLit;
+       #include <opaque_fragment>`,
+     );
+   };
+diff --git a/packages/client/src/world/seasonColors.ts b/packages/client/src/world/seasonColors.ts
+index 29b09ab..3d98957 100644
+--- a/packages/client/src/world/seasonColors.ts
++++ b/packages/client/src/world/seasonColors.ts
+@@ -91,5 +91,27 @@ export const SEASON_COLORS: Record<Season, SeasonColors> = {
+     reedsTop: ['#e0cf9c', '#b99a68', '#8a6a42', '#f6d04d'],
+   },
+   // Pilkkikauteen asti kesän värit (talvi ei ole vielä valittavissa).
+-  winter: SUMMER,
++  winter: {
++    areas: {
++      forest: 0x8fa397,
++      water: 0xd3dee6,
++      field: 0xe6edf2,
++      residential: 0xcfd6dc,
++      wetland: 0xdfe6ea,
++      reeds: 0xe6dfc0,
++      scrub: 0xcdd6d2,
++      beach: 0xe9eef2,
++      bare: 0xd6dde2,
++    },
++    ground: 0xc9d3d0,
++    island: 0xb7c5bd,
++    treeLine: { dark: 0x24452c, mid: 0x6a8478, birch: 0x8a7f78 },
++    spruce: ['#e4ecf0', '#24452c'],
++    pine: ['#b9c9c0', '#2a5030'],
++    birchLeaf: (r) => (r < 0.3 ? '#e4ecf0' : r < 0.7 ? '#5e432b' : '#8a7a6a'),
++    birchGap: 0.72,
++    reed: (r) => (r < 0.6 ? '#e0cf9c' : '#b99a68'),
++    freshReeds: 0,
++    reedsTop: ['#e0cf9c', '#b99a68', '#8a6a42', '#f2ecd2'],
++  },
+ };
+diff --git a/packages/shared/src/weather/season.ts b/packages/shared/src/weather/season.ts
+index 143ba7f..74f361c 100644
+--- a/packages/shared/src/weather/season.ts
++++ b/packages/shared/src/weather/season.ts
+@@ -59,7 +59,7 @@ export const SEASONS: Record<Season, SeasonSpec> = {
+     dayOfYear: 46,
+     startHour: { morning: 7, day: 12.5, evening: 15.5, night: 19 },
+     water: 1,
+-    available: false,
++    available: true,
+   },
+ };
+ 
