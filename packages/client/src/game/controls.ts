@@ -435,6 +435,14 @@ export class Controls {
     );
   }
 
+  /** Toiminnon nappi irrotettiin edellisen askeleen jälkeen. */
+  wasReleased(a: Action): boolean {
+    return (
+      this.input.wasReleased(virtual(a)) ||
+      CODES[a].some((k) => this.live(a, k) && this.input.wasReleased(k))
+    );
+  }
+
   /**
    * Koskeeko koodi nyt tätä toimintoa: yhdistelmä vaatii toisen nappinsa
    * pohjaan, ja saman napin tavallinen toiminto jää silloin väliin.

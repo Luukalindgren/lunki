@@ -765,6 +765,15 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     // lasketaan silloinkin yhden askeleen pidoksi, jotta nykäisy ei jää väliin.
     const iceKeys = ['drill', 'jigDrop', 'jig'] as const;
     const iceMain = onIce && iceKeys.some((a) => c.isDown(a) || c.wasPressed(a));
+    // Irrotus ja uusi painallus voivat osua samaan askeleeseen (hidas ruutu):
+    // irrotus lasketaan, ettei avannon valmistumisen jälkeinen napautus jää väliin.
+    if (
+      iceMain &&
+      fishingNow.needRelease &&
+      iceKeys.some((a) => c.wasReleased(a)) &&
+      iceKeys.some((a) => c.wasPressed(a))
+    )
+      fishingNow.needRelease = false;
     const reelHeld =
       (c.isDown('pointer') && !fingerOff) ||
       // Ongen NOSTA (#570) on kosketuksella oma toimintonsa saman ison napin alla.
