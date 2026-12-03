@@ -2,6 +2,7 @@ import {
   DEFAULT_APPEARANCE,
   fishLengthCm,
   formatTime,
+  hasIce,
   type Appearance,
   type Craft,
   type CatchRecord,
@@ -19,6 +20,9 @@ import {
   SCENE_LOOKS,
   SCENE_WIDTH,
   SKIES,
+  SNOW_CAP,
+  SNOW_DRIFT,
+  WINTER_SKIES,
   blend,
   WATERLINE,
   css,
@@ -27,9 +31,10 @@ import {
   sceneFishWidth,
   sceneLayout,
   shade,
+  treeline,
   type SceneLook,
 } from './weighScene';
-import { figureShapes, rasterizeShape } from './weighFigure';
+import { figureShapes, rasterizeShape, type FigureCraft } from './weighFigure';
 import { formatDay, formatWeight, t } from '../i18n';
 import { seasonName, speciesName, timeOfDayName } from '../i18n/names';
 
@@ -57,16 +62,21 @@ export interface WeighCardInfo {
   craft?: Craft;
 }
 
+/** Kortin kulkupeli: jäällisellä kaudella (#140) potkukelkka kaikilla. */
+export const cardCraft = (info: Pick<WeighCardInfo, 'season' | 'craft'>): FigureCraft =>
+  info.season && hasIce(info.season) ? 'sled' : (info.craft ?? 'tube');
+
 /**
  * Retron kortin kuva pikseleinä: kalastaja renkaassa pitelee kalaa järvellä.
- * Asettelu on sama kuin muiden ilmeiden kuvassa (`sceneLayout`).
+ * Asettelu on sama kuin muiden ilmeiden kuvassa (`sceneLayout`). Kelkalla
+ * (`'sled'`) kuva on talven: hanki, luminen metsä ja avanto.
  */
 export function anglerScene(
   species: SpeciesId,
   weightKg: number,
   look: Appearance,
   time: TimeOfDay,
-  craft: Craft = 'tube',
+  craft: FigureCraft = 'tube',
 ): FishPixels {
   const W = SCENE_WIDTH;
   const H = SCENE_HEIGHT;
@@ -76,7 +86,7 @@ export function anglerScene(
     y = Math.round(y);
     if (x >= 0 && x < W && y >= 0 && y < H) data[y * W + x] = c;
   };
-  const sky = SKIES[time];
+  const sky = (craft === 'sled' ? WINTER_SKIES : SKIES)[time];
 
   // Taivas kolmena kaistana, rajoilla ruudukkorasterointi.
   for (let y = 0; y < HORIZON; y++) {
@@ -104,23 +114,39 @@ export function anglerScene(
   }
 
   // Vastaranta: kuusimetsän siluetti.
-  let x = 0;
-  while (x < W) {
-    const h = 5 + Math.floor(hash(x, 7) * 12);
-    const half = 2 + Math.floor(h / 4);
+  for (const { x, h, half } of treeline()) {
     for (let dx = -half; dx <= half; dx++) {
       const top = HORIZON - h + Math.abs(dx) * 2;
       for (let y = top; y < HORIZON; y++) set(x + dx, y, sky.trees);
     }
-    x += 3 + Math.floor(hash(x, 9) * 4);
   }
   for (let x = 0; x < W; x++) for (let y = HORIZON - 3; y < HORIZON; y++) set(x, y, sky.trees);
+  if (sky.snow) {
+    // Talvi: lumi korkeimpien kuusten latvoissa ja rannan penkalla.
+    for (const { x, h, half } of treeline()) {
+      if (h < SNOW_CAP.minHeight) continue;
+      const reach = Math.max(1, Math.round(half * SNOW_CAP.width));
+      for (let dx = -reach; dx <= reach; dx++) {
+        const top = HORIZON - h + Math.abs(dx) * 2;
+        const rows = Math.round(h * SNOW_CAP.drop) - Math.abs(dx) * 2 + (dx < 0 ? 1 : 0);
+        for (let y = top; y < top + rows; y++) set(x + dx, y, sky.snow.cap);
+      }
+    }
+    for (let x = 0; x < W; x++) set(x, HORIZON - 1, sky.snow.cap);
+  }
 
-  // Vesi: viivoina välkkeitä ja valon heijastus.
   for (let y = HORIZON; y < H; y++) {
     for (let x = 0; x < W; x++) {
       let c = sky.water[0];
       const near = (y - HORIZON) / (H - HORIZON);
+      if (sky.snow) {
+        // Hanki: kinosten varjot harvoina viivoina, kauempana lyhyempinä.
+        const drift = hash(Math.floor(x / (6 + near * 14)) + y * 131, 17);
+        if (y % 2 === 0 && y > HORIZON + 1 && drift < SNOW_DRIFT * 0.6) c = sky.snow.drift;
+        set(x, y, c);
+        continue;
+      }
+      // Vesi: viivoina välkkeitä ja valon heijastus.
       const wave = hash(Math.floor(x / (4 + near * 10)) + y * 131, 11);
       if (wave < 0.12 + near * 0.08) c = shade(sky.water[0], 1.35);
       // Valon heijastus kapenee kohti katsojaa ja hajoaa väreiksi.
@@ -135,7 +161,7 @@ export function anglerScene(
   // Kalastaja ja kulkupeli samoista muodoista kuin muissa ilmeissä (#857).
   const background = data.slice();
   const under = (c: number) => blend(c, sky.water[0], 0.4);
-  for (const step of figureShapes(layout, look, craft)) {
+  for (const step of figureShapes(layout, look, craft, sky.snow)) {
     if (step.t === 'fish') {
       for (let j = 0; j < fish.height; j++)
         for (let i = 0; i < fish.width; i++) {
@@ -362,12 +388,18 @@ function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo): void {
         fishWidth: sceneFishWidth(f.species, f.weight),
         appearance: info.appearance,
         time: info.timeOfDay,
-        craft: info.craft,
+        craft: cardCraft(info),
       },
       look.scene,
     );
   } else {
-    const scene = anglerScene(f.species, f.weight, info.appearance, info.timeOfDay, info.craft);
+    const scene = anglerScene(
+      f.species,
+      f.weight,
+      info.appearance,
+      info.timeOfDay,
+      cardCraft(info),
+    );
     const img = ctx.createImageData(scene.width, scene.height);
     scene.data.forEach((c, k) => {
       img.data[k * 4] = (c >> 16) & 0xff;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fishPixels } from './fishArt';
-import { figureShapes } from './weighFigure';
+import { GROUND, figureShapes, shapeBounds } from './weighFigure';
 import { SCENE_HEIGHT, SCENE_LOOKS, SCENE_WIDTH, sceneFishWidth, sceneLayout } from './weighScene';
 
 describe('punnituskortin kuva muotoina', () => {
@@ -34,6 +34,18 @@ describe('punnituskortin kuva muotoina', () => {
     expect(SCENE_LOOKS.modern.skies.day.farTrees).toBeDefined();
     expect(SCENE_LOOKS.sharp.painted).toBe(false);
   });
+
+  it('talvella järven tilalla on hanki joka vuorokaudenaikana (#140)', () => {
+    for (const look of Object.values(SCENE_LOOKS)) {
+      for (const time of ['morning', 'day', 'evening', 'night'] as const) {
+        expect(look.winter[time].snow).toBeDefined();
+        expect(look.skies[time].snow).toBeUndefined();
+        // Hanki on vaaleampi kuin saman hetken järvi.
+        const light = (c: number) => (c >> 16) + ((c >> 8) & 0xff) + (c & 0xff);
+        expect(light(look.winter[time].water[0])).toBeGreaterThan(light(look.skies[time].water[0]));
+      }
+    }
+  });
 });
 
 describe('punnituskortin kalastaja (#857)', () => {
@@ -65,5 +77,33 @@ describe('punnituskortin kalastaja (#857)', () => {
       const pts = cord.t === 'line' ? cord.pts : [];
       expect(Math.max(...pts.map((p) => p[1]))).toBeGreaterThan(layout.headY + 7.5);
     }
+  });
+});
+
+describe('punnituskortin talvikalastaja (#140)', () => {
+  const look = { tube: 0xf6d04d, fins: 0xc05bb4, shirt: 0x2f9e8f, line: 0x9ef0d6 };
+  const layout = sceneLayout(40, 10);
+  const shapes = figureShapes(layout, look, 'sled');
+  const painted = shapes.flatMap((s) => ('c' in s ? [s] : []));
+
+  it('värit siirtyvät: kelkka renkaan, saappaat ja rukkaset räpylöiden, haalari ja lakki paidan', () => {
+    const colors = painted.map((s) => s.c);
+    for (const c of [look.tube, look.fins, look.shirt, look.line]) expect(colors).toContain(c);
+    // Karvalakin kupu on haalarin värinen.
+    const cap = painted.find((s) => s.t === 'ellipse' && s.top);
+    expect(cap?.c).toBe(look.shirt);
+    // Rukkaset piirretään kalan päälle.
+    const fish = shapes.findIndex((s) => s.t === 'fish');
+    expect(fish).toBeGreaterThan(0);
+    expect(shapes.slice(fish + 1).some((s) => 'c' in s && s.c === look.fins)).toBe(true);
+  });
+
+  it('jäällä mikään ei ole veden alla, ja saappaat ovat hangen tasolla', () => {
+    expect(shapes.some((s) => s.t === 'water')).toBe(false);
+    expect(painted.some((s) => s.under)).toBe(false);
+    const boots = painted.filter((s) => s.t === 'rect' && s.c === look.fins);
+    expect(boots).toHaveLength(2);
+    for (const boot of boots) expect(shapeBounds(boot)[3]).toBeCloseTo(GROUND, 0);
+    for (const s of painted) expect(shapeBounds(s)[3]).toBeLessThan(SCENE_HEIGHT);
   });
 });

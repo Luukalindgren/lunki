@@ -22,6 +22,7 @@ import {
   DEFAULT_TACKLE,
   DEFAULT_APPEARANCE,
   type Appearance,
+  type IceLureId,
   type Tackle,
   type Difficulty,
   rankTeams,
@@ -492,6 +493,8 @@ export class NetSession {
   /** Yhteys katkesi muusta syystä kuin omasta lähdöstä. */
   onDisconnect: (() => void) | null = null;
   private leaving = false;
+  /** Viimeksi lähetettyjen varusteiden pilkki (#140): aulan yhteenvetoon. */
+  private ownIceLure: IceLureId | null = null;
   private readonly pingTimer: ReturnType<typeof setInterval>;
 
   /** Oma yhteys katkesi hetkeksi / palasi (automaattinen uudelleenyhdistys). */
@@ -651,7 +654,11 @@ export class NetSession {
         me: id === me,
         connected: p.connected,
         spectator: p.spectator === true,
-        tackle: playerTackle(p),
+        // Pilkki (#140) ei ole huoneen tilassa: oma tulee lähetetyistä varusteista.
+        tackle:
+          id === me && this.ownIceLure
+            ? { ...playerTackle(p), iceLure: this.ownIceLure }
+            : playerTackle(p),
         appearance: playerAppearance(p),
         boat: p.boat ?? 0,
         seat: p.seat ?? 0,
@@ -788,6 +795,7 @@ export class NetSession {
   }
 
   sendTackle(t: Tackle): void {
+    this.ownIceLure = t.iceLure;
     this.room.send(ClientMsg.tackle, t);
   }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AWARD_IDS, type Award } from '@lunki/shared';
 import { fi } from '../i18n/fi';
-import { awardDetail, formatDistance } from './raceSummary';
+import { awardDetail, awardTitle, formatDistance } from './raceSummary';
 
 const award = (id: Award['id'], value: number, fish?: Award['fish']): Award => ({
   id,
@@ -31,6 +31,20 @@ describe('palkintojen selitteet (#367)', () => {
     );
     expect(awardDetail(award('marathon', 1520))).toBe('kulki 1,5\u00a0km');
     expect(awardDetail(award('dockGuard', 330))).toBe('5:30\u00a0paikallaan');
+  });
+
+  it('jäällä pudotaan jäihin ja pilkki lasketaan avantoon (#140)', () => {
+    expect(awardTitle(award('swimmer', 2), true)).toBe('Avantouimari');
+    expect(awardDetail(award('swimmer', 2), true)).toBe('putosi jäihin 2\u00a0kertaa');
+    expect(awardDetail(award('swimmer', 1), true)).toBe('kävi avantouinnilla');
+    expect(awardTitle(award('busiest', 20), true)).toBe('Ahkerin pilkkijä');
+    expect(awardDetail(award('busiest', 20), true)).toBe('20\u00a0laskua avantoon');
+    expect(awardDetail(award('sharpshooter', 25), true)).toContain('laskuista');
+    expect(awardTitle(award('dockGuard', 400), true)).toBe('Avannon vartija');
+    // Muut palkinnot ja avovesi ovat ennallaan.
+    expect(awardTitle(award('marathon', 900), true)).toBe('Maratonpotkija');
+    expect(awardTitle(award('swimmer', 2))).toBe('Uimari');
+    expect(awardDetail(award('busiest', 20))).toBe('20\u00a0heittoa');
   });
 
   it('matka metreinä tai kilometreinä', () => {

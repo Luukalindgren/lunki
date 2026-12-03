@@ -85,6 +85,7 @@ import {
   recordTackle,
   DEFAULT_TACKLE,
   type BaitId,
+  type IceLureId,
   type Tackle,
   parseAppearance,
   isFishTag,
@@ -102,6 +103,7 @@ import {
   RECORDS_PER_SPECIES,
   type Difficulty,
   seasonOf,
+  seasonTackle,
   type TimeOfDay,
   type RecordMessage,
   type SpeciesId,
@@ -340,6 +342,8 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
   private readonly floatDepths = new Map<string, number>();
   /** Ongen syötti ennätyksiin (#847); tilassa sille ei ole kenttää. */
   private readonly baits = new Map<string, BaitId>();
+  /** Pelaajien pilkit (#140): tilassa ei ole kenttää, ja talven ennätys kertoo pilkin. */
+  private readonly iceLures = new Map<string, IceLureId>();
   /** Kisan botit (sessionId `bot:N`); aulassa botit ovat vain pelaajalistassa. */
   private readonly bots = new Map<string, RoomBot>();
   /** Kisan ensimmäinen aloituspaikka: myöhästyneet aloittavat sen läheltä. */
@@ -467,6 +471,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
       this.shareFloatDepth(client, t.method === 'pole' ? t.floatDepth : null);
       if (t.method === 'pole') this.baits.set(client.sessionId, t.bait);
       else this.baits.delete(client.sessionId);
+      this.iceLures.set(client.sessionId, t.iceLure);
     });
 
     this.onMessage(ClientMsg.appearance, (client, msg: unknown) => {
@@ -1217,16 +1222,25 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.sendCracks(client);
   }
 
-  /** Pelaajan varusteet ennätykseen; ongen syötti ja kohon syvyys tilan ulkopuolelta (#847). */
+  /**
+   * Pelaajan varusteet ennätykseen; ongen syötti, kohon syvyys (#847) ja pilkki
+   * tilan ulkopuolelta. Jäällä (#140) tapa on pilkki, vaikka pelaajan
+   * avovesivarusteet ovat tilassa.
+   */
   private recordGear(id: string, p: PlayerState): Tackle {
     const t = playerTackle(p);
     const bait = this.baits.get(id);
     const floatDepth = this.floatDepths.get(id);
-    return {
-      ...t,
-      ...(bait !== undefined && { bait }),
-      ...(floatDepth !== undefined && { floatDepth }),
-    };
+    const iceLure = this.iceLures.get(id);
+    return seasonTackle(
+      {
+        ...t,
+        ...(bait !== undefined && { bait }),
+        ...(floatDepth !== undefined && { floatDepth }),
+        ...(iceLure !== undefined && { iceLure }),
+      },
+      seasonOf(this.state.settings),
+    );
   }
 
   /** Onkijan kohon syvyys muille, kun se muuttuu (#822); null = ei onki. */
@@ -1287,6 +1301,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     this.state.players.delete(id);
     this.floatDepths.delete(id);
     this.baits.delete(id);
+    this.iceLures.delete(id);
     // Lähtevän soutajan vene jää kyytiläisille: seuraava tarttuu airoihin.
     const sim = this.sims.get(id);
     if (sim?.boat && !isPassenger(sim)) this.passOars(id, sim);
@@ -1992,7 +2007,7 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
         }),
         seq: 0,
         input: FROZEN,
-        stats: new RaceStatsCounter(),
+        stats: Object.assign(new RaceStatsCounter(), { ice: this.onIce }),
       });
     }
   }

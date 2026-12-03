@@ -392,6 +392,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       this.scene.add(this.iceHoles.group);
       setSledFigure(this.tubeMesh, true, this.appearance);
       this.povRod.setGlove(this.appearance.fins);
+      this.raceStatsCounter.ice = true;
       this.fishingView.ice = true;
     }
     this.ashoreFigure = new AshoreFigure(this.appearance);

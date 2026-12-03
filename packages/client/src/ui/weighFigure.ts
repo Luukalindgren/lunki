@@ -13,6 +13,9 @@ import type { Appearance, Craft } from '@lunki/shared';
 
 export type Pt = readonly [number, number];
 
+/** Kuvan kulkupeli: talvella (#140) potkukelkka kaikilla. */
+export type FigureCraft = Craft | 'sled';
+
 interface Base {
   c: number;
   /** Maalattuna liukuväri vasemmalta oikealle (vaalea → tumma), `light` vaalean pään kerroin. */
@@ -95,6 +98,231 @@ const HULL: readonly Pt[] = [
   [14, sheerAt(14)],
 ];
 
+/** Kaula, pää, silmät, posket ja hymy: samat kesällä ja talvella. */
+function face(s: FigureStep[], { cx, shoulder, headY: hy }: FigureLayout): void {
+  s.push({ t: 'rect', x: cx - 2.5, y: shoulder - 4, w: 5, h: 5, r: 0, c: shade(SKIN, 0.85) });
+  s.push({ t: 'ellipse', x: cx, y: hy, rx: 6.5, ry: 7.5, c: SKIN, shade: 1.08 });
+  s.push({ t: 'ellipse', x: cx - 2.6, y: hy + 0.8, rx: 0.75, ry: 0.9, c: 0x0b0f14 });
+  s.push({ t: 'ellipse', x: cx + 2.4, y: hy + 0.8, rx: 0.75, ry: 0.9, c: 0x0b0f14 });
+  for (const side of [-1, 1])
+    s.push({
+      t: 'ellipse',
+      x: cx + side * 4.2,
+      y: hy + 3,
+      rx: 1.5,
+      ry: 1,
+      c: 0xd9734f,
+      painted: true,
+    });
+  const smile: Pt[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = (0.2 + 0.6 * (i / 8)) * Math.PI;
+    smile.push([cx + Math.cos(a) * 2.2, hy + 2.6 + Math.sin(a) * 2.2]);
+  }
+  s.push({ t: 'line', pts: smile, w: 0.6, c: 0x8c1c1c });
+}
+
+/** Vartalo (paita tai haalari) varjoineen olkapäiltä `bottom`iin. */
+function torso(s: FigureStep[], { cx, shoulder }: FigureLayout, color: number, bottom: number) {
+  s.push({
+    t: 'rect',
+    x: cx - 14,
+    y: shoulder,
+    w: 28,
+    h: bottom - shoulder,
+    r: 5,
+    c: color,
+    shade: 1.2,
+  });
+  s.push({
+    t: 'rect',
+    x: cx + 8,
+    y: shoulder + 1.5,
+    w: 6,
+    h: bottom - shoulder - 1.5,
+    r: 2.5,
+    c: shade(color, 0.75),
+    flat: true,
+  });
+}
+
+/** Kädet olkapäiltä otteisiin kalan takana. */
+function arms(s: FigureStep[], { cx, shoulder, hands }: FigureLayout, color: number): void {
+  for (const [i, side] of [-1, 1].entries()) {
+    s.push({
+      t: 'line',
+      pts: [
+        [cx + side * 11.5, shoulder + 3.5],
+        [hands[i]!.x, hands[i]!.y],
+      ],
+      w: 3.4,
+      c: shade(color, 0.72),
+    });
+  }
+}
+
+/** Hangen taso talven kuvassa: jalakset ja saappaat ovat tällä. */
+export const GROUND = 91;
+/** Kelkan teräsjalakset, kaira (`game/sledFigure.ts`) ja avannon vesi. */
+const SLED = { steel: 0x2a2f36, shaft: 0x6d7780, bit: 0x2e6a94, grip: 0xc8692c, hole: 0x0d2238 };
+
+/** Hangen sävyt talven kuvassa: varjot tulevat kuvan valosta (`SkyLook.snow`). */
+export interface SnowTones {
+  /** Lumen varjo (kinosten viivat, sohjo avannon ympärillä). */
+  drift: number;
+  /** Lumi puiden latvoissa ja rannan penkalla. */
+  cap: number;
+}
+const SNOW_TONES: SnowTones = { drift: 0xc3cbd2, cap: 0xeef2f3 };
+
+/**
+ * Talven kuva (#140): kalastaja istuu potkukelkan istuimella jäällä
+ * pilkkihaalarissa ja karvalakissa. Värit siirtyvät kuten pelin hahmossa
+ * (`game/sledFigure.ts`): renkaan väri on kelkan, räpylöiden saappaiden ja
+ * rukkasten ja paidan haalarin ja lakin. Kaira on pystyssä hangessa, ja
+ * pilkkivapa odottaa avannon vieressä.
+ */
+function sledShapes(layout: FigureLayout, look: Appearance, snow: SnowTones): FigureStep[] {
+  const { cx, shoulder, headY: hy, hands } = layout;
+  const sled = look.tube;
+  const suit = look.shirt;
+  const s: FigureStep[] = [];
+
+  // Kaira pystyssä hangessa: varsi, kampi kahvoineen ja kierreterä.
+  const ax = cx - 47;
+  s.push({ t: 'ellipse', x: ax, y: GROUND - 1, rx: 5, ry: 1.3, c: snow.drift });
+  s.push({
+    t: 'line',
+    pts: [
+      [ax, GROUND - 2],
+      [ax, 56],
+      [ax + 5, 56],
+      [ax + 5, 51],
+    ],
+    w: 1.1,
+    c: SLED.shaft,
+  });
+  for (let i = 0; i < 4; i++) {
+    const y = GROUND - 18 + i * 4;
+    s.push({
+      t: 'poly',
+      pts: [
+        [ax - 3, y],
+        [ax + 3, y + 2],
+        [ax + 3, y + 4],
+        [ax - 3, y + 2],
+      ],
+      c: i % 2 ? shade(SLED.bit, 0.8) : SLED.bit,
+    });
+  }
+  s.push({ t: 'rect', x: ax - 1.4, y: 57, w: 2.8, h: 5, r: 1.2, c: SLED.grip, shade: 1.2 });
+  s.push({ t: 'rect', x: ax + 3.6, y: 46.5, w: 2.8, h: 5, r: 1.2, c: SLED.grip, shade: 1.2 });
+
+  // Avanto sohjoineen, ja pilkkivapa hangessa sen vieressä siima avannossa.
+  const hx = cx + 45;
+  const hole: Pt = [hx, GROUND - 2];
+  s.push({ t: 'ellipse', x: hole[0], y: hole[1], rx: 8.5, ry: 2.5, c: snow.drift });
+  s.push({ t: 'ellipse', x: hole[0], y: hole[1], rx: 4.8, ry: 1.3, c: SLED.hole });
+  const tip: Pt = [hx + 2, GROUND - 19];
+  s.push({ t: 'line', pts: [[hx + 9.5, GROUND - 0.5], tip], w: 0.8, c: 0x3b2a1e });
+  s.push({ t: 'ellipse', x: hx + 7.6, y: GROUND - 6, rx: 1.6, ry: 1.6, c: 0x1c232b });
+  s.push({
+    t: 'line',
+    pts: curve(tip, [hx + 0.5, GROUND - 10], [hole[0], hole[1] - 0.4]),
+    w: 0.3,
+    c: look.line,
+  });
+
+  // Kelkan aisat ja käsipuu kalastajan takana.
+  for (const side of [-1, 1])
+    s.push({
+      t: 'rect',
+      x: cx + side * 17.5 - 1.2,
+      y: shoulder + 2,
+      w: 2.4,
+      h: 76 - shoulder,
+      r: 1,
+      c: shade(sled, 0.85),
+      shade: 1.2,
+    });
+  s.push({ t: 'rect', x: cx - 20, y: shoulder + 0.5, w: 40, h: 2.8, r: 1.4, c: sled, shade: 1.3 });
+  // Varjo hangella ja jalakset kalastajan alta katsojaa kohti.
+  s.push({ t: 'ellipse', x: cx, y: GROUND + 0.5, rx: 31, ry: 3.4, c: snow.drift, painted: true });
+  for (const side of [-1, 1])
+    s.push({
+      t: 'line',
+      pts: [
+        [cx + side * 15, 77],
+        [cx + side * 25, GROUND + 3.5],
+      ],
+      w: 1.1,
+      c: SLED.steel,
+    });
+  // Istuin ja sen kannattimet.
+  for (const side of [-1, 1])
+    s.push({ t: 'rect', x: cx + side * 15 - 1, y: 70, w: 2, h: 8, r: 0.5, c: shade(sled, 0.7) });
+  s.push({ t: 'rect', x: cx - 17, y: 67.5, w: 34, h: 3.6, r: 1, c: sled, shade: 1.3 });
+  s.push({ t: 'rect', x: cx - 17, y: 70.2, w: 34, h: 1, r: 0.4, c: shade(sled, 0.65), flat: true });
+
+  // Pilkkihaalari: vartalo, reidet istuimella, sääret ja saappaat hangella.
+  torso(s, layout, suit, 69);
+  for (const x of [cx - 13, cx + 3]) {
+    s.push({ t: 'rect', x, y: 64, w: 10, h: 11, r: 3, c: suit, shade: 1.25 });
+    s.push({
+      t: 'rect',
+      x: x + 1.2,
+      y: 73,
+      w: 7.6,
+      h: 12.5,
+      r: 1.5,
+      c: shade(suit, 0.82),
+      shade: 1.2,
+    });
+    s.push({ t: 'rect', x: x + 0.2, y: 84, w: 9.8, h: 7.4, r: 2.4, c: look.fins, shade: 1.25 });
+    s.push({ t: 'rect', x: x + 0.2, y: 90.4, w: 9.8, h: 1.1, r: 0.5, c: 0x0b0f14 });
+  }
+
+  face(s, layout);
+  // Karvalakki haalarin värillä: kupu, vaaleampi turkisreunus ja korvaläpät.
+  for (const side of [-1, 1])
+    s.push({
+      t: 'rect',
+      x: cx + side * 7.2 - 1.8,
+      y: hy - 3.5,
+      w: 3.6,
+      h: 9,
+      r: 1.7,
+      c: shade(suit, 0.8),
+    });
+  s.push({ t: 'ellipse', x: cx, y: hy - 3.8, rx: 7.6, ry: 6.4, top: true, c: suit, shade: 1.25 });
+  s.push({
+    t: 'rect',
+    x: cx - 8,
+    y: hy - 5.2,
+    w: 16,
+    h: 2.8,
+    r: 1.3,
+    c: shade(suit, 1.4),
+    shade: 1.15,
+  });
+
+  arms(s, layout, suit);
+  s.push({ t: 'fish' });
+  // Rukkaset saappaiden värillä, peukalo kalan päällä.
+  for (const [i, h] of hands.entries()) {
+    s.push({ t: 'ellipse', x: h.x, y: h.y, rx: 3, ry: 2.7, c: look.fins, shade: 1.15 });
+    s.push({
+      t: 'ellipse',
+      x: h.x + (i ? -1.8 : 1.8),
+      y: h.y - 2.3,
+      rx: 1.1,
+      ry: 1.4,
+      c: shade(look.fins, 0.85),
+    });
+  }
+  return s;
+}
+
 /**
  * Kalastaja ja kulkupeli piirtojärjestyksessä. Renkaassa näkyvät vatsan päällä
  * oleva taso, sen alta polvet ja sääret, ja veden alla räpylät. Veneessä
@@ -103,9 +331,11 @@ const HULL: readonly Pt[] = [
 export function figureShapes(
   layout: FigureLayout,
   look: Appearance,
-  craft: Craft = 'tube',
+  craft: FigureCraft = 'tube',
+  snow: SnowTones = SNOW_TONES,
 ): FigureStep[] {
-  const { cx, shoulder, headY: hy, hands } = layout;
+  if (craft === 'sled') return sledShapes(layout, look, snow);
+  const { cx, headY: hy, hands } = layout;
   const tube = look.tube;
   const s: FigureStep[] = [];
   const tip: Pt = [cx + 50, 3];
@@ -144,27 +374,7 @@ export function figureShapes(
   }
 
   // Vartalo: paita, varjo oikealla.
-  const bottom = boat ? 69 : 66;
-  s.push({
-    t: 'rect',
-    x: cx - 14,
-    y: shoulder,
-    w: 28,
-    h: bottom - shoulder,
-    r: 5,
-    c: look.shirt,
-    shade: 1.2,
-  });
-  s.push({
-    t: 'rect',
-    x: cx + 8,
-    y: shoulder + 1.5,
-    w: 6,
-    h: bottom - shoulder - 1.5,
-    r: 2.5,
-    c: shade(look.shirt, 0.75),
-    flat: true,
-  });
+  torso(s, layout, look.shirt, boat ? 69 : 66);
 
   if (!boat) {
     // Polvet tason alta ja sääret veteen.
@@ -204,28 +414,7 @@ export function figureShapes(
     });
   }
 
-  // Kaula ja pää.
-  s.push({ t: 'rect', x: cx - 2.5, y: shoulder - 4, w: 5, h: 5, r: 0, c: shade(SKIN, 0.85) });
-  s.push({ t: 'ellipse', x: cx, y: hy, rx: 6.5, ry: 7.5, c: SKIN, shade: 1.08 });
-  // Silmät, posket ja hymy.
-  s.push({ t: 'ellipse', x: cx - 2.6, y: hy + 0.8, rx: 0.75, ry: 0.9, c: 0x0b0f14 });
-  s.push({ t: 'ellipse', x: cx + 2.4, y: hy + 0.8, rx: 0.75, ry: 0.9, c: 0x0b0f14 });
-  for (const side of [-1, 1])
-    s.push({
-      t: 'ellipse',
-      x: cx + side * 4.2,
-      y: hy + 3,
-      rx: 1.5,
-      ry: 1,
-      c: 0xd9734f,
-      painted: true,
-    });
-  const smile: Pt[] = [];
-  for (let i = 0; i <= 8; i++) {
-    const a = (0.2 + 0.6 * (i / 8)) * Math.PI;
-    smile.push([cx + Math.cos(a) * 2.2, hy + 2.6 + Math.sin(a) * 2.2]);
-  }
-  s.push({ t: 'line', pts: smile, w: 0.6, c: 0x8c1c1c });
+  face(s, layout);
 
   // Kalastushattu paidan värillä: matala kupu ja alas viettävät lierit.
   s.push({
@@ -271,17 +460,7 @@ export function figureShapes(
   s.push({ t: 'line', pts: mirror(cx, cord), w: 0.35, c: CORD });
 
   // Kädet olkapäiltä otteisiin.
-  for (const [i, side] of [-1, 1].entries()) {
-    s.push({
-      t: 'line',
-      pts: [
-        [cx + side * 11.5, shoulder + 3.5],
-        [hands[i]!.x, hands[i]!.y],
-      ],
-      w: 3.4,
-      c: shade(look.shirt, 0.72),
-    });
-  }
+  arms(s, layout, look.shirt);
   s.push({ t: 'fish' });
   for (const h of hands)
     s.push({ t: 'ellipse', x: h.x, y: h.y, rx: 2.4, ry: 2.2, c: SKIN, shade: 1.15 });

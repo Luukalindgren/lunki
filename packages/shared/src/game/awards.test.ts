@@ -17,6 +17,18 @@ const award = (awards: ReturnType<typeof raceAwards>, id: string) =>
   awards.find((a) => a.id === id);
 
 describe('kisan palkinnot (#367)', () => {
+  it('jäällä pilkin laskut ovat yrityksiä kuten heitot (#140)', () => {
+    const fish = [
+      { species: 'perch' as const, weight: 0.2, time: 60 },
+      { species: 'perch' as const, weight: 0.3, time: 90 },
+    ];
+    const awards = raceAwards([entrant('a', { drops: 20 }, fish), entrant('b', { drops: 12 })]);
+    expect(award(awards, 'busiest')).toMatchObject({ value: 20, winners: [{ id: 'a' }] });
+    expect(award(awards, 'sharpshooter')?.value).toBe(10);
+    expect(award(awards, 'fishFriend')).toMatchObject({ value: 12, winners: [{ id: 'b' }] });
+    expect(award(awards, 'longestCast')).toBeUndefined();
+  });
+
   it('nollatulokset eivät saa palkintoa', () => {
     expect(raceAwards([entrant('a', {}), entrant('b', {})])).toEqual([]);
   });

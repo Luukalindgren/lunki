@@ -91,6 +91,24 @@ describe('ennätykset', () => {
     s.close();
   });
 
+  it('tallentaa ongen syötin ja kohon syvyyden (#847) sekä pilkin (#140)', () => {
+    const s = new RecordStore(openDatabase(':memory:'));
+    const pole = entry(0.4, { method: 'pole', bait: 'worm', floatDepth: 2.5, line: 'thin' });
+    const ice = entry(0.3, {
+      species: 'ruffe',
+      season: 'winter',
+      method: 'ice',
+      iceLure: 'mormyshka',
+      line: 'thin',
+      leader: false,
+    });
+    s.add(pole);
+    s.add(ice);
+    expect(s.board().normal?.perch).toEqual([pole]);
+    expect(s.board().normal?.ruffe).toEqual([ice]);
+    s.close();
+  });
+
   it('lisää sarakkeet vanhaan tietokantaan ja säilyttää vanhat saaliit', () => {
     const db = openDatabase(':memory:');
     db.exec(`

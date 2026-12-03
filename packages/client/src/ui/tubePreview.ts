@@ -57,14 +57,89 @@ export function drawTubePreview(canvas: HTMLCanvasElement, a: Appearance): void 
   fill(0xf6d04d, 28, 11, 1, 2);
 }
 
-/** Esikatselu kulkupelin mukaan: rengas tai vene. */
-export function drawCraftPreview(canvas: HTMLCanvasElement, a: Appearance, craft: Craft): void {
+/** Esikatselun kulkupeli: jäällisellä kaudella (#140) potkukelkka kaikilla. */
+export type PreviewCraft = Craft | 'sled';
+
+/** Esikatselu kulkupelin mukaan: rengas, vene tai talven potkukelkka. */
+export function drawCraftPreview(
+  canvas: HTMLCanvasElement,
+  a: Appearance,
+  craft: PreviewCraft,
+): void {
   // Terävällä (#674) sama piirros nelinkertaisella tarkkuudella: kaaret ovat sileitä.
   const k = smoothLook(activeLook()) ? 4 : 1;
   canvas.width = canvas.height = 40 * k;
   canvas.getContext('2d')?.setTransform(k, 0, 0, k, 0, 0);
-  if (craft === 'boat') drawBoatPreview(canvas, a);
+  if (craft === 'sled') drawSledPreview(canvas, a);
+  else if (craft === 'boat') drawBoatPreview(canvas, a);
   else drawTubePreview(canvas, a);
+}
+
+/** Talven esikatselun hanki: pohja, kinoksen varjo ja avannon sohjo. */
+const SNOW = { ground: 0xd3e0ea, drift: 0xb6c8d6, slush: 0xf4f7f8 } as const;
+
+/**
+ * Pieni pikselikuva talven kalastajasta ylhäältä (#140), katse ylöspäin:
+ * potkukelkka hangella, kalastaja jalaksilla ja avanto edessä. Värit siirtyvät
+ * kuten pelin hahmossa (`game/sledFigure.ts`): renkaan väri on kelkan,
+ * räpylöiden saappaiden ja rukkasten ja paidan haalarin ja karvalakin.
+ */
+export function drawSledPreview(canvas: HTMLCanvasElement, a: Appearance): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const fill = (hex: number, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = css(hex);
+    g.fillRect(x, y, w, h);
+  };
+  // Hanki on sinertävä, jotta valkoinen kelkka ja vaalea siima erottuvat siitä.
+  fill(SNOW.ground, 0, 0, 40, 40);
+  // Kinosten varjot hangella.
+  for (const [x, y, w] of [
+    [2, 6, 7],
+    [30, 15, 8],
+    [1, 27, 6],
+    [31, 34, 7],
+    [5, 37, 5],
+  ] as const)
+    fill(SNOW.drift, x, y, w, 1);
+
+  // Avanto sohjoineen kelkan edessä ja siima vavan kärjestä siihen.
+  g.fillStyle = css(SNOW.slush);
+  g.beginPath();
+  g.arc(20, 5, 4.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = css(0x0d2238);
+  g.beginPath();
+  g.arc(20, 5, 2.5, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = css(a.line);
+  for (let i = 0; i <= 6; i++) g.fillRect(Math.round(27 - i * 1.1), Math.round(11 - i), 1, 1);
+
+  // Jalakset: kapeat teräkset istuimen alta kauas taakse, kärjet käyristyvät sisään.
+  for (const x of [14, 25]) {
+    fill(0x39424d, x, 10, 1, 27);
+    fill(0x39424d, x === 14 ? 15 : 24, 9, 1, 1);
+  }
+  // Istuin rimoineen ja käsipuu aisojen päällä.
+  fill(a.tube, 13, 12, 14, 7);
+  for (let y = 13; y < 19; y += 2) fill(0x1c232b, 14, y, 12, 1);
+  fill(a.tube, 11, 20, 18, 2);
+
+  // Kalastaja seisoo jalaksilla: saappaat, haalarin hartiat ja karvalakki korvaläppineen.
+  fill(a.fins, 13, 29, 3, 6);
+  fill(a.fins, 24, 29, 3, 6);
+  fill(a.shirt, 13, 25, 14, 5);
+  fill(a.shirt, 12, 23, 2, 4);
+  fill(a.shirt, 26, 23, 2, 4);
+  fill(a.shirt, 16, 21, 8, 7);
+  fill(0x1c232b, 17, 22, 6, 5);
+  fill(a.shirt, 18, 23, 4, 3);
+  fill(a.shirt, 15, 23, 1, 3);
+  fill(a.shirt, 24, 23, 1, 3);
+  // Rukkaset käsipuulla ja lyhyt pilkkivapa oikeassa kädessä.
+  fill(a.fins, 11, 19, 3, 4);
+  fill(a.fins, 26, 19, 3, 4);
+  fill(0xf6d04d, 27, 11, 1, 8);
 }
 
 /**

@@ -85,6 +85,23 @@ describe('ennätyskalan tiedot', () => {
     expect(rows).toContainEqual(['Kohon syvyys', '1,5 m']);
   });
 
+  it('pilkillä saaduista pilkki ja siima (#140)', () => {
+    const r: RecordEntry = {
+      ...old,
+      season: 'winter',
+      timeOfDay: 'day',
+      method: 'ice',
+      iceLure: 'mormyshka',
+      line: 'thin',
+      leader: false,
+    };
+    const rows = recordDetails(r);
+    expect(rows).toContainEqual(['Tapa', 'Pilkki']);
+    expect(rows).toContainEqual(['Viehe', 'Morri ja toukka']);
+    expect(rows).toContainEqual(['Varusteet', 'siima 0,20 mm']);
+    expect(rows.find(([k]) => k === 'Kisa')?.[1]).toContain('Talvi');
+  });
+
   it('tyynellä tuulta ei kerrota nollana (#835)', () => {
     const weather = (sky: RecordEntry['sky'], wind: number) =>
       recordDetails({ ...old, sky, wind }).find(([k]) => k === 'Sää')?.[1];

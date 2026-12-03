@@ -179,7 +179,7 @@ export class SoloBots {
         input: REST,
         appearance: randomAppearance(() => look.next()),
         catches: [],
-        stats: new RaceStatsCounter(),
+        stats: Object.assign(new RaceStatsCounter(), { ice: host.ice.active }),
         outUntil: 0,
         driller: newDriller(),
         mainHeld: false,
