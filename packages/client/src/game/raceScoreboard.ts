@@ -30,6 +30,9 @@ export interface ScoreRow extends AlignedLine {
   mine: boolean;
 }
 
+/** Tekstirivi oman rivin värillä (haasteen tavoite saalislaatikossa, #897). */
+export const accentRow = (text: string): ScoreRow => ({ text, columns: [], id: null, mine: true });
+
 /** Onko taulun rivi oma (#778). Otsikko ja tavallinen teksti eivät ole. */
 export const isMineRow = (line: Line): boolean =>
   typeof line !== 'string' && 'mine' in line && line.mine === true;

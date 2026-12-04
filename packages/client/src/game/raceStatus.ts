@@ -32,6 +32,8 @@ export interface RaceStatus {
   place: { rank: number | null; of: number } | null;
   /** Yksinpelin kello: jäljellä oleva aika, aikarajattomassa kulunut (s). */
   time: { kind: 'left' | 'elapsed'; seconds: number };
+  /** Haasteen tavoite ja ero omaan tulokseen (#897); null, kun kisa ei ole haaste. */
+  challenge: string | null;
 }
 
 /** Saaliin avain vieheen hakuun: palvelimen punnitsema kala on eri olio kuin oma kirjaus. */
@@ -47,6 +49,7 @@ export function raceStatus(
   standings: readonly PlayerResult[] | null,
   myId: string,
   baits: ReadonlyMap<string, Bait>,
+  challenge: string | null = null,
 ): RaceStatus {
   const mine = standings?.find((r) => isMine(r, myId)) ?? null;
   const summary = mine?.summary ?? summarize(competition.catches, competition.settings.winRule);
@@ -64,5 +67,6 @@ export function raceStatus(
     time: isUntimed(competition.settings)
       ? { kind: 'elapsed', seconds: Math.floor(competition.elapsed) }
       : { kind: 'left', seconds: timeLeft(competition) },
+    challenge,
   };
 }

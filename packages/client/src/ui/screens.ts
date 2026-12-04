@@ -3660,7 +3660,8 @@ async function shareChallenge(link: string, score: string, status: HTMLElement):
 /**
  * Taukovalikon kisatilanne (#469): kolme ruutua (Kalat, Paino ja moninpelissä
  * Sija, yksinpelissä kello) ja alla kisan paras kala vieheineen. Ennen
- * ensimmäistä kalaa paino ja sija ovat viivoja (#488).
+ * ensimmäistä kalaa paino ja sija ovat viivoja (#488). Haastekisassa ruutujen
+ * alla on haastajan tulos ja ero omaan (#897).
  */
 const NO_VALUE = '–';
 
@@ -3686,7 +3687,8 @@ function pauseStatus(s: RaceStatus): HTMLElement[] {
           formatTime(s.time.seconds),
         ),
   );
-  if (!s.best) return [grid];
+  const challenge = s.challenge ? [h('p', s.challenge, 'pause-best')] : [];
+  if (!s.best) return [grid, ...challenge];
   const b = s.best;
   const fish = speciesName(b.species).toLowerCase();
   const weight = formatWeight(b.weight);
@@ -3700,7 +3702,7 @@ function pauseStatus(s: RaceStatus): HTMLElement[] {
             : lureLabel(b.bait.lure, b.bait.variant),
       })
     : t('pause.best', { fish, weight });
-  return [grid, h('p', best, 'pause-best')];
+  return [grid, ...challenge, h('p', best, 'pause-best')];
 }
 
 /**

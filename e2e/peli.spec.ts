@@ -394,7 +394,13 @@ test('sama kisa uudelleen ja haastelinkki (#413)', async ({ page, isMobile }) =>
   await expect(page.getByText(/Testaaja haastaa sinut: 4,35 kg ajassa/)).toBeVisible();
   // Linkki käytetään kerran: osoitteesta poistuu haaste.
   await expect(page).not.toHaveURL(/haaste/);
-  await finish();
+  // Tavoite ja puuttuva määrä näkyvät kisan ajan saalislaatikossa ja tauolla (#897).
+  const target = /Haaste: Testaaja 4,35 kg ajassa \d+:\d\d · puuttuu 4,35 kg/;
+  await expect(page.locator('.hud-catches')).toHaveText(target);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pause-best')).toHaveText(target);
+  await page.getByRole('button', { name: 'Lopeta ja punnitse' }).click();
+  await expect(page.getByRole('heading', { name: 'Sessio päättyi' })).toBeVisible();
   await expect(
     page.getByText(/Hävisit haasteen: .+, Testaaja 4,35 kg ajassa \d+:\d\d/),
   ).toBeVisible();

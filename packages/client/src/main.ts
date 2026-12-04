@@ -367,6 +367,7 @@ function startGame(s: CompetitionSettings, seed = devSeed, challenge: Challenge 
     net,
     { overlay: app!, canvas },
   );
+  game.challenge = challenge;
   game.setResolution(retro.resolution);
   game.setPovFov(povFov);
   syncPovFov();

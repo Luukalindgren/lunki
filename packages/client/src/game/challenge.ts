@@ -81,6 +81,29 @@ export function challengeScoreText(
     : text;
 }
 
+/**
+ * Haasteen tilanne kisan aikana (#897): haastajan tulos ja ero omaan tulokseen
+ * kisan säännöllä, esim. "Haaste: Luuka 2,50 kg · puuttuu 670 g".
+ */
+export function challengeProgress(
+  c: Pick<Challenge, 'name' | 'score' | 'elapsed' | 'settings'>,
+  catches: readonly CatchRecord[],
+): string {
+  const mine = challengeScore(catches, c.settings.winRule);
+  const grams = Math.round(mine * 1000) - Math.round(c.score * 1000);
+  const weight = formatWeight(Math.abs(grams) / 1000);
+  return t('challenge.progress', {
+    name: c.name,
+    score: challengeScoreText(c.score, c.settings, c.elapsed),
+    gap:
+      grams < 0
+        ? t('challenge.behind', { weight })
+        : grams > 0
+          ? t('challenge.ahead', { weight })
+          : t('challenge.level'),
+  });
+}
+
 /** Haastelinkin parametrin arvo. */
 export function encodeChallenge(c: Challenge): string {
   const s = c.settings;
