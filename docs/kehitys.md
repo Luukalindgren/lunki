@@ -660,8 +660,10 @@ tehdä omaa pelitilaa.
   piilottaa renkaan osat ja lisää kelkan, kairan ja talvivaatteet, ja
   `poseSled` asettaa asennon. Pelaajan värit siirtyvät: renkaan väri on
   kelkan, räpylöiden saappaiden ja rukkasten ja paidan pilkkihaalarin ja
-  karvalakin. Kalastajan silmin piirretään sama hahmo ilman vartaloa
-  (`showSledBody`), joten kelkka, kaira ja avanto ovat samat joka näkymässä.
+  karvalakin. Kalastajan silmin piirretään sama hahmo ilman ylävartaloa
+  (`showSledBody`), joten kelkka, kaira ja avanto ovat samat joka näkymässä,
+  ja omat jalat näkyvät jalaksilla ja istuessa kuten renkaassa sääret ja
+  räpylät (#903).
   Uusi talven varuste lisätään tähän hahmoon eikä omaksi mallikseen.
 - **Jää on vesivarjostimen haara** (`uIce`, `world/lakeMesh.ts`): lumi, kinokset
   ja paljaan jään laikut samassa pinnassa, ilman aaltoja ja kimallusta.
@@ -697,7 +699,7 @@ tehdä omaa pelitilaa.
   `setSledFigure`, `poseSled`): kelkalla seisominen, kairaus
   (`PlayerState.drill`), pilkillä istuminen ja jäihin vajoaminen piirretään
   verkon tilasta, kala nousee avannosta ja väsytyksessä siima kulkee
-  avannosta alas. Katsojan silmin -kuvassa on sama hahmo ilman vartaloa
+  avannosta alas. Katsojan silmin -kuvassa on sama hahmo ilman ylävartaloa
   (`sledPoseOf`), ja tilarivi kertoo kairauksen ja pilkin vaiheen
   (`anglerState(…, ice)`: "Pilkki · kairaa 60 %").
 - **Botit pilkkivät samoilla säännöillä** (`BotAngler.stepOnIce`, ks.
