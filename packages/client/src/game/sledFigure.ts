@@ -267,8 +267,9 @@ export function setSledFigure(group: THREE.Group, winter: boolean, a: Appearance
 export const isSledFigure = (group: THREE.Object3D): boolean => group.userData.winter === true;
 
 /**
- * Kalastajan vartalo piiloon (kalastajan silmin): kelkka, kaira ja avanto
- * näkyvät, oma vartalo ei. Tulee voimaan seuraavassa `poseSled`-kutsussa.
+ * Kalastajan ylävartalo piiloon (kalastajan silmin): kelkka, kaira, avanto ja
+ * omat jalat näkyvät kuten renkaassa sääret ja räpylät, pää, vartalo ja kädet
+ * eivät. Tulee voimaan seuraavassa `poseSled`-kutsussa.
  */
 export function showSledBody(group: THREE.Group, show: boolean): void {
   group.userData.sledBody = show;
@@ -289,7 +290,8 @@ export function poseSled(group: THREE.Group, pose: SledPose): SledOffset {
   const drilling = pose.drill > 0.5;
   const sitting = !drilling && pose.sit > 0.55;
   const shown = group.userData.sledBody !== false;
-  // Vartalon osat; renkaan osat ja lierihattu pysyvät talvella piilossa.
+  // Ylävartalon osat; renkaan osat ja lierihattu pysyvät talvella piilossa.
+  // Jalat näkyvät myös omin silmin: ne asetetaan alempana asennon mukaan.
   for (const child of group.children) {
     if (child === p.sled || child === p.auger) continue;
     if (SUMMER_PARTS.has(child.name) || child.userData.seated || child.userData.hat) continue;
@@ -298,12 +300,12 @@ export function poseSled(group: THREE.Group, pose: SledPose): SledOffset {
   // Seisovan jalat lyhenevät istuutuessa, jotteivät ne painu jään läpi.
   const stride = pose.drill > 0.05 ? 0 : Math.sin(pose.kickPhase * Math.PI * 2);
   p.standing.forEach((leg, i) => {
-    leg.visible = shown && !sitting;
+    leg.visible = !sitting;
     leg.scale.y = Math.min(1, o.y / LEG);
     // Potkujalka (oikea) heilahtaa taakse, tukijalka pysyy jalaksella.
     leg.rotation.z = i === 1 ? Math.min(0, stride) * 0.7 * (1 - pose.sit) : 0;
   });
-  for (const part of p.seated) part.visible = shown && sitting;
+  for (const part of p.seated) part.visible = sitting;
   // Pilkkivapa on kädessä vain istuessa; potkiessa ja kairatessa se on kelkassa.
   const rod = group.getObjectByName('rod');
   if (rod) rod.visible = shown && sitting;
