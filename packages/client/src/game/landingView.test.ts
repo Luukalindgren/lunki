@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { fishLengthCm, type Fish } from '@lunki/shared';
 import { LandingView, landedLength, type LandedFishPose } from './landingView';
@@ -51,6 +51,31 @@ describe('nostonäkymä', () => {
     expect(sprite.position.y).toBeGreaterThan(0);
     expect(sprite.position.y).toBeLessThan(landedLength('perch', 0.3) / 2);
     view.dispose();
+  });
+
+  it('avannosta kala nostetaan kyljelleen jäälle eikä vavan kärjen yläpuolelle (#906)', () => {
+    for (const pov of [true, false]) {
+      let clock = 1000;
+      const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const view = new LandingView();
+      view.pov = pov;
+      // Pilkkivavan kärki on matalalla kalastajan edessä.
+      const iceTip = new THREE.Vector3(0.8, 0.6, 0);
+      view.start({ by: 'hand', at: { x: 0.9, y: 0 } }, 'pike', 1.8, true);
+      // Noston alussa kala on vielä avannolla.
+      view.update(null, false, iceTip, tube, 0);
+      const sprite = spriteOf(view);
+      expect(sprite.position.x).toBeCloseTo(0.9, 1);
+      clock += 1500;
+      view.update(null, false, iceTip, tube, 0);
+      const pose = sprite.userData.fish as LandedFishPose;
+      // Lopussa kala makaa poikittain jäällä, ei roiku pystyssä.
+      expect(pose.hang).toBe(0);
+      expect(pose.heading).toBeCloseTo(Math.PI / 2, 6);
+      if (pov) expect(sprite.position.y).toBeLessThan(iceTip.y);
+      view.dispose();
+      spy.mockRestore();
+    }
   });
 
   it('haavissa kala on poikittain kalastajan edessä (#773)', () => {

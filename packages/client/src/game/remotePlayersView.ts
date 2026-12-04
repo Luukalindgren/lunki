@@ -213,7 +213,7 @@ export class RemotePlayersView {
       e.landing = new LandingView();
       this.group.add(e.landing.group);
     }
-    e.landing.start({ by, at: { ...from } }, species, weight);
+    e.landing.start({ by, at: { ...from } }, species, weight, this.ice);
     // Roiske nostopaikkaan kuten kalastajan omassa kuvassa saaliin tullessa.
     if (!this.ice) this.splashes.start(from);
     e.rod.pulse(ROD_MOTION.landed[by], 0.35);
