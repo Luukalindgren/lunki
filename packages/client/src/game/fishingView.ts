@@ -183,7 +183,7 @@ export class FishingView {
     species: SpeciesId,
     weight: number,
   ): void {
-    this.landing.start(landed, species, weight);
+    this.landing.start(landed, species, weight, this.ice);
   }
 
   /** Perho ilmassa heiton aikana (muiden pelaajien tiedoksi), null = ei heittoa. */

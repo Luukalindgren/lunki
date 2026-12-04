@@ -697,7 +697,10 @@ tehdä omaa pelitilaa.
   on avannon kohdalta, avanto keskellä. Avut ovat tasoittain
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,
   normaalilla vain pilkistä kiinnostuneet ja realistisella pohja ja pilkki.
-  Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`). Pilkin
+  Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`), ja
+  nostossa se asettuu kyljelleen poikittain jäälle kalastajan eteen
+  (`LandingView.start(…, ice)`): pilkkivavan kärki on matalalla, joten
+  siimassa roikkuva kala olisi kärjen yläpuolella. Pilkin
   merkki pysyy avannolla myös väsytyksessä: kala riuhtoo jään alla
   näkymättömissä.
 - **Moninpelissä jään säännöt ratkaisee palvelin samalla koodilla**

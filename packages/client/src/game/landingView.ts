@@ -42,6 +42,10 @@ const HOLD_TIME = 0.6;
 export const LANDED_SCALE = 2;
 /** Nostettu kala jää tähän kalastajan eteen (m) ja vähintään tälle korkeudelle. */
 const HOLD = { ahead: 1.5, height: 0.42 } as const;
+/** Jäälle nostettu kala (#140) lepää tällä korkeudella hangen päällä (m). */
+const ON_ICE = 0.05;
+/** Avannosta jäälle nostetun kalan kaaren korkeus (m). */
+const ICE_ARC = 0.5;
 /** Siimassa roikkuvan kalan pyrstö jää vähintään tämän verran veden yläpuolelle (m). */
 const TAIL_CLEAR = 0.08;
 /** Ylhäältä pinnan kuvat piirretään tähän korkeuteen veden päälle (m), kuten viehe. */
@@ -81,6 +85,7 @@ export class LandingView {
     species: SpeciesId;
     weight: number;
     start: number;
+    ice: boolean;
   } | null = null;
 
   constructor() {
@@ -98,9 +103,12 @@ export class LandingView {
     this.group.add(this.sprite, this.net, this.line);
   }
 
-  /** Kala nousi: nostoanimaatio alkaa kalan paikalta. */
-  start(landed: Landed, species: SpeciesId, weight: number): void {
-    this.lift = { ...landed, from: { ...landed.at }, species, weight, start: now() };
+  /**
+   * Kala nousi: nostoanimaatio alkaa kalan paikalta. `ice` = nosto avannosta
+   * jäälle (#140): kala nousee siimassa ja laskeutuu kyljelleen jään päälle.
+   */
+  start(landed: Landed, species: SpeciesId, weight: number, ice = false): void {
+    this.lift = { ...landed, from: { ...landed.at }, species, weight, start: now(), ice };
   }
 
   /** Nostetaanko juuri (kala näkyy tämän näkymän kuvana eikä varjona). */
@@ -146,6 +154,24 @@ export class LandingView {
       const from = toWorld(l.from, 0.05);
       let pos: THREE.Vector3;
       let hang = 0;
+      if (l.ice) {
+        // Avannosta (#140) kala nostetaan jäälle: pilkkivavan kärki on matalalla,
+        // joten kärjen yläpuolelle roikkumaan jäänyt kala seisoi pystyssä jäällä.
+        // Kala nousee avannosta pää edellä ja asettuu kyljelleen poikittain
+        // kalastajan eteen kuten haavissa; siima kulkee kärjestä kalan suuhun.
+        const rest = front(HOLD.ahead, ON_ICE);
+        pos = arc(toWorld(l.from, ON_ICE), rest, ease(k), ICE_ARC);
+        const lying = heading + NET_TURN;
+        hang = this.pov ? 1 - ease(k) : 0;
+        const snout = new THREE.Vector3(Math.cos(lying), 0, -Math.sin(lying));
+        const mouth = pos
+          .clone()
+          .add(snout.multiplyScalar((w / 2) * (1 - hang)))
+          .setY(pos.y + (w / 2) * hang);
+        this.showLine(tip, mouth);
+        this.showFish(l.species, l.weight, pos, hang, Math.sin(age * 22) * 0.25 * (1 - k), lying);
+        return;
+      }
       if (l.by === 'net') {
         const dip = Math.min(1, k / NET_DIP);
         const up = Math.max(0, (k - NET_DIP) / (1 - NET_DIP));
