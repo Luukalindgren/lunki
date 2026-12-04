@@ -18,6 +18,9 @@ interface Binding {
   readonly touch?: MsgKey | string;
   /** Kosketusnapin vihje (title). */
   readonly title?: MsgKey;
+  /** Kosketusnapin teksti ja vihje jäällä, kun ne eroavat avovedestä (`setIceTackle`). */
+  readonly iceTouch?: MsgKey;
+  readonly iceTitle?: MsgKey;
   /**
    * Peliohjaimen napit vakioasettelussa (`Pad0` = A/✕, ks. engine/gamepad.ts)
    * ja tattien suunnat (`PadLsUp`, `PadRsLeft`…).
@@ -258,7 +261,14 @@ export const CONTROLS = {
   flyPanel: { keys: ['KeyP'], touch: 'touch.depth' },
 
   // Työkalut.
-  lure: { keys: ['KeyR'], touch: 'touch.lure', title: 'touch.lureTitle', pad: ['Pad4'] },
+  lure: {
+    keys: ['KeyR'],
+    touch: 'touch.lure',
+    title: 'touch.lureTitle',
+    iceTouch: 'touch.iceLure',
+    iceTitle: 'touch.iceLureTitle',
+    pad: ['Pad4'],
+  },
   /** Kalastustavan pikavalikko kisan aikana: virveli tai perho. */
   method: { keys: ['KeyM'], touch: 'touch.method', title: 'touch.methodTitle', pad: ['Pad5'] },
   sonar: { keys: ['KeyK'], touch: 'touch.sonar', title: 'touch.sonarTitle', pad: ['Pad11'] },
@@ -362,6 +372,22 @@ let orbit = false;
  */
 export function setOrbitCamera(on: boolean): void {
   orbit = on;
+}
+
+let iceTackle = false;
+
+/**
+ * Pilkkivälineet käytössä (#893): kosketusnappien nimet ja ohjetekstit sanovat
+ * jäällä sen, mitä nappi siellä tekee (VIEHE on PILKKI).
+ */
+export function setIceTackle(on: boolean): void {
+  iceTackle = on;
+}
+
+/** Toiminnon kosketusnapin vihje (title) tai null. */
+export function touchTitle(a: Action): MsgKey | null {
+  const b: Binding = CONTROLS[a];
+  return (iceTackle && b.iceTitle) || b.title || null;
 }
 
 export function orbitCamera(): boolean {
@@ -684,6 +710,7 @@ export function bindingText(a: Action, m: ControlMode = mode): string | null {
   const b: Binding = CONTROLS[a];
   if (m === 'touch') {
     if (!b.touch || (orbit && ORBIT_TOUCH_OFF.has(a))) return null;
+    if (iceTackle && b.iceTouch) return t(b.iceTouch);
     return hasKey(b.touch) ? t(b.touch) : b.touch;
   }
   if (m === 'pad') {

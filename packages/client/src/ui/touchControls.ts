@@ -1,7 +1,7 @@
 import { REEL, type Tackle } from '@lunki/shared';
 import {
-  CONTROLS,
   bindingText,
+  touchTitle,
   type Action,
   type ContextActions,
   type Controls,
@@ -250,7 +250,8 @@ export class TouchControls {
       for (const b of this.dragButtons) b.hidden = pole || ice;
       for (const b of this.floatButtons) b.hidden = !pole;
       for (const b of this.jigButtons) b.hidden = !ice;
-      this.paintMethod();
+      // Jäällä osa napeista saa oman nimensä (VIEHE on PILKKI, #893).
+      this.relabel();
     }
     this.mainButton.set(context.main);
     this.lineButton.set(context.line);
@@ -295,7 +296,7 @@ export class TouchControls {
       const a = action();
       const label = bindingText(a, 'touch');
       if (label !== null) b.textContent = label;
-      const title: MsgKey | undefined = (CONTROLS[a] as { title?: MsgKey }).title;
+      const title = touchTitle(a);
       b.title = title ? t(title) : '';
     };
     this.relabels.push(relabel);

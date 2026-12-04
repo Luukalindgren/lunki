@@ -1024,6 +1024,8 @@ export const fi = {
   'touch.cutTitle': 'Katkaise siima',
   'touch.lure': 'VIEHE',
   'touch.lureTitle': 'Vaihda viehe, pidä pohjassa: viehepakki',
+  'touch.iceLure': 'PILKKI',
+  'touch.iceLureTitle': 'Vaihda pilkki, pidä pohjassa: pilkkirasia',
   'touch.method': 'VAPA',
   'touch.methodTitle': 'Kalastustapa: virveli tai perho',
   'touch.sonar': 'LUOT',

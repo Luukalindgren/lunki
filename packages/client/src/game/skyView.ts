@@ -421,6 +421,9 @@ function blend(a: Look, b: Look, t: number): Look {
 }
 
 /** Kauden sävy koko vuorokaudelle: värikerroin ja kylläisyyden kerroin. */
+/** Talviyön sävytys (#892): hanki on kuutamon harmaansininen eikä hehku sinisenä. */
+const WINTER_NIGHT: Pick<Look, 'mul' | 'add'> = { mul: [0.44, 0.52, 0.7], add: [0, 0.01, 0.03] };
+
 function tinted(mul: Rgb, sat: number) {
   return (l: Look, extra: Partial<Look> = {}): Look => ({
     ...l,
@@ -481,7 +484,9 @@ function seasonLooks(season: Season): [number, Look][] {
     // korkeimmillaan 16°. Valo on koko päivän matalaa ja kylmää, ja lumi
     // heijastaa sen: päivä on kirkas, mutta sävy on sinertävä.
     const t = tinted([0.94, 1, 1.1], 0.8);
-    const dark = t(DARK_NIGHT);
+    // Yön sävytys on tehty tummalle vedelle, ja valkoinen hanki ottaa siitä koko
+    // sinisen: talviyö saa oman, harmaamman kuutamon sävyn (#892).
+    const dark = t(DARK_NIGHT, WINTER_NIGHT);
     const day = t(blend(DAY, GOLDEN, 0.12), { clouds: 0.25, horizon: 0xdcebf4, fog: [500, 2600] });
     return [
       [0, dark],

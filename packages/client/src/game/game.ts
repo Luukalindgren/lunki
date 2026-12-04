@@ -70,6 +70,7 @@ import {
   controlMode,
   Controls,
   controlText,
+  setIceTackle,
   setOrbitCamera,
   type ShoreMain,
 } from './controls';
@@ -401,6 +402,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     const bed = createBottomMesh(this.bottom, this.waterWaves);
     this.scene.add(bed);
     this.scene.add(this.fishShadow.mesh, this.fishSigns.group, this.birds.group);
+    setIceTackle(this.ice.active);
     if (this.ice.active) {
       // Jään alla uivat kalat eivät näy, eikä vesilintuja ole: tilalla ovat avannot.
       // Pohjan kivet, kasvit ja uppopuut eivät näy lumisen jään läpi (#887).

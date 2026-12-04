@@ -290,12 +290,14 @@ export class HudPresenter {
     // Täydellä vieheen ja pohjan syvyys ovat paneelissa vain, kun vieheluotain
     // ei näytä niitä (#786): sama tieto ei toistu kahdessa paikassa.
     const ice = jig;
+    // Ennen pilkin laskua syvyyden ja pilkin rivit olisivat nollia (#893).
+    const jigUp = ice && f.stage !== 'water';
     if (simple) hud.setStatus([]);
     else
       hud.setStatus([
         describeTackle(f.tackle),
         // Pilkillä siiman pituus on säädetty syvyys, johon pilkki vajoaa.
-        t(ice ? 'game.jigLine' : 'game.line', { m: decimal(f.lineLength, 1) }),
+        ...(jigUp ? [] : [t(ice ? 'game.jigLine' : 'game.line', { m: decimal(f.lineLength, 1) })]),
         // Ongella (#570) ei ole kelaa eikä jarrua.
         ...(isPole(f.tackle)
           ? []
@@ -312,9 +314,18 @@ export class HudPresenter {
         ...(hud.lureSonar.showing
           ? []
           : [
-              t(isPole(f.tackle) ? 'game.baitDepth' : ice ? 'game.jigDepth' : 'game.lureDepth', {
-                m: decimal(f.stage === 'water' && !f.onLand ? f.depth : 0, 1),
-              }),
+              ...(jigUp
+                ? []
+                : [
+                    t(
+                      isPole(f.tackle)
+                        ? 'game.baitDepth'
+                        : ice
+                          ? 'game.jigDepth'
+                          : 'game.lureDepth',
+                      { m: decimal(f.stage === 'water' && !f.onLand ? f.depth : 0, 1) },
+                    ),
+                  ]),
               t('game.bottom', { m: decimal(host.bottom.depthAt(lureOut ? f.lure : tube.pos), 1) }),
             ]),
       ]);
