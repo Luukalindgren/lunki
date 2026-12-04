@@ -5,7 +5,7 @@ import { Land } from './land';
 import { SCENERY_COLORS } from './sceneryColors';
 import { rehome } from '../world/staticWorld';
 import { testWorld } from './testWorld';
-import { Forest, plantTrees } from './trees';
+import { Forest, plantTrees, TREE_SNOW } from './trees';
 
 describe('modernin ilmeen puut (#650)', () => {
   const world = testWorld();
@@ -98,6 +98,41 @@ describe('modernin ilmeen puut (#650)', () => {
       farCalls += far.length;
     }
     expect(farCalls).toBeLessThan(chunkCalls / 3);
+  });
+
+  it('talvella oksien ja latvusten päällä on lunta, kyljissä ja alapinnoilla ei (#891)', () => {
+    // Tarkan tason mallit lumen kanssa ja ilman: lumi vaalentaa vain ylöspäin osoittavia kärkiä.
+    const models = (colors: typeof SCENERY_COLORS.summer) => {
+      const forest = new Forest(world, plants, land, colors);
+      const seen = new Set<THREE.BufferGeometry>();
+      for (let i = 0; i < forest.group.children.length; i += 2)
+        (forest.group.children[i]!.children as THREE.InstancedMesh[]).forEach((m, n) => {
+          if (n % 3 === 0) seen.add(m.geometry);
+        });
+      return [...seen];
+    };
+    const bare = models({ ...SCENERY_COLORS.winter, treeSnow: undefined });
+    const snowy = models(SCENERY_COLORS.winter);
+    expect(snowy.length).toBe(bare.length);
+    let up = 0;
+    let upSnow = 0;
+    let lowest = 1;
+    snowy.forEach((geo, g) => {
+      const normal = geo.getAttribute('normal');
+      const color = geo.getAttribute('color');
+      const before = bare[g]!.getAttribute('color');
+      for (let v = 0; v < normal.count; v++) {
+        const whiter = color.getX(v) - before.getX(v) > 0.02;
+        if (whiter) lowest = Math.min(lowest, normal.getY(v));
+        if (normal.getY(v) < 0.8) continue;
+        up++;
+        if (whiter) upSnow++;
+      }
+    });
+    expect(up).toBeGreaterThan(100);
+    // Rungon pää ja kuusen helman alapinta jäävät puun värisiksi.
+    expect(upSnow / up).toBeGreaterThan(0.6);
+    expect(lowest).toBeGreaterThan(TREE_SNOW.from);
   });
 
   it('metsän paikat lasketaan vain kerran', () => {

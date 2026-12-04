@@ -22,6 +22,7 @@ import {
   seeded,
   smooth,
   solid,
+  sstep,
 } from './shapes';
 import { ShoreField } from './shoreField';
 
@@ -269,6 +270,21 @@ function trunk(r0: number, r1: number, height: number, bend: number, level: Leve
   return geo;
 }
 
+/**
+ * Lumi oksilla (#891): ylöspäin osoittava pinta saa lumen värin, kyljet ja
+ * alapinnat jäävät puun värisiksi. Raja normaalin pystyosasta (`from`…`full`)
+ * ja peiton määrä (`cover`).
+ */
+export const TREE_SNOW = { from: 0.2, full: 0.65, cover: 0.85 } as const;
+
+/** Latvuksen väri lumineen: `color` on `mixColor`in tulos, jota saa muuttaa. */
+function snowy(color: THREE.Color, upward: number, colors: SceneryColors): THREE.Color {
+  if (colors.treeSnow === undefined) return color;
+  const cover = sstep(TREE_SNOW.from, TREE_SNOW.full, upward) * TREE_SNOW.cover;
+  return cover > 0 ? color.lerp(snowTone.set(colors.treeSnow), cover) : color;
+}
+const snowTone = new THREE.Color();
+
 const MODELS: Record<TreeKind, Model> = {
   // Kuusi: kerrokset sileinä helmoina, joiden reuna aaltoilee.
   spruce(rand, colors, level) {
@@ -304,7 +320,11 @@ const MODELS: Record<TreeKind, Model> = {
       paint(geo, (x, _y, z, upward) =>
         upward < -0.3
           ? under
-          : mixColor(dark, light, Math.min(1, Math.hypot(x, z) / radius) * 0.55 + t * 0.45),
+          : snowy(
+              mixColor(dark, light, Math.min(1, Math.hypot(x, z) / radius) * 0.55 + t * 0.45),
+              upward,
+              colors,
+            ),
       );
       parts.push(geo);
     }
@@ -328,7 +348,11 @@ const MODELS: Record<TreeKind, Model> = {
     const crown = (x: number, y: number, z: number, r: number, amp: number, detail: number) => {
       const geo = blob(rand, r, 0.58, amp, 2.2, [x, y, z], detail);
       const tone = colors.pine[Math.floor(rand() * 3)]!;
-      parts.push(paint(geo, (_x, _y, _z, upward) => mixColor(shadow, tone, 0.5 + upward * 0.5)));
+      parts.push(
+        paint(geo, (_x, _y, _z, upward) =>
+          snowy(mixColor(shadow, tone, 0.5 + upward * 0.5), upward, colors),
+        ),
+      );
     };
     if (level === 2) crown(0, 0.82, 0, 0.23, 0.1, 0);
     else
@@ -393,7 +417,9 @@ const MODELS: Record<TreeKind, Model> = {
       const geo = blob(rand, r * size, sy, amp, 2.4, [x, y, z], detail);
       const tone = colors.birch[Math.floor(rand() * 4)]!;
       parts.push(
-        paint(geo, (_x, _y, _z, upward) => mixColor(colors.birch[2], tone, 0.45 + upward * 0.55)),
+        paint(geo, (_x, _y, _z, upward) =>
+          snowy(mixColor(colors.birch[2], tone, 0.45 + upward * 0.55), upward, colors),
+        ),
       );
     };
     if (level === 2) crown(0, 0.62, 0, 0.21, 1.35, 0.1, 0);

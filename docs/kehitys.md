@@ -633,7 +633,11 @@ tehdä omaa pelitilaa.
   painettuna se jarruttaa kelkan ensin pysähdyksiin (`CraftHost.iceHold`) ja
   kairaa sitten samalla painalluksella. Kun kala on kiinni, nappi on KELAA
   kuten virvelillä, koska sitä pidetään pohjassa (#889). Kairauksen
-  edistyminen on tilanneohjeen palkki, ei oma laatikko.
+  edistyminen on tilanneohjeen palkki, ei oma laatikko. Kosketusnappi, jonka
+  nimi ei jäällä pidä paikkaansa, saa toimintokarttaan jään nimen ja vihjeen
+  (`iceTouch`, `iceTitle`, `setIceTackle`: VIEHE on PILKKI, #893), jolloin
+  ohjetekstit sanovat saman. Tilapaneelissa ei ole pilkin syvyyden rivejä,
+  ennen kuin pilkki on laskettu.
 - **Pilkkiopastus on opastuksen askelia** (`game/guide.ts`, `GuideView.ice`):
   kairaa avanto, laske pilkki, nostele (nykäisy ja tauko), vastaisku ja väsytys,
   ja ensimmäisen pilkkikalan jälkeen vinkki uuden avannon kairaamisesta.
@@ -660,7 +664,12 @@ tehdä omaa pelitilaa.
   piirtokutsulla, ja ylhäältä avanto on vähintään muutaman kuvapisteen
   kokoinen kuten vieheen merkki. Jää on läpinäkymätön: veden pinnan alle
   piirrettävät osat (pohjan kivet, kasvit ja uppopuut, kalan varjo ja merkit)
-  ovat jäällisessä kisassa piilossa (#887).
+  ovat jäällisessä kisassa piilossa (#887). Yön sävytys on tehty tummalle
+  vedelle, ja valkoinen hanki ottaisi siitä koko sinisen: talviyöllä on oma,
+  harmaampi kuutamon sävynsä (`WINTER_NIGHT`, `game/skyView.ts`, #892).
+  Modernissa puiden ylöspäin osoittavat pinnat saavat lumen värin
+  (`SceneryColors.treeSnow`, `TREE_SNOW`, `modern/trees.ts`, #891); uusi
+  latvuksen osa maalataan saman `snowy`-kutsun läpi.
 - **Avannon näyttö on vieheluotain** (`LureSonarFrame.jig`): poikkileikkaus
   on avannon kohdalta, avanto keskellä. Avut ovat tasoittain
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,

@@ -223,6 +223,17 @@ describe('kuu ja tähtitaivas', () => {
   });
 });
 
+describe('talviyö (#892)', () => {
+  it('hanki on yöllä harmaansininen: sininen ei hehku eikä ole moninkertainen punaiseen', () => {
+    const winter = lookAt(1, 'winter');
+    const autumn = lookAt(1, 'autumn');
+    expect(winter.mul[2]).toBeLessThan(0.8);
+    expect(winter.mul[2] / winter.mul[0]).toBeLessThan(1.7);
+    // Syysyö tummalla vedellä on ennallaan ja sinisempi.
+    expect(autumn.mul[2]).toBeGreaterThan(winter.mul[2]);
+  });
+});
+
 describe('pyrytaivas (#888)', () => {
   const luma = (c: THREE.Color) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
 

@@ -15,6 +15,8 @@ export interface SceneryColors {
   birch: [number, number, number, number];
   /** Koivun latvuksen koko suhteessa kesään (keväällä lehdet ovat pieniä). */
   birchCrown: number;
+  /** Lumi puiden oksilla ja latvusten päällä (#891); puuttuu, kun lunta ei ole. */
+  treeSnow?: number;
   trunk: { spruce: number; pine: [number, number]; birch: number };
   /** Ranta vedestä maalle: hiekka, rantaniitty, nurmi ja metsänpohja. */
   shore: [number, number, number, number];
@@ -107,6 +109,7 @@ export const SCENERY_COLORS: Record<Season, SceneryColors> = {
     pine: [0x55806a, 0x8fae9e, 0xe6edf2, 0x3c6650],
     birch: [0x9a8f96, 0xb0a6ac, 0x877c84, 0xc8c0c6],
     birchCrown: 0.6,
+    treeSnow: 0xf2f6f8,
     shore: [0xe4ebf0, 0xdde6ec, 0xd6e0e6, 0xcdd8de],
     rock: [0xa9adb6, 0xdfe6ec, 0x8f8e9c],
     reed: [0xa58a5a, 0xe6d9a8],

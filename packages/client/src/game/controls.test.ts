@@ -12,7 +12,9 @@ import {
   controlText,
   keyName,
   setControlMode,
+  setIceTackle,
   setOrbitCamera,
+  touchTitle,
   withKey,
   type Action,
 } from './controls';
@@ -204,6 +206,18 @@ describe('tilannenapit kosketuksella', () => {
     expect(contextActions(spin({ stage: 'water', struckId: 1 }), false).tool).toBe('twitch');
     expect(contextActions(spin({ stage: 'water', hookedId: 1 }), false).tool).toBe('cut');
     expect(contextActions(spin({ stage: 'water', onLand: true }), false).tool).toBe('cut');
+  });
+
+  it('jäällä viehenappi on PILKKI ja ohjeet sanovat saman (#893)', () => {
+    expect(bindingText('lure', 'touch')).toBe('VIEHE');
+    expect(touchTitle('lure')).toBe('touch.lureTitle');
+    setIceTackle(true);
+    expect(bindingText('lure', 'touch')).toBe('PILKKI');
+    expect(touchTitle('lure')).toBe('touch.iceLureTitle');
+    expect(bindingText('lure', 'keys')).toBe('R');
+    expect(bindingText('sonar', 'touch')).toBe(fi['touch.sonar']);
+    setIceTackle(false);
+    expect(bindingText('lure', 'touch')).toBe('VIEHE');
   });
 
   it('pilkki (#140): KAIRAA tai LASKE, vedessä NYKÄISE, kala kiinni KELAA ja avannolla NOSTA', () => {

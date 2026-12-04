@@ -1020,6 +1020,8 @@ export const en: Record<keyof typeof fi, string> = {
   'touch.cutTitle': 'Cut the line',
   'touch.lure': 'LURE',
   'touch.lureTitle': 'Change lure, hold: tackle box',
+  'touch.iceLure': 'JIGS',
+  'touch.iceLureTitle': 'Change jig, hold: jig box',
   'touch.method': 'ROD',
   'touch.methodTitle': 'Fishing method: spinning or fly',
   'touch.sonar': 'SONAR',
