@@ -542,29 +542,36 @@ function mormyshka(frame: number): Shape {
   };
 }
 
-/** Pilkkivapa (#140): lyhyt vapa, korkkikahva ja pyörivä kela; pilkki nousee ja laskee. */
+/**
+ * Pilkkivapa (#140, #899): puolavapa. Korkkikahva, kyljellä pyörivä vihreä
+ * puola, lyhyt aihio ja kärkilanka, jonka päässä on merkkihelmi; pilkki nousee
+ * ja laskee.
+ */
 function iceRod(frame: number): Shape {
   const phase = (frame / LURE_FRAMES) * Math.PI * 2;
   const lift = Math.sin(phase);
-  const pts = rodPoints(2.5, 8.5, 22, 4.5 - lift * 1.2, 0.5);
+  const pts = rodPoints(2, 9.6, 25, 5 - lift * 1.1, 0.3);
   const [tx, ty] = pts[pts.length - 1]!;
-  const jy = 11.8 - lift * 1.4;
-  const spoke = phase;
+  const [sx, sy] = pts[4]!;
+  const jy = 12.4 - lift * 1.4;
   return (x, y) => {
-    // Pilkki siiman päässä.
+    // Pilkki siiman päässä ja merkkihelmi kärjessä.
     if (inEllipse(x, y, tx, jy, 1, 1.9)) return y < jy ? 0xc3cbd2 : 0xd23a2a;
+    if (Math.hypot(x - tx, y - ty) < 0.95) return 0xf08a2c;
     if (segDist(x, y, tx, ty, tx, jy - 1.5) < 0.5) return 0xeef2f3;
-    // Avokela kahvan alla, puola pyörii.
-    const r = Math.hypot(x - 9.5, y - 11.2);
-    if (r < 2.4) {
-      if (segDist(x, y, 9.5, 11.2, 9.5 + Math.cos(spoke) * 2, 11.2 + Math.sin(spoke) * 2) < 0.5)
-        return 0xeef2f3;
-      return r > 1.5 ? 0x5f6b78 : 0x8e99a4;
+    // Puola: tumma kehä, vaalea kylki, reiät siimaan asti ja napa.
+    const r = Math.hypot(x - sx, y - sy);
+    if (r < 4.3) {
+      if (r < 0.9) return 0x1c232b;
+      if (r > 3.3) return 0x3b7337;
+      const a = Math.atan2(y - sy, x - sx) - phase;
+      return r > 1.5 && r < 3 && Math.cos(a * 6) > 0.55 ? 0xeef2f3 : 0x6a9a3e;
     }
-    const k = onRod(x, y, pts, (k) => (k < 0.42 ? 1.25 : 0.5));
+    const k = onRod(x, y, pts, (k) => (k < 0.3 ? 1.35 : k < 0.56 ? 0.9 : k < 0.86 ? 0.55 : 0.3));
     if (k < 0) return -1;
-    if (k < 0.42) return Math.floor(x) % 3 === 0 ? 0x8a6a42 : 0xb99a68;
-    return k > 0.9 ? 0xd23a2a : 0xf6d04d;
+    if (k < 0.3) return Math.floor(x) % 3 === 0 ? 0x8a6a42 : 0xb99a68;
+    if (k < 0.56) return 0x1c232b;
+    return k < 0.86 ? 0xf6d04d : 0x8e99a4;
   };
 }
 

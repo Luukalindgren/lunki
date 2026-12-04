@@ -391,8 +391,10 @@ modernin ilmeen osat `engine/modernHost.ts` ja `src/modern/`.
   vahvasti vaaran reunaan asti. Pinnat ovat läpikuultavia (`VEIL`) ja
   valaisemattomia kuten jää itse. Kalastajan silmin vapaa pitää rukkanen
   (`Gear`, `mittenShape`): peli kertoo värin `pov-reel`in `userData.glove`ssa
-  (`PovRod.setGlove`, pelaajan räpylöiden väri). Uusi jään merkki nimeää
-  osansa ja saa muotonsa `IceLook`iin.
+  (`PovRod.setGlove`, pelaajan räpylöiden väri). Pilkkivavassa on oma kahva
+  (`userData.ownGrip`), joten virvelin kahvaa ei piirretä, ja pelin oma
+  laatikkokäsi (`pov-hand`) piilotetaan pinnastaan (#899). Uusi jään merkki
+  nimeää osansa ja saa muotonsa `IceLook`iin.
 - **Sivun latausnäkymä on Modernissa samaa lautaseinää** (`modern/boot.css`,
   `modern/bootArt.ts`): kun tallennettu ilme on Moderni, sivun alun koodi
   antaa latausnäkymälle luokan `boot-modern` jo ennen pelin koodia, ja
@@ -665,6 +667,19 @@ tehdä omaa pelitilaa.
   ja omat jalat näkyvät jalaksilla ja istuessa kuten renkaassa sääret ja
   räpylät (#903).
   Uusi talven varuste lisätään tähän hahmoon eikä omaksi mallikseen.
+- **Pilkkivapa on puolavapa** (#899, `game/iceRodModel.ts`): lyhyt
+  korkkikahva, kyljellä pyörivä puola, lyhyt aihio ja taipuva kärkilanka,
+  jonka päässä on merkkihelmi. Sama malli (`buildIceRod`, mitat
+  `ICE_ROD_MODEL`) piirretään kalastajan silmin (`PovRod`, `style.ice`) ja
+  kalastajan kädessä (`createRod`, `setRodKind`: osat `rod-ice` ja
+  `rod-bead`), kummassakin hieman luonnollista isompana, jotta sen erottaa.
+  Puolan runko on kaikilla vihreä (`ROD_COLOR.iceSpool`), ja pelaajan siiman
+  väri näkyy puolalla laippojen välistä ja kyljen rei'istä. Kalastajan silmin
+  vapaa pitää rukkanen ja hiha kaikissa ilmeissä (`pov-hand`: räpylöiden ja
+  paidan väri, `PovRod.setGlove`). Säännöt eivät muuttuneet: kärki on avannon
+  yllä (`ICE_ROD.reach`, `tipHeight`). Kuvake (`iceRod`, `ui/lureArt.ts`),
+  punnituskortti (`sledShapes`) ja värien esikatselu piirtävät saman vavan
+  paletin väreillä. Pilkkivavan uusi osa lisätään malliin, ei näkymiin erikseen.
 - **Jää on vesivarjostimen haara** (`uIce`, `world/lakeMesh.ts`): lumi, kinokset
   ja paljaan jään laikut samassa pinnassa, ilman aaltoja ja kimallusta.
   Retrossa lumi ottaa valosta vain kirkkauden, koska lämmin valo pyöristyisi

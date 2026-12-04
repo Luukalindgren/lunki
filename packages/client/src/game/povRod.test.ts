@@ -136,4 +136,54 @@ describe('vavan liike kalastajan silmin', () => {
     const m = vertex(bent.blank, 11);
     expect(m.y).toBeGreaterThan((a.y + b.y) / 2 + 0.05);
   });
+
+  it('pilkkivapa on puolavapa: kärki avannon yllä, rukkanen ja hiha kädessä (#899)', () => {
+    const pov = new PovCamera();
+    pov.setResolution({ width: 427, height: 240, scale: 3 });
+    const pos = { x: 10, y: 20 };
+    const heading = 0.7;
+    pov.apply(pos, heading, 0);
+    const rod = new PovRod();
+    const hole = { x: pos.x + Math.cos(heading) * 0.9, y: pos.y + Math.sin(heading) * 0.9 };
+    const update = (ice: boolean) =>
+      rod.update(pov.camera, pov.pixelSize, pos, heading, hole, createFishing(), false, 0xd23a2a, {
+        tipY: 0.6,
+        ...(ice && { raise: 0.3, ice: true }),
+      });
+    const reel = rod.group.getObjectByName('pov-reel')!;
+    const hand = reel.getObjectByName('pov-hand')!;
+    const shown = () => reel.children.filter((c) => c.visible);
+
+    rod.setGlove(0x1c232b, 0x2f9e8f);
+    const tip = update(true);
+    // Siima lähtee kärjestä suoraan avannon yltä.
+    expect(tip.x).toBeCloseTo(hole.x, 3);
+    expect(tip.y).toBeCloseTo(hole.y, 3);
+    expect(tip.h).toBeCloseTo(0.6, 3);
+    // Virvelin kelan tilalla on puolavapa ja sitä pitävä käsi.
+    expect(shown()).toHaveLength(2);
+    expect(hand.visible).toBe(true);
+    expect(reel.userData.ownGrip).toBe(true);
+    // Käsi on kärjestä vavan mitan päässä, ei virvelin istukan kohdalla.
+    expect(reel.position.distanceTo(new THREE.Vector3(tip.x, tip.h, -tip.y))).toBeCloseTo(0.5, 2);
+    // Puolan siima on pelaajan siiman väriä.
+    let lineColored = 0;
+    reel.traverse((c) => {
+      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+      if (c.visible && m?.color?.getHex() === 0xd23a2a) lineColored++;
+    });
+    expect(lineColored).toBeGreaterThan(1);
+
+    // Ilman rukkasta kättä ei piirretä.
+    rod.setGlove(null);
+    update(true);
+    expect(hand.visible).toBe(false);
+
+    // Avovedellä puolavapa ja käsi ovat piilossa ja virvelin kela näkyy.
+    rod.setGlove(0x1c232b, 0x2f9e8f);
+    update(false);
+    expect(hand.visible).toBe(false);
+    expect(reel.userData.ownGrip).toBe(false);
+    expect(shown().length).toBeGreaterThan(3);
+  });
 });

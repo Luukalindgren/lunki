@@ -140,6 +140,10 @@ export function drawSledPreview(canvas: HTMLCanvasElement, a: Appearance): void 
   fill(a.fins, 11, 19, 3, 4);
   fill(a.fins, 26, 19, 3, 4);
   fill(0xf6d04d, 27, 11, 1, 8);
+  // Puolavavan vihreä puola (#899) käden edessä ja merkkihelmi kärjessä.
+  fill(0x3b7337, 26, 15, 3, 3);
+  fill(0x6a9a3e, 27, 16, 1, 1);
+  fill(0xf08a2c, 27, 10, 1, 1);
 }
 
 /**

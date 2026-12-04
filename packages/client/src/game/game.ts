@@ -413,7 +413,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         o.visible = false;
       this.scene.add(this.iceHoles.group);
       setSledFigure(this.tubeMesh, true, this.appearance);
-      this.povRod.setGlove(this.appearance.fins);
+      this.povRod.setGlove(this.appearance.fins, this.appearance.shirt);
       this.raceStatsCounter.ice = true;
       this.fishingView.ice = true;
     }
@@ -1179,7 +1179,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
     const tube = this.povTube;
     if (this.followedLook !== o.id) {
       tube.setAppearance(o.appearance);
-      if (this.ice.active) this.povRod.setGlove(o.appearance.fins);
+      if (this.ice.active) this.povRod.setGlove(o.appearance.fins, o.appearance.shirt);
       this.followedLook = o.id;
     }
     // Kelkalla seurattavan kelkka ja kaira ovat muiden piirroksen hahmossa.
@@ -1242,7 +1242,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         fly: o.fly === true,
         pole: o.pole === true,
         pose,
-        ...(sledRaise !== null && { tipY: ICE_ROD.tipHeight, raise: sledRaise }),
+        ...(sledRaise !== null && { tipY: ICE_ROD.tipHeight, raise: sledRaise, ice: true }),
       },
     );
     remote.firstPerson = { id: o.id, tip: toWorld(end, end.h) };
@@ -1606,7 +1606,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
             pole: isPole(this.fishing.tackle),
             bend: this.angler.flyRodBend(flyCast),
             pose: rodPose,
-            ...(icePose && { raise: eyeHeight - EYE_HEIGHT - SLED_VIEW.hand }),
+            ...(icePose && { raise: eyeHeight - EYE_HEIGHT - SLED_VIEW.hand, ice: true }),
           },
         );
       // Perhon löysä siima riippuu kelalta ja siimakädeltä renkaan tasolle.

@@ -9,6 +9,7 @@ import {
 } from '@lunki/shared';
 import { toWorld } from '../world/lakeMesh';
 import { solidUnderwater, submerge } from '../world/submerged';
+import { buildIceRod, ICE_ROD_MODEL } from './iceRodModel';
 import { playerColorMaterial, setPlayerColor } from './playerColor';
 import { ROD_COLOR } from './rodModel';
 import { REST_POSE, bendRod, type RodPose } from './rodMotion';
@@ -160,7 +161,7 @@ export function createTubeMesh(appearance: Appearance = DEFAULT_APPEARANCE): THR
   for (const side of [-1, 1] as const) group.add(createArm(side, shirtMat, skin));
 
   // Virveli osoittaa eteen: kahva, kela ja ohut aihio kuten kalastajan silmin.
-  const rod = createRod();
+  const rod = createRod(appearance.line);
   group.add(rod);
   aimRod(group);
 
@@ -176,9 +177,16 @@ const POLE_REST = 0.55;
 /**
  * Pilkkivapa (#140): lyhyt vapa osoittaa alas avantoon ja kääntyy sisään
  * (`yaw`, rad), jotta kärki on kalastajan edessä avannon päällä eikä oikean
- * käden kohdalla.
+ * käden kohdalla. Malli on puolavapa (#899, `iceRodModel.ts`): `scale` on sen
+ * koko, `spool` puolan lisäkoko, jotta sen erottaa kaukaa, ja `at` puolan
+ * akselin paikka kahvan kehyksessä (kahva jää rukkaseen).
  */
-const ICE_ROD_SHAPE = { length: 0.62, rest: -0.28, yaw: 0.68 } as const;
+const ICE_ROD_SHAPE = { rest: -0.28, yaw: 0.68, scale: 1.3, spool: 1.7, at: 0.27 } as const;
+/** Pilkkivavan taipuva aihio alkaa holkista ja päättyy kärjen merkkihelmeen. */
+const ICE_BLANK = ICE_ROD_SHAPE.at + ICE_ROD_MODEL.ferrule * ICE_ROD_SHAPE.scale;
+const ICE_LENGTH = ICE_ROD_SHAPE.at + ICE_ROD_MODEL.tip * ICE_ROD_SHAPE.scale;
+/** Pilkkivavan aihion paksuus holkilla ja kärjessä (m). */
+const ICE_THICK = [0.016, 0.007] as const;
 const ROD_SEGMENTS = 8;
 /** Lepoasennon nousukulma (rad). */
 const ROD_REST = 0.25;
@@ -212,7 +220,7 @@ const rodV = {
  * sen keskiviiva piirretään lisäksi pikselin levyisenä viivana, joten ohut
  * vapa näkyy katkeamatta myös kaukaa ja ylhäältä.
  */
-function createRod(): THREE.Group {
+function createRod(lineColor: number): THREE.Group {
   const rod = new THREE.Group();
   rod.name = 'rod';
   const mat = (color: number) => new THREE.MeshLambertMaterial({ color });
@@ -232,12 +240,15 @@ function createRod(): THREE.Group {
   handle.name = 'rod-handle';
   const cork = mat(ROD_COLOR.cork);
   const dark = mat(ROD_COLOR.dark);
-  handle.add(
+  const grip = new THREE.Group();
+  grip.name = 'rod-grip';
+  grip.add(
     span(cork, HANDLE.rear, HANDLE.seat, HANDLE.thick),
     span(mat(ROD_COLOR.corkShade), HANDLE.rear - 0.03, HANDLE.rear, HANDLE.thick + 0.01),
     span(dark, HANDLE.seat, HANDLE.fore, HANDLE.thick - 0.01),
     span(cork, HANDLE.fore, HANDLE.blank, HANDLE.thick),
   );
+  handle.add(grip);
 
   // Virvelin avokela: jalka, runko, roottori, puola ja kampi vasemmalla.
   const reel = new THREE.Group();
@@ -270,6 +281,20 @@ function createRod(): THREE.Group {
   );
   flyReel.visible = false;
   handle.add(flyReel);
+
+  // Pilkkivapa (#899): puolavapa samasta mallista kuin kalastajan silmin.
+  // Puolan siima on pelaajan siiman väriä (`applyAppearance`).
+  const spoolLine = mat(lineColor);
+  const ice = buildIceRod(mat, spoolLine, false);
+  ice.group.name = 'rod-ice';
+  ice.group.traverse((c) => {
+    if ((c as THREE.Mesh).material === spoolLine) c.userData.tint = 'line';
+  });
+  ice.group.scale.setScalar(ICE_ROD_SHAPE.scale);
+  ice.group.position.x = ICE_ROD_SHAPE.at;
+  ice.spool.scale.setScalar(ICE_ROD_SHAPE.spool);
+  ice.group.visible = false;
+  handle.add(ice.group);
   rod.add(handle);
 
   const blankMat = mat(ROD_COLOR.rod);
@@ -290,13 +315,18 @@ function createRod(): THREE.Group {
   // sisäisen pikselin levyisenä kaukainen vapa olisi käsivarren paksuinen.
   line.userData.hairline = true;
   rod.add(line);
+  // Pilkkivavan kärjen merkkihelmi.
+  const bead = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.022), mat(ROD_COLOR.iceBead));
+  bead.name = 'rod-bead';
+  bead.visible = false;
+  rod.add(bead);
   return rod;
 }
 
 /**
  * Vavan malli kalastustavan mukaan: perhovapa (#236) on vihreä ja kela on
  * kahvan tyvessä, onkivapa (#570) on pitkä vaalea vapa ilman kelaa,
- * pilkkivapa (#140) lyhyt ja avantoon päin, muuten virveli.
+ * pilkkivapa (#140, #899) lyhyt puolavapa avantoon päin, muuten virveli.
  */
 export function setRodKind(group: THREE.Object3D, method: Method): void {
   const rod = group.getObjectByName('rod');
@@ -305,12 +335,17 @@ export function setRodKind(group: THREE.Object3D, method: Method): void {
   const fly = method === 'fly';
   const pole = method === 'pole';
   const ice = method === 'ice';
-  rod.userData.length = pole ? POLE_LENGTH : ice ? ICE_ROD_SHAPE.length : ROD_LENGTH;
+  rod.userData.length = pole ? POLE_LENGTH : ice ? ICE_LENGTH : ROD_LENGTH;
   rod.userData.rest = pole ? POLE_REST : ice ? ICE_ROD_SHAPE.rest : ROD_REST;
   rod.userData.yaw = ice ? ICE_ROD_SHAPE.yaw : 0;
+  // Aihion alku kahvan päästä ja paksuus: pilkkivavassa lyhyt kahva ja ohut aihio.
+  rod.userData.blank = ice ? ICE_BLANK : HANDLE.blank;
+  rod.userData.thick = ice ? ICE_THICK : BLANK_THICK;
   const color = fly ? ROD_COLOR.flyRod : pole ? ROD_COLOR.poleRod : ROD_COLOR.rod;
   rod.traverse((c) => {
-    if (c.name === 'rod-reel') c.visible = method === 'spin' || ice;
+    if (c.name === 'rod-reel') c.visible = method === 'spin';
+    else if (c.name === 'rod-grip') c.visible = !ice;
+    else if (c.name === 'rod-ice' || c.name === 'rod-bead') c.visible = ice;
     else if (c.name === 'rod-fly-reel') c.visible = fly;
     else if (c.name === 'rod-blank' || c.name === 'rod-line')
       ((c as THREE.Mesh).material as THREE.MeshLambertMaterial).color.setHex(color);
@@ -351,9 +386,11 @@ export function aimRod(
   // Kahva ja kela ovat suorat; vain aihio etukahvasta kärkeen taipuu.
   up.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
   right.crossVectors(dir, up);
-  const blankLength = Math.max(0.1, length - HANDLE.blank);
+  const stiff = (rod.userData.blank as number | undefined) ?? HANDLE.blank;
+  const taper = (rod.userData.thick as readonly [number, number] | undefined) ?? BLANK_THICK;
+  const blankLength = Math.max(0.1, length - stiff);
   bendRod(
-    d.copy(ROD_BUTT).addScaledVector(dir, HANDLE.blank),
+    d.copy(ROD_BUTT).addScaledVector(dir, stiff),
     dir,
     blankLength,
     pullDir,
@@ -369,12 +406,14 @@ export function aimRod(
     } else if (part.name === 'rod-blank') {
       const a = rodPts[i]!;
       const b = rodPts[i + 1]!;
-      const thick = BLANK_THICK[0] + (BLANK_THICK[1] - BLANK_THICK[0]) * ((i + 0.5) / ROD_SEGMENTS);
+      const thick = taper[0] + (taper[1] - taper[0]) * ((i + 0.5) / ROD_SEGMENTS);
       part.position.lerpVectors(a, b, 0.5);
       part.quaternion.setFromUnitVectors(X_AXIS, d.subVectors(b, a).normalize());
       // Palat limittyvät hieman, jottei taipuneeseen aihioon jää rakoja.
       part.scale.set(a.distanceTo(b) + 0.02, thick, thick);
       i++;
+    } else if (part.name === 'rod-bead') {
+      part.position.copy(rodPts[ROD_SEGMENTS]!);
     } else {
       const attr = (part as THREE.Line).geometry.getAttribute('position') as THREE.BufferAttribute;
       rodPts.forEach((p, k) => attr.setXYZ(k, p.x, p.y, p.z));
@@ -586,7 +625,7 @@ function finX(kickPhase: number, i: number, scull: Scull): number {
  */
 export function applyAppearance(group: THREE.Group, a: Appearance): void {
   group.traverse((child) => {
-    const tint = child.userData.tint as 'tube' | 'fins' | 'shirt' | undefined;
+    const tint = child.userData.tint as 'tube' | 'fins' | 'shirt' | 'line' | undefined;
     const color = tint
       ? a[tint]
       : child.name === 'tube'

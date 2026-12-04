@@ -67,7 +67,7 @@ export const en: Record<keyof typeof fi, string> = {
   'iceLure.mormyshka.hint':
     'A small tungsten drop with a maggot: for roach, ruffe and whitefish, and it works even at rest',
   iceRod: 'Ice rod',
-  'iceRod.hint': 'A short rod and a small reel: the jig goes straight down through the hole',
+  'iceRod.hint': 'A short rod with a spool: the jig goes straight down through the hole',
   'bait.worm': 'Worm',
   'bait.worm.hint': 'A treat for perch, ruffe and burbot. A pike may swallow it: use a leader',
   'bait.maggot': 'Maggots',
