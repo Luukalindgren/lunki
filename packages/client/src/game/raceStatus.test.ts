@@ -21,6 +21,13 @@ describe('taukovalikon kisatilanne (#469)', () => {
     expect(s.best).toEqual({ species: 'pike', weight: 1.48, bait: { lure: 'spoon' } });
     expect(s.place).toBeNull();
     expect(s.time).toEqual({ kind: 'left', seconds: 600 });
+    expect(s.challenge).toBeNull();
+  });
+
+  it('haastekisassa mukana on haasteen tilanne (#897)', () => {
+    const c = createCompetition(DEFAULT_SETTINGS);
+    const s = raceStatus(c, null, 'me', new Map(), 'Haaste: Luuka 2,50 kg · puuttuu 2,50 kg');
+    expect(s.challenge).toBe('Haaste: Luuka 2,50 kg · puuttuu 2,50 kg');
   });
 
   it('moninpelissä sija ja luvut tulostaulun omalta riviltä', () => {

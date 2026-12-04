@@ -697,6 +697,10 @@ export const fi = {
   'results.challengeTie': 'Tasapeli haasteessa: {mine}, {name} {theirs}',
   'challenge.biggest': 'suurin kala {weight}',
   'challenge.inTime': '{score} ajassa {time}',
+  'challenge.progress': 'Haaste: {name} {score} · {gap}',
+  'challenge.behind': 'puuttuu {weight}',
+  'challenge.ahead': 'johdat {weight}',
+  'challenge.level': 'tasan',
   'challenge.start': '{name} haastaa sinut: {score}. Sama sää, samat kalat ja aloituspaikka.',
   'results.table': 'Tulokset',
   'results.catchMap': 'Saaliskartta',
@@ -1536,7 +1540,7 @@ export const fi = {
     'Katsojalla automaattinen ohjaaja valitsee kuvan kuten urheilulähetyksessä: kala kiinni, väsytys, saalis, johtoon nousu, sotku ja kaatuminen vievät kuvan sinne, missä tapahtuu. Väsytys näkyy ensin ylhäältä ja sitten kalastajan silmin, ja välillä näytetään yleiskuva kaikista. Tulostaulussa ovat kaikki, ja alaotsikko kertoo, kuka on kuvassa ja miksi.\n{spectate} = valitse kalastaja itse, {view} = näkymä (ohjaaja jatkaa puolen minuutin päästä), {director} = ohjaaja päälle tai pois.\nIsolle näytölle tai videotykille: kirjoita Moninpeli-valikossa huonekoodi ja paina Iso näyttö (tai avaa osoite, jonka lopussa on ?lahetys=LUNKI-XXXX). Kone liittyy huoneeseen suoraan katsojaksi.',
   'manual.mp.challenge': 'Haaste ilman huonetta',
   'manual.mp.challengeText':
-    'Yksinpelin tulossivulla Sama kisa aloittaa saman kisan uudelleen: sama sää, samat kalat ja aloituspaikka.\nHaasta kaveri tekee linkin, jolla kaveri pelaa saman kisan ja näkee lopuksi, voittiko hän tuloksesi. Palvelinta ei tarvita.\nUusinnat ja haasteet eivät mene ennätyslistalle, koska kalojen paikat ovat tiedossa.',
+    'Yksinpelin tulossivulla Sama kisa aloittaa saman kisan uudelleen: sama sää, samat kalat ja aloituspaikka.\nHaasta kaveri tekee linkin, jolla kaveri pelaa saman kisan. Tuloksesi ja siihen puuttuva määrä näkyvät hänelle kisan ajan saalislistan alla (puhelimella tauolla), ja lopuksi hän näkee, voittiko hän. Palvelinta ei tarvita.\nUusinnat ja haasteet eivät mene ennätyslistalle, koska kalojen paikat ovat tiedossa.',
   'manual.mp.talk': 'Käsimerkit ja viestit',
   'manual.mp.talkText': '{emote} = käsimerkit (pohjassa valikko)\n{chat} = viesti muille',
 

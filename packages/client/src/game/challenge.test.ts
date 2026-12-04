@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, NATIVE_SPECIES, SPECIES_IDS, UNTIMED } from '@lunki/shared';
+import {
+  DEFAULT_SETTINGS,
+  NATIVE_SPECIES,
+  SPECIES_IDS,
+  UNTIMED,
+  type CatchRecord,
+} from '@lunki/shared';
 import {
   CHALLENGE_PARAM,
   challengeOutcome,
+  challengeProgress,
   challengeUrl,
   decodeChallenge,
   encodeChallenge,
@@ -125,5 +132,52 @@ describe('haastelinkki (#413)', () => {
     expect(challengeOutcome(4.8, 4.35)).toBe('won');
     expect(challengeOutcome(1, 4.35)).toBe('lost');
     expect(challengeOutcome(4.3501, 4.35)).toBe('tie');
+  });
+});
+
+describe('haasteen tilanne kisan aikana (#897)', () => {
+  const fish = (weight: number): CatchRecord => ({
+    species: 'pike',
+    name: 'pike',
+    weight,
+    time: 10,
+  });
+  const total: Challenge = {
+    ...challenge,
+    settings: { ...challenge.settings, winRule: 'total' },
+    score: 2.5,
+  };
+
+  it('ennen ensimmäistä kalaa puuttuu koko tulos', () => {
+    expect(challengeProgress(total, [])).toBe('Haaste: Luuka 2,50 kg · puuttuu 2,50 kg');
+  });
+
+  it('yhteispainossa ero lasketaan kaikista kaloista', () => {
+    expect(challengeProgress(total, [fish(1.83)])).toBe('Haaste: Luuka 2,50 kg · puuttuu 670 g');
+    expect(challengeProgress(total, [fish(1.83), fish(0.99)])).toBe(
+      'Haaste: Luuka 2,50 kg · johdat 320 g',
+    );
+  });
+
+  it('suurimmassa kalassa verrataan suurinta ja rivi sanoo säännön', () => {
+    const biggest: Challenge = { ...challenge, score: 2.5 };
+    expect(challengeProgress(biggest, [fish(1.83), fish(0.99)])).toBe(
+      'Haaste: Luuka suurin kala 2,50 kg · puuttuu 670 g',
+    );
+  });
+
+  it('grammalleen sama tulos on tasan', () => {
+    expect(challengeProgress(total, [fish(2.4996)])).toBe('Haaste: Luuka 2,50 kg · tasan');
+  });
+
+  it('aikarajattomassa sessiossa rivillä on haastajan aika', () => {
+    const untimed: Challenge = {
+      ...total,
+      settings: { ...total.settings, durationMinutes: UNTIMED },
+      elapsed: 725,
+    };
+    expect(challengeProgress(untimed, [fish(3)])).toBe(
+      'Haaste: Luuka 2,50 kg ajassa 12:05 · johdat 500 g',
+    );
   });
 });

@@ -40,9 +40,12 @@ import type { Guide } from './guide';
 import type { Penalties } from './penalties';
 import type { Shot } from './director';
 import { raceEndCue } from './raceEnd';
+import { challengeProgress, type Challenge } from './challenge';
+import type { Line } from '../ui/columns';
 import {
   CatchFlashes,
   SCOREBOARD_TOP,
+  accentRow,
   scoreboardHead,
   scoreboardRows,
   type ScoreRow,
@@ -57,6 +60,8 @@ export interface HudHost {
   readonly sounds: Sounds;
   readonly netWorld: NetWorld | undefined;
   readonly competition: CompetitionState;
+  /** Kaverin haaste, jota vastaan kisa käydään (#897). */
+  readonly challenge: Challenge | null;
   readonly settings: CompetitionSettings;
   readonly penalties: Penalties;
   readonly fishing: FishingState;
@@ -486,7 +491,13 @@ export class HudPresenter {
       count: t('game.scoreboardCount'),
       score: t('game.scoreboardWeight'),
     });
-    this.host.hud.setCatches([head, ...rows], notes);
+    this.host.hud.setCatches([head, ...rows, ...this.challengeRow()], notes);
+  }
+
+  /** Haasteen tavoite ja ero omaan tulokseen saalislaatikon alimpana rivinä (#897). */
+  private challengeRow(): Line[] {
+    const c = this.host.challenge;
+    return c ? [accentRow(challengeProgress(c, this.host.competition.catches))] : [];
   }
 
   /** Yksinpelin tulostaulu, kun järvellä on botteja (#624). */
@@ -503,8 +514,8 @@ export class HudPresenter {
   showSoloCatches(): void {
     const catches = this.host.competition.catches;
     const total = catches.reduce((a, c) => a + c.weight, 0);
-    this.host.hud.setCatches(
-      catches.length === 0
+    this.host.hud.setCatches([
+      ...(catches.length === 0
         ? []
         : [
             t('game.catches', { n: catches.length, total: formatWeight(total) }),
@@ -514,8 +525,9 @@ export class HudPresenter {
               .map(
                 (c) => `${formatTime(c.time)} ${speciesName(c.species)} ${formatWeight(c.weight)}`,
               ),
-          ],
-    );
+          ]),
+      ...this.challengeRow(),
+    ]);
   }
 }
 

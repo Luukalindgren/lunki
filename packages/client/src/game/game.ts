@@ -131,6 +131,7 @@ import { FishingController, SOLO_ID, type FishingHost } from './fishingControlle
 import { fullScoreboard } from './raceScoreboard';
 import { SoloBots, isSoloBotCount } from './soloBots';
 import { raceStatus, type RaceStatus } from './raceStatus';
+import { challengeProgress, type Challenge } from './challenge';
 import { HudPresenter, type HudHost } from './hudPresenter';
 import { NetBridge, type NetHost, type NetLink } from './netBridge';
 import { Penalties } from './penalties';
@@ -237,6 +238,8 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
   readonly rng: Rng;
   readonly fish: FishPopulation;
   readonly competition: CompetitionState;
+  /** Kaverin haaste, jota vastaan kisa käydään (#897); asetetaan kisan alussa. */
+  challenge: Challenge | null = null;
   /** Kisan kulku tulossivun karttaan. */
   readonly raceLog = new RaceLog();
   /** Tulossivun tilastot ja palkinnot (#367). */
@@ -1068,6 +1071,7 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       w ? w.standings() : (this.soloBots?.standings() ?? null),
       w ? w.myId : SOLO_ID,
       this.angler.baits,
+      this.challenge ? challengeProgress(this.challenge, this.competition.catches) : null,
     );
   }
 

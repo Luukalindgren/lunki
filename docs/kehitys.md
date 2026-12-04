@@ -71,6 +71,12 @@ Koodi: `packages/client/src/ui/hud.ts`, tyylit `style.css`.
 - **Rangaistukset `Hud.setPenalties(rows)`** ajastimen alle (jäähy,
   kaatuminen, salama, maalle heitto), ei erillistä korttia. Jokaisen rivin
   syy ja ohje on rivin alla (`PenaltyRow.note`, #853).
+- **Haastekisan tavoite** (#897) on saalislaatikon alin rivi oman rivin
+  värillä (`challengeProgress`, `accentRow`): haastajan tulos ja ero omaan
+  tulokseen kisan säännöllä ("Haaste: Luuka 2,50 kg · puuttuu 670 g").
+  Kosketuksella saalislaatikko ei ole HUDissa, joten sama rivi on tauon
+  kisatilanteessa (`RaceStatus.challenge`). Uusi kisan aikainen vertailu on
+  rivi samaan laatikkoon, ei oma paneeli.
 - **Asettelu kiinteissä vyöhykkeissä.** Ylhäällä keskellä olevat osat ovat
   ruudun keskilinjalla, vasemman reunan laatikot alkavat `--edge-l`:stä ja
   oikean reunan laatikot päättyvät `--edge-r`:ään (kosketuksella toinen

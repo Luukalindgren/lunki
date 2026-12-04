@@ -695,6 +695,10 @@ export const en: Record<keyof typeof fi, string> = {
   'results.challengeTie': 'Challenge tied: {mine}, {name} {theirs}',
   'challenge.biggest': 'biggest fish {weight}',
   'challenge.inTime': '{score} in {time}',
+  'challenge.progress': 'Challenge: {name} {score} · {gap}',
+  'challenge.behind': '{weight} to go',
+  'challenge.ahead': 'ahead by {weight}',
+  'challenge.level': 'level',
   'challenge.start': '{name} challenges you: {score}. Same weather, same fish and start spot.',
   'results.table': 'Results',
   'results.catchMap': 'Catch map',
@@ -1534,7 +1538,7 @@ export const en: Record<keyof typeof fi, string> = {
     'For spectators an automatic director picks the shot like a sports broadcast: fish on, fights, catches, taking the lead, tangles and capsizes take the camera where the action is. A fight is shown first from above and then through the angler’s eyes, and now and then there is an overview of everyone. The scoreboard lists everyone, and the caption tells who is on screen and why.\n{spectate} = pick an angler yourself, {view} = view (the director resumes after half a minute), {director} = director on or off.\nFor a big screen or projector: type the room code in the Multiplayer menu and press Big screen (or open the address ending in ?lahetys=LUNKI-XXXX). The computer joins the room directly as a spectator.',
   'manual.mp.challenge': 'Challenge without a room',
   'manual.mp.challengeText':
-    'On the solo results page, Same again starts the same competition again: same weather, same fish and start spot.\nChallenge a friend makes a link with which your friend plays the same competition and sees at the end whether they beat your result. No server needed.\nReplays and challenges do not count for the records, because the fish are known.',
+    'On the solo results page, Same again starts the same competition again: same weather, same fish and start spot.\nChallenge a friend makes a link with which your friend plays the same competition. Your result and how much is still missing show under their catch list during the competition (on a phone in the pause menu), and at the end they see whether they beat you. No server needed.\nReplays and challenges do not count for the records, because the fish are known.',
   'manual.mp.talk': 'Gestures and messages',
   'manual.mp.talkText': '{emote} = gestures (hold for the menu)\n{chat} = message others',
 
