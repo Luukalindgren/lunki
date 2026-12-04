@@ -166,4 +166,40 @@ describe('kalastajan varusteiden modernit osat (#650)', () => {
     gear.dispose();
     expect(added(rod)).toHaveLength(0);
   });
+
+  it('pilkkivavassa on oma kahva, ja pelin oma käsi jää piiloon (#899)', () => {
+    const scene = new THREE.Scene();
+    const rod = new THREE.Group();
+    const reel = new THREE.Group();
+    reel.name = 'pov-reel';
+    const hand = new THREE.Group();
+    hand.name = 'pov-hand';
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.1, 0.1),
+      new THREE.MeshLambertMaterial({ color: 0x1c232b }),
+    );
+    hand.add(box);
+    reel.add(hand);
+    rod.add(reel);
+    scene.add(rod);
+
+    const gear = new Gear(scene, renderer);
+    reel.userData.glove = 0x1c232b;
+    reel.userData.ownGrip = true;
+    gear.update(camera);
+    const [grip, , mitten] = added(rod) as THREE.Mesh[];
+    // Rukkanen pitää pilkkivavan omaa kahvaa: virvelin kahvaa ei piirretä.
+    expect(grip!.visible).toBe(false);
+    expect(mitten!.visible).toBe(true);
+    // Pelin laatikkokäsi piiloutuu pinnastaan, ja pelin oma näkyvyys säilyy.
+    expect(box.material.visible).toBe(false);
+    expect(hand.visible).toBe(true);
+
+    reel.userData.ownGrip = false;
+    gear.update(camera);
+    expect(grip!.visible).toBe(true);
+
+    gear.dispose();
+    expect(box.material.visible).toBe(true);
+  });
 });

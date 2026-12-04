@@ -224,8 +224,14 @@ function sledShapes(layout: FigureLayout, look: Appearance, snow: SnowTones): Fi
   s.push({ t: 'ellipse', x: hole[0], y: hole[1], rx: 8.5, ry: 2.5, c: snow.drift });
   s.push({ t: 'ellipse', x: hole[0], y: hole[1], rx: 4.8, ry: 1.3, c: SLED.hole });
   const tip: Pt = [hx + 2, GROUND - 19];
-  s.push({ t: 'line', pts: [[hx + 9.5, GROUND - 0.5], tip], w: 0.8, c: 0x3b2a1e });
-  s.push({ t: 'ellipse', x: hx + 7.6, y: GROUND - 6, rx: 1.6, ry: 1.6, c: 0x1c232b });
+  // Puolavapa (#899): korkkikahva hangessa, vihreä puola, keltainen aihio ja merkkihelmi.
+  const grip: Pt = [hx + 7.9, GROUND - 4.6];
+  s.push({ t: 'line', pts: [[hx + 9.5, GROUND - 0.5], grip], w: 1.5, c: 0xb99a68 });
+  s.push({ t: 'line', pts: [grip, tip], w: 0.6, c: 0xf6d04d });
+  s.push({ t: 'ellipse', x: hx + 7, y: GROUND - 6.4, rx: 2.4, ry: 2.4, c: 0x3b7337 });
+  s.push({ t: 'ellipse', x: hx + 7, y: GROUND - 6.4, rx: 1.5, ry: 1.5, c: 0x6a9a3e });
+  s.push({ t: 'ellipse', x: hx + 7, y: GROUND - 6.4, rx: 0.5, ry: 0.5, c: 0x1c232b });
+  s.push({ t: 'ellipse', x: tip[0], y: tip[1], rx: 0.8, ry: 0.8, c: 0xf08a2c });
   s.push({
     t: 'line',
     pts: curve(tip, [hx + 0.5, GROUND - 10], [hole[0], hole[1] - 0.4]),

@@ -70,7 +70,7 @@ export const fi = {
   'iceLure.mormyshka.hint':
     'Pieni pisara ja toukka: särjen, kiisken ja siian pilkki, joka kelpaa paikallaankin',
   iceRod: 'Pilkkivapa',
-  'iceRod.hint': 'Lyhyt vapa ja pieni kela: pilkki lasketaan avannosta suoraan alas',
+  'iceRod.hint': 'Lyhyt puolavapa: pilkki lasketaan avannosta suoraan alas',
   'bait.worm': 'Mato',
   'bait.worm.hint': 'Ahvenen, kiisken ja mateen herkku. Hauki voi niellä sen: käytä peruketta',
   'bait.maggot': 'Toukka',

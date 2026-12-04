@@ -39,6 +39,8 @@ const m3 = new THREE.Matrix3();
  * - kalastajan silmin vapa (`pov-reel`) saa kahvan ja sitä pitävän käden;
  *   hiha on paidan värinen (`pov-tube`n `shirt`). Talvella (#140) kädessä on
  *   rukkanen pelin kertomassa värissä (`pov-reel`in `userData.glove`).
+ *   Pilkkivavassa (#899) on oma kahva (`userData.ownGrip`), joten virvelin
+ *   kahvaa ei piirretä, ja pelin oma laatikkokäsi (`pov-hand`) jää piiloon.
  *
  * Lisätyt osat ovat kohteensa lapsia, joten ne liikkuvat ja piiloutuvat sen
  * mukana. Kaikki palautetaan, kun ilme vaihtuu.
@@ -50,6 +52,8 @@ export class Gear {
   private readonly nets = new Map<THREE.Mesh, { map: THREE.Texture; fine: THREE.Texture }>();
   private readonly fabric = new THREE.MeshLambertMaterial({ color: FABRIC });
   private readonly seen = new Set<THREE.Object3D>();
+  /** Pelin oman käden pinnat (`pov-hand`), jotka on piilotettu Modernin käden tieltä. */
+  private readonly hidden = new Set<THREE.Material>();
   private weave: THREE.CanvasTexture | null = null;
   /** Vapaa pitävä käsi: kelan kehys, kahva ja nyrkki sekä hiha. */
   private arm: {
@@ -106,6 +110,7 @@ export class Gear {
       mitten.visible = glove !== null;
       if (glove !== null) this.glove.color.setHex(glove);
     }
+    grip.visible = reel.userData.ownGrip !== true;
     grip.position.copy(reel.position);
     grip.quaternion.copy(reel.quaternion);
     mitten.position.copy(reel.position);
@@ -149,6 +154,11 @@ export class Gear {
     if (SKIP.test(o.name)) return;
     const inReel = reel || o.name === 'pov-reel';
     const inOwn = own || o.name === 'pov-tube';
+    // Pelin oma käsi piiloon pinnastaan: pelin näkyvyys kertoo yhä, onko vapa kädessä.
+    if (o.name === 'pov-hand') {
+      this.hide(o);
+      return;
+    }
     if (o.name === 'pov-reel') {
       this.seen.add(o);
       if (!this.arm) this.fitArm(o);
@@ -170,6 +180,15 @@ export class Gear {
       }
     }
     for (const child of o.children) this.scan(child, inReel, inOwn);
+  }
+
+  private hide(hand: THREE.Object3D): void {
+    hand.traverse((c) => {
+      const material = (c as THREE.Mesh).material;
+      if (!material || Array.isArray(material) || !material.visible) return;
+      material.visible = false;
+      this.hidden.add(material);
+    });
   }
 
   /** Tasavärinen osa valaistuksi: sama väri (jaettu), sama piirtojärjestys. */
@@ -281,6 +300,8 @@ export class Gear {
       fine.dispose();
     }
     this.nets.clear();
+    for (const material of this.hidden) material.visible = true;
+    this.hidden.clear();
     this.weave?.dispose();
     this.weave = null;
     this.dropArm();

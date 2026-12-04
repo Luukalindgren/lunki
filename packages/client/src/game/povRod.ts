@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { CAST, REEL, type FishingState, type Vec2 } from '@lunki/shared';
 import { toWorld } from '../world/lakeMesh';
+import { buildIceRod, ICE_ROD_MODEL, type IceRodParts } from './iceRodModel';
 import { ROD_TIP_Y, type LinePoint } from './lineHang';
+import { playerColorMaterial, setPlayerColor } from './playerColor';
 import { ROD_COLOR } from './rodModel';
 import {
   REST_POSE,
@@ -135,6 +137,18 @@ const ROD_PARTS: { color: number; pieces: RodPiece[] }[] = (() => {
 const COIL_POINTS = 13;
 
 /**
+ * Pilkkivapa (#899) kalastajan silmin: malli on hieman luonnollista isompi,
+ * jotta puolan erottaa (`scale`). `hand` = käden keskikohta kelan kehyksessä,
+ * sama kuin Modernin rukkasella (`modern/gearShapes.ts`), ja `wire` =
+ * taipuvan kärkilangan pisteet.
+ */
+const ICE = { scale: 1.3, hand: -0.085, wire: 6 } as const;
+/** Puolan akseli, aihion pää ja kärki kelan kehyksessä vapaa pitkin (m). */
+const ICE_SPOOL_X = ICE.hand - ICE_ROD_MODEL.hand * ICE.scale;
+const ICE_BLANK_X = ICE_SPOOL_X + ICE_ROD_MODEL.blank * ICE.scale;
+const ICE_LENGTH = ICE_SPOOL_X + ICE_ROD_MODEL.tip * ICE.scale;
+
+/**
  * Kalastajan silmin näkyvä virveli: vapa on siimaa pikselin paksumpi, siima
  * kulkee kelalta ohjainten kautta vavan kärkeen ja kela on kahvan alla.
  *
@@ -166,6 +180,14 @@ export class PovRod {
   private readonly spool = new THREE.Group();
   private readonly spoolLine: THREE.Mesh;
   private readonly crank = new THREE.Group();
+  /** Pilkkivapa (#899): puolavapa virvelin tilalla, kärkilanka ja merkkihelmi. */
+  private readonly iceRod: IceRodParts;
+  private readonly iceWire: THREE.Line;
+  private readonly iceBead: THREE.Mesh;
+  /** Vapaa pitävä rukkanen ja hiha; Moderni piirtää omansa niiden tilalle. */
+  private readonly iceHand = new THREE.Group();
+  private readonly mitten = playerColorMaterial(0x1c232b);
+  private readonly sleeve = playerColorMaterial(0x3b6ea5);
   private readonly lineMaterials: { color: THREE.Color }[] = [];
   /** Taipuneen aihion keskiviiva. */
   private readonly blankPts = Array.from({ length: BLANK_POINTS + 1 }, () => new THREE.Vector3());
@@ -313,6 +335,56 @@ export class PovRod {
     this.flyReel.add(box(0.012, 0.03, 0.007, COLOR.dark, 0, FLY_REEL.radius + 0.008, 0));
     this.flyReel.visible = false;
     this.reel.add(this.flyReel);
+
+    // Pilkkivapa: sama malli kuin kalastajan kädessä (`tubeMesh.ts`).
+    const iceLineMat = new THREE.MeshBasicMaterial({ color: 0xc3cbd2 });
+    this.lineMaterials.push(iceLineMat);
+    this.iceRod = buildIceRod((color) => new THREE.MeshBasicMaterial({ color }), iceLineMat, true);
+    this.iceRod.group.scale.setScalar(ICE.scale);
+    this.iceRod.group.position.x = ICE_SPOOL_X;
+    this.iceRod.group.visible = false;
+    this.reel.add(this.iceRod.group);
+    this.iceWire = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(
+        Array.from({ length: ICE.wire + 1 }, () => new THREE.Vector3()),
+      ),
+      new THREE.LineBasicMaterial({ color: COLOR.iceTip }),
+    );
+    this.iceWire.frustumCulled = false;
+    this.iceWire.renderOrder = 2;
+    this.iceBead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.006, 8, 6),
+      new THREE.MeshBasicMaterial({ color: COLOR.iceBead }),
+    );
+    this.iceBead.renderOrder = 2;
+    this.iceWire.visible = this.iceBead.visible = false;
+    this.group.add(this.iceWire, this.iceBead);
+
+    // Rukkanen kahvalla (peukalo päällä, varsi ranteessa) ja hiha kyynärpäähän
+    // oikealle taakse. Rukkanen on räpylöiden ja hiha paidan väriä.
+    const part = (
+      material: THREE.Material,
+      size: [number, number, number],
+      at: [number, number, number],
+    ) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+      m.position.set(...at);
+      return m;
+    };
+    const h = ICE.hand;
+    this.iceHand.add(
+      part(this.mitten, [0.105, 0.08, 0.088], [h, -0.006, 0.006]),
+      part(this.mitten, [0.055, 0.026, 0.034], [h + 0.034, 0.04, -0.004]),
+      part(this.mitten, [0.04, 0.094, 0.102], [h - 0.068, -0.022, 0.024]),
+    );
+    const arm = part(this.sleeve, [0.6, 0.1, 0.108], [0, 0, 0]);
+    const toElbow = new THREE.Vector3(-0.55, -0.45, 0.7).normalize();
+    arm.quaternion.setFromUnitVectors(new THREE.Vector3(-1, 0, 0), toElbow);
+    arm.position.set(h - 0.08, -0.026, 0.028).addScaledVector(toElbow, 0.3);
+    this.iceHand.add(arm);
+    this.iceHand.name = 'pov-hand';
+    this.iceHand.visible = false;
+    this.reel.add(this.iceHand);
   }
 
   private lineObject(points: number): THREE.Line {
@@ -330,11 +402,14 @@ export class PovRod {
 
   /**
    * Talvella (#140) vapaa pitää rukkanen: `color` = rukkasen väri (pelaajan
-   * räpylöiden väri), null = paljas käsi. Käden piirtää Moderni ilme
-   * (`modern/gear.ts`); muissa ilmeissä kättä ei ole.
+   * räpylöiden väri) ja `sleeve` = hihan väri (paita), null = paljas käsi.
+   * Pilkkivapaa pitävä rukkanen ja hiha piirretään tässä (#899); Moderni ilme
+   * piirtää niiden tilalle omansa (`modern/gear.ts`).
    */
-  setGlove(color: number | null): void {
+  setGlove(color: number | null, sleeve?: number): void {
     this.reel.userData.glove = color;
+    if (color !== null) setPlayerColor(this.mitten, color);
+    if (sleeve !== undefined) setPlayerColor(this.sleeve, sleeve);
   }
 
   /**
@@ -362,8 +437,11 @@ export class PovRod {
       pose?: RodPose;
       /** Käden korkeus renkaan istuinta ylempänä (m): kelkalla istuva on korkeammalla (#140). */
       raise?: number;
+      /** Pilkkivapa (#899): puolavapa, jonka kärki on avannon yllä. */
+      ice?: boolean;
     } = {},
   ): LinePoint {
+    const ice = style.ice === true;
     const pole = style.pole === true;
     const tipY = style.tipY ?? (pole ? POLE_TIP_Y : ROD_TIP_Y);
     const fly = style.fly === true;
@@ -383,8 +461,12 @@ export class PovRod {
     };
     v.seat.copy(toWorld(seat2, ROD.seatHeight + (style.raise ?? 0)));
     v.tip.copy(toWorld(tip, tipY));
-    const length = v.seat.distanceTo(v.tip);
     v.f.subVectors(v.tip, v.seat).normalize();
+    // Pilkkivapa on lyhyt: kärki pysyy avannon yllä ja käsi tulee sen luo.
+    if (ice) v.seat.copy(v.tip).addScaledVector(v.f, -ICE_LENGTH);
+    const length = v.seat.distanceTo(v.tip);
+    // Taipuva osa alkaa etukahvasta; pilkkivavassa taipuu vain kärkilanka.
+    const stiff = ice ? ICE_BLANK_X : ROD.foreGrip;
     // Nykäisyssä ja nostossa käsi nousee: koko vapa kelaa myöten liikkuu ylös.
     v.seat.y += Math.max(-0.05, pose.lift) * SEAT_RAISE;
     // Nosto ja kääntö kalaa kohti kahvan ympäri; kuorma taivuttaa aihion vedon suuntaan.
@@ -395,12 +477,12 @@ export class PovRod {
     liftRod(v.f, pose.lift, yaw, v.f);
     v.u.set(0, 1, 0).addScaledVector(v.f, -v.f.y).normalize();
     v.r.crossVectors(v.f, v.u);
-    const blankLength = length - ROD.foreGrip;
+    const blankLength = length - stiff;
     const pts = this.blankPts;
     v.a.copy(v.seat).addScaledVector(v.f, length);
     const pull = pullDirection(v.a, pose.pull, v.pull);
     bendRod(
-      v.b.copy(v.seat).addScaledVector(v.f, ROD.foreGrip),
+      v.b.copy(v.seat).addScaledVector(v.f, stiff),
       v.f,
       blankLength,
       pull,
@@ -421,13 +503,12 @@ export class PovRod {
     const sign = this.chooseAxis(camera);
     // Kahva on suora; aihio seuraa taipunutta keskiviivaa.
     const along = (sAlong: number, out: THREE.Vector3) => {
-      if (sAlong <= ROD.foreGrip) return out.copy(v.seat).addScaledVector(v.f, sAlong);
-      const at = Math.min(1, (sAlong - ROD.foreGrip) / Math.max(1e-3, blankLength)) * BLANK_POINTS;
+      if (sAlong <= stiff) return out.copy(v.seat).addScaledVector(v.f, sAlong);
+      const at = Math.min(1, (sAlong - stiff) / Math.max(1e-3, blankLength)) * BLANK_POINTS;
       const i = Math.min(BLANK_POINTS - 1, Math.floor(at));
       return out.lerpVectors(pts[i]!, pts[i + 1]!, at - i);
     };
-    const station = (st: Station) =>
-      typeof st === 'number' ? st : ROD.foreGrip + st.blank * blankLength;
+    const station = (st: Station) => (typeof st === 'number' ? st : stiff + st.blank * blankLength);
     // Siirtää pisteen `px` pikseliä valitulla ruudun akselilla.
     const shift = (p: THREE.Vector3, px: number) => {
       const depth = Math.max(0.05, v.a.subVectors(p, camera.position).dot(v.camFwd));
@@ -435,8 +516,10 @@ export class PovRod {
     };
 
     for (const { line, pieces, color } of this.rodLines) {
+      // Pilkkivapa on oma mallinsa kelan kehyksessä.
+      line.visible = !ice && (!fly || color !== COLOR.rodShade);
+      if (ice) continue;
       // Perhovapa on ohut: aihion varjoriviä ei piirretä, ja aihio on vihreä.
-      line.visible = !fly || color !== COLOR.rodShade;
       (line.material as THREE.LineBasicMaterial).color.setHex(
         fly && color === COLOR.rod
           ? COLOR.flyRod
@@ -461,11 +544,22 @@ export class PovRod {
     this.animateReel(s, cranking, dt);
     // Perhovavassa kela on tyvessä; virvelin kelan osat piiloon.
     // Onkivavassa (#570) ei ole kelaa eikä ohjaimia: siima on sidottu kärkeen.
-    for (const part of this.reel.children) part.visible = !pole && (part === this.flyReel) === fly;
+    for (const part of this.reel.children)
+      part.visible = ice
+        ? part === this.iceRod.group ||
+          (part === this.iceHand && typeof this.reel.userData.glove === 'number')
+        : part !== this.iceRod.group &&
+          part !== this.iceHand &&
+          !pole &&
+          (part === this.flyReel) === fly;
     this.along.visible = !pole;
+    this.iceWire.visible = this.iceBead.visible = ice;
+    // Modernille (`Gear`): vavassa on oma kahva, eikä virvelin kahvaa piirretä.
+    this.reel.userData.ownGrip = ice;
     this.reel.updateMatrixWorld(true);
 
     for (const m of this.lineMaterials) m.color.setHex(lineColor);
+    if (ice) return this.updateIce();
     const bailOpen = !fly && (s.stage === 'charging' || s.stage === 'flight');
     const exit = fly
       ? this.reel.localToWorld(v.b.set(FLY_REEL.x, FLY_REEL.y + FLY_REEL.radius * 0.8, 0))
@@ -494,6 +588,36 @@ export class PovRod {
     attr.needsUpdate = true;
 
     this.updateCoil(!pole && bailOpen && this.rate > 0.5, now);
+    return lakePoint(v.tip);
+  }
+
+  /**
+   * Pilkkivavan siima puolalta ohjaimen kautta kärkeen sekä taipuva kärkilanka
+   * ja merkkihelmi sen päässä. Palauttaa kärjen, josta siima lähtee avantoon.
+   */
+  private updateIce(): LinePoint {
+    const v = this.v;
+    const M = ICE_ROD_MODEL;
+    const pts = this.blankPts;
+    const wire = this.iceWire.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i <= ICE.wire; i++) {
+      const p = pts[Math.round((i / ICE.wire) * BLANK_POINTS)]!;
+      wire.setXYZ(i, p.x, p.y, p.z);
+    }
+    wire.needsUpdate = true;
+    this.iceBead.position.copy(v.tip);
+
+    const attr = this.along.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const top = this.iceRod.line.scale.x * M.line * ICE.scale;
+    this.reel.localToWorld(v.b.set(ICE_SPOOL_X, top, M.spoolSide * ICE.scale));
+    attr.setXYZ(0, v.b.x, v.b.y, v.b.z);
+    this.slackEnds.reel.copy(v.b);
+    this.reel.localToWorld(v.b.set(ICE_SPOOL_X + M.guide * ICE.scale, 0.013 * ICE.scale, 0));
+    attr.setXYZ(1, v.b.x, v.b.y, v.b.z);
+    this.slackEnds.hand.copy(v.b);
+    for (let i = 2; i < attr.count; i++) attr.setXYZ(i, v.tip.x, v.tip.y, v.tip.z);
+    attr.needsUpdate = true;
+    this.coil.visible = false;
     return lakePoint(v.tip);
   }
 
@@ -548,6 +672,14 @@ export class PovRod {
     // Puolalla on sitä vähemmän siimaa, mitä enemmän sitä on ulkona.
     const fill = 0.75 + 0.25 * (1 - Math.min(1, length / REEL.spool));
     this.spoolLine.scale.set(fill, 1, fill);
+    // Pilkkivavan puola pyörii siiman mukana kumpaankin suuntaan.
+    const ice = this.iceRod;
+    const turn = this.rate / (ICE_ROD_MODEL.line * ICE.scale);
+    ice.spool.rotation.z =
+      (ice.spool.rotation.z + Math.max(-MAX_SPIN, Math.min(MAX_SPIN, turn)) * dt) % (Math.PI * 2);
+    // Pilkkisiimaa on puolalla vähän: kerros ohenee jo kymmenessä metrissä.
+    const iceFill = 0.8 + 0.2 * (1 - Math.min(1, length / 10));
+    ice.line.scale.set(iceFill, 1, iceFill);
   }
 
   /** Heitossa puolalta purkautuva siima näkyy huojuvana kierteenä puolan edessä. */
