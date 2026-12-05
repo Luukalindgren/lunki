@@ -310,7 +310,10 @@ export class RemotePlayersView {
         );
       } else e.ashore?.hide();
       if (eyes) e.ashore?.hide();
-      const hooked = p.lure !== null && p.lureStage === LureStage.hooked;
+      // Saaliin viesti voi tulla ennen tilaa, joka on vielä hetken "kala kiinni":
+      // nostetun kalan rinnalle ei piirretä väsytyksen siimaa avantoon eikä vieheen merkkiä.
+      const lifted = p.lureStage === LureStage.hooked && e.landing?.lifting === true;
+      const hooked = !lifted && p.lure !== null && p.lureStage === LureStage.hooked;
       if (p.lureStage !== e.stage) {
         const m = ROD_MOTION;
         if (p.lureStage === LureStage.flight && !p.fly)
@@ -319,7 +322,7 @@ export class RemotePlayersView {
         if (p.lureStage === LureStage.water) e.inWater = now;
         e.stage = p.lureStage;
       }
-      const showLure = p.lure !== null && p.lureStage !== LureStage.none;
+      const showLure = !lifted && p.lure !== null && p.lureStage !== LureStage.none;
       // Perhovälineillä lento on perhoheittoa: perho kulkee edestakaisin silmukan kärjessä.
       const casting = showLure && p.fly === true && p.lureStage === LureStage.flight;
       // Perhoheitossa vapa heiluu silmukan suuntaan kuten omassa heitossa.
