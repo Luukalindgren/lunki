@@ -678,6 +678,8 @@ export const en: Record<keyof typeof fi, string> = {
   'results.sessionLength': 'free, {time}',
   'results.empty':
     'No catch this time. If you get no bites, move to a new spot: the sonar ({sonar}) shows the fish.',
+  'results.emptyIce':
+    'No catch this time. If you get no bites, drill a new hole somewhere else: the sonar ({sonar}) shows the fish.',
   'results.summary': 'Fish {count} · total {total} · biggest {biggest}',
   'results.again': 'New competition',
   'results.toMenu': 'Main menu',

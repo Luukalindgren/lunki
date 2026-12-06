@@ -680,6 +680,8 @@ export const fi = {
   'results.sessionLength': 'vapaa, kesto {time}',
   'results.empty':
     'Ei saalista tällä kertaa. Jos tärppejä ei tule, vaihda paikkaa: kaikuluotain ({sonar}) näyttää kalat.',
+  'results.emptyIce':
+    'Ei saalista tällä kertaa. Jos ei tärppää, kairaa uusi avanto toiseen kohtaan: kaikuluotain ({sonar}) näyttää kalat.',
   'results.summary': 'Kaloja {count} · yhteensä {total} · suurin {biggest}',
   'results.again': 'Uusi kisa',
   'results.toMenu': 'Valikkoon',

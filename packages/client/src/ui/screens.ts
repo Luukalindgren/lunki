@@ -2488,7 +2488,9 @@ export class Screens {
       );
     }
     if (sum.count === 0) {
-      panel.append(h('p', controlText('results.empty')));
+      // Jäällä paikkaa vaihdetaan kairaamalla uusi avanto (#140).
+      const empty = hasIce(seasonOf(c.settings)) ? 'results.emptyIce' : 'results.empty';
+      panel.append(h('p', controlText(empty)));
       // Reitistä ja tilastoista näkee silti, missä tuli käytyä ja mitä sattui.
       panel.append(...this.resultsViews(panel, h('div', ''), map, summary));
     } else {
