@@ -297,12 +297,17 @@ export class HudPresenter {
     const ice = jig;
     // Ennen pilkin laskua syvyyden ja pilkin rivit olisivat nollia (#893).
     const jigUp = ice && f.stage !== 'water';
+    // Pilkin säädetty syvyys näkyy avannon näytön otsikossa (#908), joten
+    // paneelin rivi on vain silloin, kun näyttö ei ole esillä (kuten #786).
+    const jigShown = ice && hud.lureSonar.showing;
     if (simple) hud.setStatus([]);
     else
       hud.setStatus([
         describeTackle(f.tackle),
         // Pilkillä siiman pituus on säädetty syvyys, johon pilkki vajoaa.
-        ...(jigUp ? [] : [t(ice ? 'game.jigLine' : 'game.line', { m: decimal(f.lineLength, 1) })]),
+        ...(jigUp || jigShown
+          ? []
+          : [t(ice ? 'game.jigLine' : 'game.line', { m: decimal(f.lineLength, 1) })]),
         // Ongella (#570) ei ole kelaa eikä jarrua.
         ...(isPole(f.tackle)
           ? []
