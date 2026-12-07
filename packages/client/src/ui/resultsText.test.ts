@@ -51,6 +51,19 @@ describe('sääntörivi', () => {
       'Suurin yhteispaino · Helppo · 15 min',
     );
   });
+
+  it('vapaa sessio bottien kanssa kertoo kalastetun ajan (#869)', () => {
+    setLangForTest('fi');
+    const free = { winRule: 'total', difficulty: 'easy', durationMinutes: 0 } as const;
+    expect(rulesLine(free, 42.7)).toBe('Suurin yhteispaino · Helppo · vapaa, kesto 0:42');
+    // Aikarajattomassa kisassa kalastettu aika ei muuta kestoa.
+    expect(rulesLine({ ...free, durationMinutes: 15 }, 42)).toBe(
+      'Suurin yhteispaino · Helppo · 15 min',
+    );
+    expect(resultsText([], free, new Date(2026, 11, 8, 9, 5), 754).split('\n')[1]).toBe(
+      'Suurin yhteispaino · Helppo · vapaa, kesto 12:34',
+    );
+  });
 });
 
 describe('tulosrivin nimi ja merkinnät (#631)', () => {

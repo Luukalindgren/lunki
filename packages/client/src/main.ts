@@ -616,12 +616,7 @@ function showResults() {
     const s = game.settings;
     screens.showRaceResults(
       game.soloBots.standings(),
-      {
-        ...s,
-        durationMinutes: isUntimed(s)
-          ? Math.round(game.competition.elapsed / 60)
-          : s.durationMinutes,
-      },
+      s,
       'me',
       true,
       () => startGame(s),
@@ -631,6 +626,8 @@ function showResults() {
       card,
       game.raceMap(),
       resultsSummary(game, null),
+      // Vapaassa sessiossa sääntörivillä kalastettu aika (#869).
+      game.competition.elapsed,
     );
     return;
   }
