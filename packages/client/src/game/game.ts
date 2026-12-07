@@ -881,7 +881,13 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
       iceMain: drillHeld || (onIce && this.ice.awaiting),
     });
     if (onIce && net) this.ice.syncHoles(net.world.holes, dt);
-    if (onIce) this.ice.step(dt, { frozen: iceFrozen, held: drillHeld, pressed: drillPressed });
+    if (onIce)
+      this.ice.step(dt, {
+        frozen: iceFrozen,
+        held: drillHeld,
+        pressed: drillPressed,
+        time: this.competition.elapsed,
+      });
     const f = this.fishing;
     // Maalta ei kalasteta (#457): heitto ei lähde, ja yritys kertoo miksi.
     const ashore = this.craft.ashore;

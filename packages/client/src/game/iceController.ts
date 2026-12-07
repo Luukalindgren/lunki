@@ -14,6 +14,7 @@ import {
   type FishPopulation,
   type FishingState,
   type LakeBottom,
+  type RaceStatsCounter,
   type Rng,
   type TubeState,
   type Vec2,
@@ -40,6 +41,8 @@ export interface IceHost {
   readonly facing: number;
   /** Moninpeli: avannot tulevat palvelimelta (`syncHoles`). */
   readonly sharedHoles: boolean;
+  /** Kisan tilastot: kairatut avannot ja aika avannolla (#919). */
+  readonly raceStatsCounter: RaceStatsCounter;
 }
 
 /** Askeleen tilanne jäälle. */
@@ -49,6 +52,8 @@ export interface IceStep {
   /** Pääkonteksti (KAIRAA, LASKE, NYKÄISE) on pohjassa ja painettiin tällä askeleella. */
   held: boolean;
   pressed: boolean;
+  /** Kisa-aika (s) tilastoja varten. */
+  time: number;
 }
 
 /** Asennon vaihdon kesto (s): istuutuminen ja siirtyminen kairalle. */
@@ -196,6 +201,7 @@ export class IceController {
     const tube = host.tube;
     const still = Math.hypot(tube.vel.x, tube.vel.y) <= ICE.maxSpeed;
     this.hole = still ? holeInReach(this.holes, tube.pos, host.facing) : null;
+    host.raceStatsCounter.atHole(this.hole, s.time);
     // Pilkki vedessä tai valmiina avannolla istutaan; kairalla ja potkiessa seistään.
     const sitting = f.stage === 'water' || (this.hole !== null && !d.drill);
     this.sit = approach(this.sit, sitting ? 1 : 0, dt / POSE_TIME.sit);
@@ -222,6 +228,7 @@ export class IceController {
     this.hole = hole;
     this.version++;
     if (own && host.sharedHoles) this.pending.push({ hole, at: this.clock });
+    host.raceStatsCounter.drilled();
     // Kairauksen painallus ei laske pilkkiä: lasku on oma painalluksensa.
     host.fishing.needRelease = true;
     host.sounds.play('holeDone');

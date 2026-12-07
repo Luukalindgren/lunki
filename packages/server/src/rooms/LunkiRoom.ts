@@ -1536,7 +1536,9 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
    */
   private stepIce(ids: string[], sims: Sim[], ice: IceRules) {
     const st = this.state;
-    for (const { hole } of ice.drilled) {
+    for (const { hole, by } of ice.drilled) {
+      // Botin tilastoihin oma avanto (#919); pelaajat laskevat omansa selaimessa.
+      this.bots.get(ids[by]!)?.stats.drilled();
       const h = new HoleState();
       h.x = hole.x;
       h.y = hole.y;
@@ -2096,6 +2098,11 @@ export class LunkiRoom extends Room<{ state: LunkiState }> {
     const hooked = f.hookedId !== null ? a.pop.fish.find((x) => x.id === f.hookedId) : null;
     b.stats.fishing(ev, sim.tube.pos, a.lure, hooked ?? null);
     b.stats.move(sim.tube.pos, this.state.clock);
+    if (this.onIce) {
+      const still = Math.hypot(sim.tube.vel.x, sim.tube.vel.y) <= ICE.maxSpeed;
+      const hole = still ? holeInReach(this.iceHoles, sim.tube.pos, sim.tube.heading) : null;
+      b.stats.atHole(hole, this.state.clock);
+    }
     if (ev.lineCut) this.landCut(id);
     if (ev.caught?.fish) this.landCatch(id, ev.caught.fish);
     if (ev.surfaced && hooked) {

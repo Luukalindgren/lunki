@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS,
   ICE,
+  RaceStatsCounter,
   Rng,
   createFishing,
   type FishPopulation,
@@ -38,16 +39,17 @@ function setup(season: 'summer' | 'winter' = 'winter', onWater = true) {
       stamina: 1,
     } as TubeState,
     facing: 0,
+    raceStatsCounter: new RaceStatsCounter(),
   } satisfies IceHost;
   const ice = new IceController(host);
   /** Askeleita `seconds` ajan nappi pohjassa; ensimmäinen askel on painallus. */
   const hold = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds / DT); i++)
-      ice.step(DT, { frozen: false, held: true, pressed: i === 0 });
+      ice.step(DT, { frozen: false, held: true, pressed: i === 0, time: 0 });
   };
   const idle = (seconds = DT) => {
     for (let i = 0; i < Math.round(seconds / DT); i++)
-      ice.step(DT, { frozen: false, held: false, pressed: false });
+      ice.step(DT, { frozen: false, held: false, pressed: false, time: 0 });
   };
   return { host, ice, hold, idle, messages, played };
 }
@@ -83,25 +85,27 @@ describe('jää ja avannot (#140)', () => {
     // Kairauksen painallus ei laske pilkkiä.
     expect(host.fishing.needRelease).toBe(true);
     expect(played).toContain('holeDone');
+    // Tilastoihin oma avanto (#919).
+    expect(host.raceStatsCounter.stats.holes).toBe(1);
   });
 
   it('liikkeessä painettu nappi jarruttaa ensin ja kairaa sitten samalla painalluksella', () => {
     const { host, ice } = setup();
     host.tube = { ...host.tube, vel: { x: 1.5, y: 0 } };
-    ice.step(DT, { frozen: false, held: true, pressed: true });
+    ice.step(DT, { frozen: false, held: true, pressed: true, time: 0 });
     expect(ice.stopping).toBe(true);
     expect(ice.drill).toBeNull();
     // Kelkka pysähtyi: kairaus alkaa ilman uutta painallusta, ja liuku loppuu.
     host.tube = { ...host.tube, vel: { x: ICE.maxSpeed / 2, y: 0 } };
-    ice.step(DT, { frozen: false, held: true, pressed: false });
+    ice.step(DT, { frozen: false, held: true, pressed: false, time: 0 });
     expect(ice.stopping).toBe(false);
     expect(ice.working).toBe(true);
     expect(host.tube.vel).toEqual({ x: 0, y: 0 });
     // Napin irrotus liikkeessä peruu aikeen.
     const moving = setup();
     moving.host.tube = { ...moving.host.tube, vel: { x: 1.5, y: 0 } };
-    moving.ice.step(DT, { frozen: false, held: true, pressed: true });
-    moving.ice.step(DT, { frozen: false, held: false, pressed: false });
+    moving.ice.step(DT, { frozen: false, held: true, pressed: true, time: 0 });
+    moving.ice.step(DT, { frozen: false, held: false, pressed: false, time: 0 });
     expect(moving.ice.stopping).toBe(false);
   });
 

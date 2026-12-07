@@ -19,6 +19,10 @@ export interface RaceStats {
   landCasts: number;
   /** Pilkin laskut avantoon (#140): jäällä ei heitetä, joten ne eivät ole heittoja. */
   drops: number;
+  /** Itse kairatut avannot (#919). */
+  holes: number;
+  /** Pisin aika samalla avannolla (s), kunnes kalastaja siirtyi toiselle avannolle (#919). */
+  longestHole: number;
   /** Kala iski vieheeseen. */
   strikes: number;
   /** Kala tarttui. */
@@ -65,6 +69,8 @@ export const emptyRaceStats = (): RaceStats => ({
   castMeters: 0,
   landCasts: 0,
   drops: 0,
+  holes: 0,
+  longestHole: 0,
   strikes: 0,
   hooked: 0,
   missed: 0,
@@ -92,6 +98,7 @@ export const RACE_STAT_COUNTS = [
   'castMeters',
   'landCasts',
   'drops',
+  'holes',
   'strikes',
   'hooked',
   'missed',
@@ -118,6 +125,7 @@ export function addRaceStats(a: RaceStats, b: RaceStats): RaceStats {
   const sum = { ...a };
   for (const k of RACE_STAT_COUNTS) sum[k] = a[k] + b[k];
   sum.longestCast = Math.max(a.longestCast, b.longestCast);
+  sum.longestHole = Math.max(a.longestHole, b.longestHole);
   const near = [a.closestLightning, b.closestLightning].filter((d) => d !== null);
   sum.closestLightning = near.length ? Math.min(...near) : null;
   sum.biggestLost = biggerLost(a.biggestLost, b.biggestLost);
@@ -141,6 +149,7 @@ export function parseRaceStats(raw: unknown, isSpecies: (s: string) => boolean):
   const stats = emptyRaceStats();
   for (const k of RACE_STAT_COUNTS) stats[k] = num(r[k]);
   stats.longestCast = num(r.longestCast, 1000);
+  stats.longestHole = num(r.longestHole, 1e5);
   stats.closestLightning = typeof r.closestLightning === 'number' ? num(r.closestLightning) : null;
   stats.inflateTime = typeof r.inflateTime === 'number' ? num(r.inflateTime, 1e5) : null;
   const lost = r.biggestLost as { species?: unknown; weight?: unknown } | null | undefined;
@@ -153,6 +162,8 @@ export function parseRaceStats(raw: unknown, isSpecies: (s: string) => boolean):
 
 /** Näin pitkä siirtymä sekunnissa (m) on lento tai paluu kisaan, ei matkaa. */
 const JUMP = 40;
+/** Näin lähellä (m) oleva avanto on sama avanto. */
+const HOLE_SAME = 0.5;
 /** Hitaampi liike (m/s) lasketaan paikallaan kellumiseksi (tuuli ajelehtii). */
 const IDLE_SPEED = 0.3;
 
@@ -167,6 +178,8 @@ export class RaceStatsCounter {
   ice = false;
   private hooked: { species: SpeciesId; weight: number } | null = null;
   private last: { pos: Vec2; time: number } | null = null;
+  /** Avanto, jolla kalastaja viimeksi oli, ja aika sen ääressä (#919). */
+  private hole: { at: Vec2; seconds: number; time: number | null } | null = null;
 
   /**
    * Ruudun kalastustapahtumat. `from` = renkaan paikka, `lure` = vieheen
@@ -215,6 +228,32 @@ export class RaceStatsCounter {
     if (d > JUMP * dt) return;
     this.stats.distance += d;
     if (d < IDLE_SPEED * dt) this.stats.idleSeconds += dt;
+  }
+
+  /** Oma kairaus valmistui (#919). */
+  drilled(): void {
+    this.stats.holes++;
+  }
+
+  /**
+   * Jäällä joka askeleella: `hole` on avanto, jonka ääressä kalastaja on
+   * (null potkiessa tai kairatessa), `time` kisa-aika (s). Aika samalla
+   * avannolla kertyy, kunnes kalastaja on toisen avannon ääressä: lyhyt
+   * siirtely ja paluu samalle avannolle eivät aloita laskua alusta.
+   */
+  atHole(hole: Vec2 | null, time: number): void {
+    const h = this.hole;
+    if (!hole) {
+      if (h) h.time = null;
+      return;
+    }
+    if (!h || distance(h.at, hole) > HOLE_SAME) {
+      this.hole = { at: { x: hole.x, y: hole.y }, seconds: 0, time };
+      return;
+    }
+    if (h.time !== null) h.seconds += Math.max(0, time - h.time);
+    h.time = time;
+    this.stats.longestHole = Math.max(this.stats.longestHole, h.seconds);
   }
 
   capsize(flight: boolean): void {

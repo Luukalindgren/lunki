@@ -182,7 +182,16 @@ function statRows(p: StatsPlayer, life: LifetimeStats | null, ice: boolean): Row
       life ? String(life.species.length) : undefined,
     ),
     ...(ice
-      ? [row('stat.drops', 'drops')]
+      ? [
+          row('stat.drops', 'drops'),
+          // Talven omat rivit (#919): kairaus on talvikisan pääasia.
+          row('stat.holes', 'holes'),
+          both(
+            'stat.longestHole',
+            formatTime(Math.round(s.longestHole)),
+            l && formatTime(Math.round(l.longestHole)),
+          ),
+        ]
       : [
           row('stat.casts', 'casts'),
           both(

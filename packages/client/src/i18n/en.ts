@@ -779,6 +779,8 @@ export const en: Record<keyof typeof fi, string> = {
   'award.fishFriend.detail': '{n} casts, did not hurt a single fish',
   'award.fishFriend.ice.detail': '{n} drops, did not hurt a single fish',
   'stat.drops': 'Jig drops',
+  'stat.holes': 'Holes drilled',
+  'stat.longestHole': 'Longest time at one hole',
   'stat.iceFalls': 'Falls through the ice',
   'stat.casts': 'Casts',
   'stat.longestCast': 'Longest cast',

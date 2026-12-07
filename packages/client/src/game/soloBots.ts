@@ -1,6 +1,7 @@
 import {
   BIG_WAVE,
   BotAngler,
+  ICE,
   LureStage,
   NET_DT,
   RaceStatsCounter,
@@ -299,7 +300,11 @@ export class SoloBots {
     );
     b.mainHeld = held;
     b.tube = out.tube;
+    // Tilastot (#919): kairatut avannot ja aika avannolla kuten pelaajalla.
+    const still = Math.hypot(b.tube.vel.x, b.tube.vel.y) <= ICE.maxSpeed;
+    b.stats.atHole(still ? holeInReach(host.ice.holes, b.tube.pos, b.tube.heading) : null, now);
     if (out.hole) {
+      b.stats.drilled();
       host.ice.holesChanged();
       host.sounds.playAt('holeDone', out.hole);
     }
