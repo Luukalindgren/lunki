@@ -91,7 +91,11 @@ muut pelaajat: SnapshotBuffer, piirretään 120 ms menneisyydestä
   3 s), sama kalastaja palaa vasta 20 s päästä, tyhjinä hetkinä kuva kiertää
   tulostaulun järjestyksessä, ja yleiskuva kaikista näytetään kisan alussa,
   tauoilla ja viimeisen minuutin alussa. Väsytys näkyy ensin ylhäältä ja
-  sitten kalastajan silmin: katsojalle piirretään seurattavan rengas, vapa
+  sitten kalastajan silmin. Kun kuvattavalla on kala kiinni, kamera liukuu
+  kalastajan luo nopeammin (`HOOKED_STIFFNESS`), ja kuvattavan iso kala
+  (vähintään 1 kg) nostetaan kalastajan silmin heti pintaan tai avannolle
+  noustessa (`Director.bigSurfaced`, `DIRECTOR.closeUp`, #914), koska jäällä
+  kala on avannolla vain hetken. Kalastajan silmin -kuvaan piirretään seurattavan rengas, vapa
   (asento muiden piirrosta, `RemotePlayersView.poseOf`) ja siima tämän vavan
   kärjestä (`firstPerson`). Tilarivi on alaotsikko (SUORA · kuka · mitä),
   tulostaulussa ovat kaikki, ja kuvaan tulevan tuoreesta saaliista näkyy

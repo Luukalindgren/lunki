@@ -161,6 +161,12 @@ const BOAT_LAND_LEAN = { lift: 0.4, pitch: 0.25, time: 0.6 } as const;
  * kohde on seisovan kalastajan takia näin paljon ylempänä (m).
  */
 /** Jäihin pudonnut (#140): silmät jäävät näin korkealle jään pinnasta (m), ja hahmo kallistuu (rad). */
+/**
+ * Ohjaajan kameran liuku, kun kuvattavalla on kala kiinni (#914): sama
+ * jäykkyys kuin lennossa seurattavalla renkaalla, joten kamera on perillä
+ * ennen kuin kala nousee pintaan tai avannolle (muulloin liuku on 2–3, #589).
+ */
+const HOOKED_STIFFNESS = 6;
 const PLUNGE_EYE = 0.3;
 const PLUNGE_TILT = 0.3;
 const SLED_VIEW = { ride: -0.12, sit: -0.5, drill: -0.85, hand: 0.5, chase: 0.5 } as const;
@@ -997,6 +1003,9 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         };
         stiffness = 2;
       }
+      // Kala kiinni (#914): kamera ehtii perille ennen nostoa, kuten
+      // katsojan oma vaihto. Jäällä kala on avannolla vain hetken.
+      if (o?.lureStage === LureStage.hooked) stiffness = HOOKED_STIFFNESS;
     }
     if (cut) this.view.snapTo(target);
     else this.view.follow(target, dt, stiffness);

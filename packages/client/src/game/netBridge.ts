@@ -157,6 +157,9 @@ export class NetBridge {
     net.world.onSurfaced = (m) => {
       const at = this.remoteView.surface(m.from, m);
       if (at) host.sounds.playAt('surfaced', at);
+      // Kuvattavan iso kala nostetaan kalastajan silmin (#914).
+      if (m.weight >= SPECTATOR_BIG_KG)
+        this.director?.bigSurfaced(m.from, host.competition.elapsed);
     };
     net.world.onCatchSeen = (mark, own, player) => {
       host.raceLog.addCatch(mark);
