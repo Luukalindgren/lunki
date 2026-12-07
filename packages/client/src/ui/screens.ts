@@ -98,6 +98,7 @@ import {
   cardBlob,
   cardFileName,
   drawWeighCard,
+  preferredCardShape,
   recordCard,
   weighCardText,
   type WeighCardInfo,
@@ -2714,7 +2715,8 @@ export class Screens {
   private weighCard(info: WeighCardInfo, label = t('card.label')): HTMLElement {
     const box = document.createElement('div');
     box.className = 'weigh-card-box';
-    const canvas = drawWeighCard(info);
+    // Pystypuhelimella kortti on pystyssä, ja sama kuva tallennetaan ja jaetaan (#868).
+    const canvas = drawWeighCard(info, preferredCardShape(innerWidth, innerHeight));
     const status = h('p', '', 'hint');
     const url = location.origin + location.pathname;
     const save = async () => {
