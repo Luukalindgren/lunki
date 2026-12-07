@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  distance,
   fishLengthCm,
   type Fish,
   type FishingEvents,
@@ -46,6 +47,14 @@ const HOLD = { ahead: 1.5, height: 0.42 } as const;
 const ON_ICE = 0.05;
 /** Avannosta jäälle nostetun kalan kaaren korkeus (m). */
 const ICE_ARC = 0.5;
+/**
+ * Jäälle nostetut kalat (#913) jäävät avannon viereen riviin: uusin noston
+ * paikalle ja vanhemmat `step` metrin välein kauemmas, vuorotellen hieman
+ * vinossa (`tilt`, rad). Rivissä on enintään `max` kalaa. Kun kalastaja
+ * lähtee yli `carry` metrin päähän rivistä, hän ottaa kalat mukaansa, ja
+ * kauempana kuin `join` noston paikasta alkaa uusi rivi.
+ */
+export const ICE_PILE = { step: 0.22, tilt: 0.18, max: 8, carry: 3, join: 1 } as const;
 /** Siimassa roikkuvan kalan pyrstö jää vähintään tämän verran veden yläpuolelle (m). */
 const TAIL_CLEAR = 0.08;
 /** Ylhäältä pinnan kuvat piirretään tähän korkeuteen veden päälle (m), kuten viehe. */
@@ -79,6 +88,15 @@ export class LandingView {
   private readonly net: THREE.Group;
   private readonly line: THREE.Line;
   private readonly textures = new Map<string, { tex: THREE.Texture; aspect: number }>();
+  /**
+   * Jäällä saadut kalat avannon vieressä (#913), uusin ensin. Jokainen on oma
+   * `landing`-ryhmänsä, jotta Moderni tekee siitä mallin kuten nostettavasta
+   * kalasta; ryhmät luodaan valmiiksi, ettei kuva välähdä ennen mallia.
+   */
+  private readonly pileSlots: { group: THREE.Group; sprite: THREE.Sprite }[] = [];
+  private pile: { species: SpeciesId; weight: number }[] = [];
+  /** Rivin alku (uusimman kalan paikka) ja kalojen suunta. */
+  private pileAt: { pos: Vec2; heading: number; lying: number } | null = null;
   private lift: {
     by: Landed['by'];
     from: Vec2;
@@ -101,6 +119,21 @@ export class LandingView {
     this.group.name = 'landing';
     this.net.name = 'landing-net';
     this.group.add(this.sprite, this.net, this.line);
+    for (let i = 0; i < ICE_PILE.max; i++) {
+      const group = new THREE.Group();
+      group.name = 'landing';
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ alphaTest: 0.5 }));
+      sprite.visible = false;
+      sprite.userData.fish = null;
+      group.add(sprite);
+      this.pileSlots.push({ group, sprite });
+      this.group.add(group);
+    }
+  }
+
+  /** Avannon vieressä makaavat kalat (#913). */
+  get onIce(): number {
+    return this.pile.length;
   }
 
   /**
@@ -136,6 +169,7 @@ export class LandingView {
     this.net.visible = false;
     this.sprite.visible = false;
     this.sprite.userData.fish = null;
+    this.showPile(tube);
 
     if (this.lift) {
       const l = this.lift;
@@ -143,6 +177,15 @@ export class LandingView {
       const age = t - l.start;
       if (age > dur + HOLD_TIME) {
         this.lift = null;
+        // Jäälle nostettu kala jää makaamaan noston paikalle (#913).
+        if (l.ice) {
+          const rest = {
+            x: tube.x + Math.cos(heading) * HOLD.ahead,
+            y: tube.y + Math.sin(heading) * HOLD.ahead,
+          };
+          this.addToPile(l.species, l.weight, rest, heading);
+          this.showPile(tube);
+        }
         return;
       }
       const k = Math.min(1, age / dur);
@@ -241,23 +284,64 @@ export class LandingView {
     hang: number,
     wiggle: number,
     heading: number,
+    sprite = this.sprite,
   ): void {
-    const mat = this.sprite.material;
+    const mat = sprite.material;
     const { tex } = this.texture(species, weight);
     if (mat.map !== tex) {
       mat.map = tex;
       mat.needsUpdate = true;
     }
     const { w, h } = this.size(species, weight);
-    this.sprite.scale.set(w, h, 1);
-    this.sprite.position.copy(pos);
-    if (!this.pov) this.sprite.position.y = Math.max(pos.y, TOP_SURFACE_Y);
+    sprite.scale.set(w, h, 1);
+    sprite.position.copy(pos);
+    if (!this.pov) sprite.position.y = Math.max(pos.y, TOP_SURFACE_Y);
     // Kuvassa kuono on vasemmalla. Ylhäältä kala osoittaa uintisuuntaansa,
     // silmin se on kyljellään, ja siimassa se roikkuu pää ylöspäin.
     const lying = this.pov ? 0 : heading - Math.PI;
-    mat.rotation = lying + hang * (-Math.PI / 2 - lying) + wiggle;
-    this.sprite.visible = true;
-    this.sprite.userData.fish = { species, hang, wiggle, heading } satisfies LandedFishPose;
+    sprite.material.rotation = lying + hang * (-Math.PI / 2 - lying) + wiggle;
+    sprite.visible = true;
+    sprite.userData.fish = { species, hang, wiggle, heading } satisfies LandedFishPose;
+  }
+
+  /**
+   * Uusi kala jäälle (#913): noston paikalle rivin alkuun. Kauempana kuin
+   * `join` edellisestä rivistä kalastaja on uudella avannolla, ja rivi alkaa alusta.
+   */
+  private addToPile(species: SpeciesId, weight: number, rest: Vec2, heading: number): void {
+    if (this.pileAt && distance(this.pileAt.pos, rest) > ICE_PILE.join) this.pile = [];
+    this.pile.unshift({ species, weight });
+    this.pile.length = Math.min(this.pile.length, ICE_PILE.max);
+    this.pileAt = { pos: rest, heading, lying: heading + NET_TURN };
+  }
+
+  /**
+   * Avannon vieressä makaavat kalat. Kun kalastaja on lähtenyt, rivi tyhjenee:
+   * hän otti kalat mukaansa. Nostossa rivi väistää yhden paikan kauemmas, jotta
+   * nostettava kala laskeutuu tyhjään kohtaan.
+   */
+  private showPile(tube: Vec2): void {
+    const at = this.pileAt;
+    if (at && distance(at.pos, tube) > HOLD.ahead + ICE_PILE.carry) {
+      this.pile = [];
+      this.pileAt = null;
+    }
+    const shift = this.lift?.ice ? 1 : 0;
+    this.pileSlots.forEach(({ sprite }, i) => {
+      const fish = this.pile[i];
+      if (!fish || !at) {
+        sprite.visible = false;
+        sprite.userData.fish = null;
+        return;
+      }
+      const d = (i + shift) * ICE_PILE.step;
+      const pos = toWorld(
+        { x: at.pos.x + Math.cos(at.heading) * d, y: at.pos.y + Math.sin(at.heading) * d },
+        ON_ICE,
+      );
+      const tilt = i % 2 === 0 ? 0 : ICE_PILE.tilt * (i % 4 === 1 ? 1 : -1);
+      this.showFish(fish.species, fish.weight, pos, 0, 0, at.lying + tilt, sprite);
+    });
   }
 
   private showLine(tip: THREE.Vector3, mouth: THREE.Vector3): void {
@@ -312,6 +396,7 @@ export class LandingView {
   }
 
   dispose(): void {
+    for (const { sprite } of this.pileSlots) sprite.material.dispose();
     for (const { tex } of this.textures.values()) tex.dispose();
     this.textures.clear();
   }

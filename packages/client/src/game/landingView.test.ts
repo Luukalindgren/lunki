@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { fishLengthCm, type Fish } from '@lunki/shared';
-import { LandingView, landedLength, type LandedFishPose } from './landingView';
+import { ICE_PILE, LandingView, landedLength, type LandedFishPose } from './landingView';
 
 const tip = new THREE.Vector3(0, 2, 0);
 const tube = { x: 0, y: 0 };
@@ -76,6 +76,52 @@ describe('nostonäkymä', () => {
       view.dispose();
       spy.mockRestore();
     }
+  });
+
+  it('jäälle nostetut kalat jäävät avannon viereen, kunnes kalastaja lähtee (#913)', () => {
+    let clock = 1000;
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const view = new LandingView();
+    const iceTip = new THREE.Vector3(0.8, 0.6, 0);
+    const pileFish = () =>
+      view.group.children
+        .filter((c) => c.name === 'landing')
+        .map((g) => g.children[0] as THREE.Sprite)
+        .filter((s) => s.visible);
+    // Rivin kalat ovat omia landing-ryhmiään (Moderni tekee niistä mallit).
+    expect(view.group.children.filter((c) => c.name === 'landing')).toHaveLength(ICE_PILE.max);
+    const catchOne = (species: 'perch' | 'pike') => {
+      view.start({ by: 'hand', at: { x: 0.9, y: 0 } }, species, 0.3, true);
+      view.update(null, false, iceTip, tube, 0);
+      clock += 3000;
+      view.update(null, false, iceTip, tube, 0);
+    };
+    catchOne('perch');
+    expect(view.onIce).toBe(1);
+    const [first] = pileFish();
+    expect((first!.userData.fish as LandedFishPose).species).toBe('perch');
+    expect(first!.position.x).toBeCloseTo(1.5, 6);
+    // Toinen kala laskeutuu noston paikalle ja edellinen väistää kauemmas.
+    view.start({ by: 'hand', at: { x: 0.9, y: 0 } }, 'pike', 0.8, true);
+    view.update(null, false, iceTip, tube, 0);
+    expect(pileFish()[0]!.position.x).toBeCloseTo(1.5 + ICE_PILE.step, 6);
+    clock += 3000;
+    view.update(null, false, iceTip, tube, 0);
+    const two = pileFish();
+    expect(two.map((s) => (s.userData.fish as LandedFishPose).species)).toEqual(['pike', 'perch']);
+    expect(two[0]!.position.x).toBeCloseTo(1.5, 6);
+    // Kalastaja potkii pois: kalat lähtevät mukaan.
+    view.update(null, false, iceTip, { x: -ICE_PILE.carry - 0.5, y: 0 }, 0);
+    expect(view.onIce).toBe(0);
+    expect(pileFish()).toHaveLength(0);
+    // Avovedellä nostettu kala ei jää mihinkään.
+    view.start({ by: 'hand', at: { x: 3, y: 0 } }, 'perch', 0.3);
+    view.update(null, false, tip, tube, 0);
+    clock += 3000;
+    view.update(null, false, tip, tube, 0);
+    expect(view.onIce).toBe(0);
+    view.dispose();
+    spy.mockRestore();
   });
 
   it('haavissa kala on poikittain kalastajan edessä (#773)', () => {
