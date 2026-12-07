@@ -12,9 +12,9 @@ import {
   type LakeSurroundings,
   type Vec2,
 } from '@lunki/shared';
-import { activeLook, onLookChange, smoothLook, type Look } from '../engine/look';
+import { activeLook, onLookChange, smoothLook } from '../engine/look';
 import { pixelBytes, smoothPixels } from '../engine/smoothPixels';
-import type { RaceEventKind, RaceMapData } from '../game/raceLog';
+import type { RaceEventKind, RaceHole, RaceMapData } from '../game/raceLog';
 import { bottomFor } from '../world/lakeData';
 import { DEPTH_BANDS, MapViewport, depthBand, scaleBarMeters, type Bounds } from './mapViewport';
 import { uiFont } from './lookArt';
@@ -88,7 +88,8 @@ interface BaseImage {
   detail: number;
 }
 
-const baseCache: Partial<Record<Look, BaseImage>> = {};
+/** Pohjakuvat ilmeittäin; talven jäinen järvi omanaan (`retro:ice`, #918). */
+const baseCache: Partial<Record<string, BaseImage>> = {};
 /** Terävän pohjakuvan kuvapisteitä Retron pikseliä kohden. */
 const FINE = 2;
 
@@ -101,12 +102,13 @@ const FINE = 2;
  * ilmeen mukaan (`mapColors`): Modernissa kartta on järvi kuten kisassa
  * ylhäältä, ja rannan puut piirretään latvuksina.
  */
-function buildBase(d: LakeData, s: LakeSurroundings): BaseImage {
+function buildBase(d: LakeData, s: LakeSurroundings, ice = false): BaseImage {
   const look = activeLook();
-  const cached = baseCache[look];
+  const key = `${look}${ice ? ':ice' : ''}`;
+  const cached = baseCache[key];
   if (cached) return cached;
   const fine = smoothLook(look);
-  const c = mapColors();
+  const c = mapColors(ice);
   const detail = fine ? FINE : 1;
   const b = d.map.bounds;
   const extent = {
@@ -264,7 +266,7 @@ function buildBase(d: LakeData, s: LakeSurroundings): BaseImage {
     );
     ctx.stroke();
   }
-  return (baseCache[look] = { canvas, extent, detail });
+  return (baseCache[key] = { canvas, extent, detail });
 }
 
 export interface LakeMapOptions {
@@ -276,8 +278,10 @@ export interface LakeMapOptions {
   /** Merkit (esim. ennätyskalat); napautus merkin kohdalla valitsee sen. */
   pins?: MapPin[];
   onPin?: (index: number) => void;
-  /** Kisan reitit ja tapahtumat (tulossivu); saaliit annetaan merkkeinä. */
-  race?: Pick<RaceMapData, 'tracks' | 'events'>;
+  /** Kisan reitit, tapahtumat ja avannot (tulossivu); saaliit annetaan merkkeinä. */
+  race?: Pick<RaceMapData, 'tracks' | 'events' | 'holes'>;
+  /** Talvikisa (#918): järvi on jäätä, ja syvyys näkyy vaaleina sävyinä. */
+  ice?: boolean;
 }
 
 /** Kisan tapahtumien merkkien värit (myös selitteeseen). */
@@ -286,6 +290,21 @@ export const RACE_EVENT_STYLE: Record<RaceEventKind, { color: string; glyph: str
   capsize: { color: '#ff8a3d', glyph: '○' },
   tangle: { color: '#eef2f3', glyph: '×' },
 };
+
+/**
+ * Avantojen merkit talvikisan kartalla (#918): tumma avanto, omissa reunus
+ * oman reitin värillä, muiden vaalea. Myös selitteeseen.
+ */
+export const RACE_HOLE_STYLE = {
+  fill: '#1d2b3a',
+  mine: '#f6d04d',
+  others: '#eef2f3',
+  glyph: '●',
+} as const;
+
+/** Avannon reunuksen väri: oma reitin väri, muiden vaalea. */
+export const holeRing = (hole: RaceHole): string =>
+  hole.mine ? (hole.color ?? RACE_HOLE_STYLE.mine) : RACE_HOLE_STYLE.others;
 
 export interface MapPin {
   pos: Vec2;
@@ -319,7 +338,7 @@ export class LakeMapView {
   private selectedPin = -1;
 
   constructor(private readonly options: LakeMapOptions = {}) {
-    this.base = buildBase(this.data, LUNKINJARVI_SURROUNDINGS);
+    this.base = buildBase(this.data, LUNKINJARVI_SURROUNDINGS, options.ice);
     this.view = new MapViewport(this.base.extent);
     this.marker = options.marker ?? null;
     this.pins = options.pins ?? [];
@@ -368,7 +387,7 @@ export class LakeMapView {
     this.bindInput();
     // Ilmeen vaihtuessa pohjakuva piirretään uudelleen.
     this.unwatchLook = onLookChange(() => {
-      this.base = buildBase(this.data, LUNKINJARVI_SURROUNDINGS);
+      this.base = buildBase(this.data, LUNKINJARVI_SURROUNDINGS, this.options.ice);
       // Selitteen värit ovat ilmeen syvyysvärit.
       const legend = this.legend();
       this.legendBox.replaceWith(legend);
@@ -409,7 +428,7 @@ export class LakeMapView {
     DEPTH_BANDS.forEach((b, i) => {
       const item = document.createElement('span');
       const swatch = document.createElement('i');
-      swatch.style.background = mapColors().bands[i]!;
+      swatch.style.background = mapColors(this.options.ice).bands[i]!;
       item.append(swatch, hasKey(b.label) ? t(b.label) : b.label);
       box.append(item);
     });
@@ -585,7 +604,7 @@ export class LakeMapView {
     const ctx = this.canvas.getContext('2d');
     if (!ctx || this.view.width <= 1) return;
     const v = this.view;
-    const c = mapColors();
+    const c = mapColors(this.options.ice);
     const dpr = this.canvas.width / v.width;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = c.ground;
@@ -678,9 +697,27 @@ export class LakeMapView {
         }
       }
     }
+    for (const hole of race.holes ?? [])
+      this.holeIcon(ctx, this.view.toScreen(hole.pos), holeRing(hole));
     for (const e of race.events) this.eventIcon(ctx, e.kind, this.view.toScreen(e.pos));
     ctx.lineCap = 'butt';
     ctx.lineJoin = 'miter';
+  }
+
+  /** Avanto (#918): tumma piste, jonka reunus kertoo, kenen avanto on. */
+  private holeIcon(ctx: CanvasRenderingContext2D, s: Vec2, ring: string): void {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b0f14';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = ring;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = RACE_HOLE_STYLE.fill;
+    ctx.fill();
   }
 
   private eventIcon(ctx: CanvasRenderingContext2D, kind: RaceEventKind, s: Vec2): void {

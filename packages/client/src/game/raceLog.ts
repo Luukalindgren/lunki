@@ -47,11 +47,24 @@ export interface RaceEvent {
   time: number;
 }
 
+/** Kairattu avanto talvikisan kartalla (#918). */
+export interface RaceHole {
+  pos: Vec2;
+  /** Oma avanto; muut ovat muiden kairaamia (palvelimen avannoilla ei ole omistajaa). */
+  mine: boolean;
+  /** Reunuksen väri: oma reitin väri; muiden avannoilla ei ole (vaalea). */
+  color?: string;
+}
+
 /** Kisan kulku kartalle: reitit, saaliit ja tapahtumat. */
 export interface RaceMapData {
   tracks: RaceTrack[];
   catches: RaceCatchMark[];
   events: RaceEvent[];
+  /** Kisa oli jäällä (#918): järvi piirretään jäänä. */
+  ice?: boolean;
+  /** Kisan avannot (#918). */
+  holes?: RaceHole[];
 }
 
 export interface RacePlayerSpot {
@@ -69,6 +82,8 @@ export class RaceLog {
   private readonly tracks = new Map<string, RaceTrack>();
   private readonly catches: RaceCatchMark[] = [];
   private readonly events: RaceEvent[] = [];
+  /** Itse kairatut avannot (#918). */
+  private readonly holes: Vec2[] = [];
   private nextSample = 0;
   /** Käynnissä olevat sotkut avaimella: sama sotku kirjataan kerran. */
   private activeTangles = new Set<string>();
@@ -105,6 +120,11 @@ export class RaceLog {
     this.events.push({ kind, pos: { x: pos.x, y: pos.y }, time });
   }
 
+  /** Oma kairaus valmistui (#918). */
+  addHole(pos: Vec2): void {
+    this.holes.push({ x: pos.x, y: pos.y });
+  }
+
   /** Nyt sotkussa olevat siimat; uusi sotku kirjataan tapahtumaksi. */
   tangles(active: readonly { key: string; pos: Vec2 }[], time: number): void {
     const now = new Set<string>();
@@ -125,6 +145,7 @@ export class RaceLog {
       tracks: [...this.tracks.values()],
       catches: [...this.catches],
       events: [...this.events],
+      holes: this.holes.map((pos) => ({ pos, mine: true })),
     };
   }
 }

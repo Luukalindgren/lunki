@@ -103,7 +103,7 @@ import {
   weighCardText,
   type WeighCardInfo,
 } from './weighCard';
-import { LakeMapView, RACE_EVENT_STYLE, describeSpot } from './lakeMap';
+import { LakeMapView, RACE_EVENT_STYLE, RACE_HOLE_STYLE, describeSpot, holeRing } from './lakeMap';
 import type { RaceEventKind, RaceMapData } from '../game/raceLog';
 import { SPECIES_PIN_COLORS, formatDate, recordDetails, recordTitle } from './recordDetails';
 import { drawCraftPreview, type PreviewCraft } from './tubePreview';
@@ -2654,7 +2654,7 @@ export class Screens {
       color: tracks.get(c.id)?.color ?? '#eef2f3',
       label: `${solo ? '' : `${tracks.get(c.id)?.name ?? c.id}: `}${speciesName(c.species)} ${formatWeight(c.weight)} · ${formatTime(c.time)}`,
     }));
-    const map = new LakeMapView({ pins, race, onPin: () => {} });
+    const map = new LakeMapView({ pins, race, ice: race.ice, onPin: () => {} });
     const legend = document.createElement('div');
     legend.className = 'lake-map-legend race-legend';
     for (const track of race.tracks) {
@@ -2666,6 +2666,20 @@ export class Screens {
       legend.append(item);
     }
     legend.append(h('span', t('results.catchLegend')));
+    // Talvi (#918): omat ja muiden avannot.
+    const holes = race.holes ?? [];
+    for (const [mine, key] of [
+      [true, 'results.holesOwn'],
+      [false, 'results.holesOthers'],
+    ] as const) {
+      const hole = holes.find((x) => x.mine === mine);
+      if (!hole) continue;
+      const glyph = h('b', RACE_HOLE_STYLE.glyph);
+      glyph.style.color = holeRing(hole);
+      const item = h('span', ` ${t(key)}`);
+      item.prepend(glyph);
+      legend.append(item);
+    }
     const kinds = new Set(race.events.map((e) => e.kind));
     for (const kind of Object.keys(RACE_EVENT_STYLE) as RaceEventKind[]) {
       if (!kinds.has(kind)) continue;

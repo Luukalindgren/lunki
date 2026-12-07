@@ -708,6 +708,8 @@ export const fi = {
   'results.catchMap': 'Saaliskartta',
   'results.trackCount': '{name} ({n} kpl)',
   'results.catchLegend': '■ saalis',
+  'results.holesOwn': 'omat avannot',
+  'results.holesOthers': 'muiden avannot',
   'results.awards': 'Palkinnot',
   'results.noAwards': 'Ei palkintoja tällä kertaa. Ensi kisaan lisää heittoja ja sattumuksia!',
   'results.stats': 'Tilastot',

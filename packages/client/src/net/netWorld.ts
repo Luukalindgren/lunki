@@ -478,6 +478,11 @@ export class NetWorld {
     return this.session.sessionId;
   }
 
+  /** Oma reitin tunniste kisan kartalla (`racePlayers`: nimi). */
+  get myRaceId(): string | null {
+    return this.session.room.state.players.get(this.session.sessionId)?.name ?? null;
+  }
+
   /** Omat värit palvelimen tilasta, samat jotka muut näkevät. */
   get ownAppearance(): Appearance | null {
     const me = this.session.room.state.players.get(this.session.sessionId);

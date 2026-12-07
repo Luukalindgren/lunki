@@ -706,6 +706,8 @@ export const en: Record<keyof typeof fi, string> = {
   'results.catchMap': 'Catch map',
   'results.trackCount': '{name} ({n} pcs)',
   'results.catchLegend': '■ catch',
+  'results.holesOwn': 'my holes',
+  'results.holesOthers': 'others’ holes',
   'results.awards': 'Awards',
   'results.noAwards': 'No awards this time. More casts and mishaps next time!',
   'results.stats': 'Stats',
