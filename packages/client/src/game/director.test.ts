@@ -166,6 +166,32 @@ describe('ohjaaja (#564)', () => {
     expect(shot.view).toBe('overview');
   });
 
+  it('kuvattavan iso kala nostetaan kalastajan silmin lyhyenkin väsytyksen jälkeen (#914)', () => {
+    const d = new Director();
+    run(d, 0, 20);
+    const list = anglers(...ORDER);
+    list[2]!.hooked = true;
+    d.event('fishOn', ['c'], 21);
+    expect(run(d, 21, 22, list)).toMatchObject({ id: 'c', view: 'top' });
+    // Jäällä kala on avannolla heti: ei odoteta `fightTopFirst`-aikaa.
+    d.bigSurfaced('c', 22);
+    expect(run(d, 23, 23, list)).toMatchObject({ id: 'c', view: 'pov', reason: 'fight' });
+    // Saalis: nosto näkyy yhä silmin, sitten kuva palaa ylös.
+    list[2]!.hooked = false;
+    d.event('catch', ['c'], 24);
+    expect(run(d, 24, 24 + DIRECTOR.closeUp - 2, list)).toMatchObject({ id: 'c', view: 'pov' });
+    expect(run(d, 24 + DIRECTOR.closeUp - 1, 24 + DIRECTOR.closeUp + 1, list).view).toBe('top');
+  });
+
+  it('muun kuin kuvattavan iso kala ei vaihda rajausta (#914)', () => {
+    const d = new Director();
+    run(d, 0, 20);
+    const { id: shown, view } = d.shot;
+    const other = ORDER.find((id) => id !== shown)!;
+    d.bigSurfaced(other, 21);
+    expect(run(d, 21, 22)).toMatchObject({ id: shown, view });
+  });
+
   it('järvellä ei ketään: yleiskuva', () => {
     const d = new Director();
     expect(d.step(50, [], [], LONG).view).toBe('overview');

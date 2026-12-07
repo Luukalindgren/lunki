@@ -41,6 +41,12 @@ export const DIRECTOR = {
   fightGrowMax: 40,
   /** Väsytys näytetään ensin ylhäältä (rengas ja kala), sitten kalastajan silmin. */
   fightTopFirst: 5,
+  /**
+   * Kuvattavan iso kala pinnassa tai avannolla (#914): nosto näytetään
+   * kalastajan silmin lähikuvana näin kauan, vaikka väsytys olisi ollut
+   * lyhyt (jäällä kala on avannolla vain noin sekunnin ennen nostoa).
+   */
+  closeUp: 6,
   /** Yleiskuvan pituus. */
   overview: 10,
   /** Tyhjinä hetkinä yleiskuva enintään näin usein. */
@@ -119,6 +125,8 @@ export class Director {
   private lastStep = 0;
   /** Kuvassa olevan kalastajan tapahtuma (sotku, kaatuminen) pitää rajauksen tähän asti. */
   private eventUntil = -Infinity;
+  /** Ison kalan nosto kalastajan silmin (#914): kalastaja ja lähikuvan loppu. */
+  private close: { id: string; until: number } | null = null;
 
   get shot(): Shot {
     return this.current;
@@ -141,6 +149,16 @@ export class Director {
       }
       if (points >= DIRECTOR.big) this.scores.get(id)!.bigAt = now;
     }
+  }
+
+  /**
+   * Kuvattavan kalastajan iso kala nousi pintaan tai avannolle (#914): nosto
+   * näytetään kalastajan silmin `closeUp`-ajan. Muiden kalastajien kaloihin
+   * kuva ei hyppää tästä, vaan saalis tuo ne kuvaan pisteillään.
+   */
+  bigSurfaced(id: string, now: number): void {
+    if (this.current.id !== id || this.current.reason === 'manual') return;
+    this.close = { id, until: now + DIRECTOR.closeUp };
   }
 
   /** Katsoja valitsi kuvan itse: ohjaaja odottaa `manualHold`-ajan. */
@@ -297,8 +315,15 @@ export class Director {
     // Tapahtuma meni ohi ja kala on yhä kiinni: takaisin väsytykseen.
     if (fromAbove && a?.hooked && now - shot.since >= DIRECTOR.minShot && now >= this.eventUntil)
       reason = 'fight';
+    const close = this.close !== null && this.close.id === shot.id && now < this.close.until;
+    // Lähikuva kestää väsytyksen loppuun ja `closeUp`-ajan sen jälkeen (nosto).
+    if (close && a?.hooked) this.close!.until = now + DIRECTOR.closeUp;
     if (reason === 'tangle' || reason === 'capsize' || reason === 'lightning') {
       // Näkyvät parhaiten ylhäältä, vaikka kala olisi kiinni.
+    } else if (close) {
+      // Ison kalan nosto lähikuvana (#914), myös saaliin jälkeen noston loppuun.
+      if (a?.hooked && (reason === 'rotate' || reason === 'fishOn')) reason = 'fight';
+      view = 'pov';
     } else if (a?.hooked && fight !== undefined) {
       if (reason === 'rotate' || reason === 'fishOn') reason = 'fight';
       view = now - fight >= DIRECTOR.fightTopFirst ? 'pov' : 'top';
