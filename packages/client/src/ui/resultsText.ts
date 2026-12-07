@@ -1,4 +1,10 @@
-import { isBotId, type PlayerResult, type RoomSettings } from '@lunki/shared';
+import {
+  formatTime,
+  isBotId,
+  isUntimed,
+  type PlayerResult,
+  type RoomSettings,
+} from '@lunki/shared';
 import { formatClock, formatDay, formatWeight, t } from '../i18n';
 import { difficultyName, durationName, lengthText, winRuleName } from '../i18n/names';
 import { rankLabel } from '../game/raceScoreboard';
@@ -31,9 +37,20 @@ export function resultRowName(r: Pick<PlayerResult, 'id' | 'name' | 'left'>): {
   return { name, tags };
 }
 
-/** Kisan säännöt yhdellä rivillä: voittoehto, vaikeustaso ja kesto. */
-export function rulesLine(s: Pick<RoomSettings, 'winRule' | 'difficulty' | 'durationMinutes'>) {
-  return `${winRuleName(s.winRule)} · ${difficultyName(s.difficulty)} · ${durationName(s.durationMinutes)}`;
+/**
+ * Kisan säännöt yhdellä rivillä: voittoehto, vaikeustaso ja kesto.
+ * Aikarajattomassa yksinpelissä (bottien kanssa, #869) kestona on
+ * kalastettu aika kuten ilman botteja: "vapaa, kesto 0:42".
+ */
+export function rulesLine(
+  s: Pick<RoomSettings, 'winRule' | 'difficulty' | 'durationMinutes'>,
+  elapsed?: number,
+) {
+  const duration =
+    isUntimed(s) && elapsed !== undefined
+      ? t('results.sessionLength', { time: formatTime(Math.floor(elapsed)) })
+      : durationName(s.durationMinutes);
+  return `${winRuleName(s.winRule)} · ${difficultyName(s.difficulty)} · ${duration}`;
 }
 
 /**
@@ -45,6 +62,7 @@ export function resultsText(
   results: readonly PlayerResult[],
   settings: Pick<RoomSettings, 'winRule' | 'difficulty' | 'durationMinutes'>,
   now: Date,
+  elapsed?: number,
 ): string {
   const when = `${formatDay(now.getDate(), now.getMonth() + 1, now.getFullYear())} ${formatClock(now.getHours(), now.getMinutes())}`;
   const rows = results.map((r) => {
@@ -63,5 +81,5 @@ export function resultsText(
         : '',
     });
   });
-  return [t('results.copyTitle', { when }), rulesLine(settings), '', ...rows].join('\n');
+  return [t('results.copyTitle', { when }), rulesLine(settings, elapsed), '', ...rows].join('\n');
 }

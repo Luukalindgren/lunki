@@ -2304,6 +2304,8 @@ export class Screens {
     card?: WeighCardInfo | null,
     race?: RaceMapData | null,
     summary?: ResultsSummary | null,
+    /** Aikarajattoman yksinpelin kalastettu aika sekunteina (botit, #869). */
+    elapsed?: number,
   ): void {
     // Uudelleenpiirto (esim. isäntä vaihtui) säilyttää valitun näkymän.
     if (this.scrollOf('race-results') === null) {
@@ -2417,11 +2419,11 @@ export class Screens {
     }
     table.style.setProperty('--fish-col', String(fishColumn));
     const listBox = document.createElement('div');
-    listBox.append(table, copyResults(results, settings));
+    listBox.append(table, copyResults(results, settings, elapsed));
     const map = race ? this.raceMap(race) : null;
     panel.append(
       ...this.resultsViews(panel, listBox, map, summary),
-      h('p', rulesLine(settings), 'hint'),
+      h('p', rulesLine(settings, elapsed), 'hint'),
     );
     if (card) panel.append(this.weighCard(card));
     if (chat) chat(panel);
@@ -3604,7 +3606,11 @@ function waveTitle(text: string): HTMLElement {
  * Kopioi tulokset (#507): nappi tulosten alle. Suojaamattomalla http-sivulla
  * (LAN-peli) leikepöytää ei ole, joten teksti tulee valittavaksi kenttään.
  */
-function copyResults(results: readonly PlayerResult[], settings: CompetitionSettings): HTMLElement {
+function copyResults(
+  results: readonly PlayerResult[],
+  settings: CompetitionSettings,
+  elapsed?: number,
+): HTMLElement {
   const box = h('div', '', 'results-copy-row');
   const field = document.createElement('textarea');
   field.className = 'results-copy';
@@ -3621,7 +3627,7 @@ function copyResults(results: readonly PlayerResult[], settings: CompetitionSett
     field.select();
   };
   button.addEventListener('click', () => {
-    const text = resultsText(results, settings, new Date());
+    const text = resultsText(results, settings, new Date(), elapsed);
     if (!navigator.clipboard) return showText(text);
     navigator.clipboard.writeText(text).then(
       () => (button.textContent = t('results.copied')),
