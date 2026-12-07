@@ -98,6 +98,14 @@ const HULL: readonly Pt[] = [
   [14, sheerAt(14)],
 ];
 
+/** Vesirajan alapuolinen osa kuvasta: veden alle jatkuvan muodon rajaus. */
+const BELOW_WATER: readonly Pt[] = [
+  [0, WATERLINE + 1],
+  [128, WATERLINE + 1],
+  [128, 96],
+  [0, 96],
+];
+
 /** Kaula, pää, silmät, posket ja hymy: samat kesällä ja talvella. */
 function face(s: FigureStep[], { cx, shoulder, headY: hy }: FigureLayout): void {
   s.push({ t: 'rect', x: cx - 2.5, y: shoulder - 4, w: 5, h: 5, r: 0, c: shade(SKIN, 0.85) });
@@ -525,16 +533,8 @@ export function figureShapes(
       c: BOAT_WOOD.oar,
       under: true,
     });
-    s.push({
-      t: 'rect',
-      x: 16,
-      y: WATERLINE + 2,
-      w: 94,
-      h: 5,
-      r: 2,
-      c: shade(tube, 0.6),
-      under: true,
-    });
+    // Kylki jatkuu veden alle omassa muodossaan: keula kaartuu, perä on suora (#876).
+    s.push({ t: 'poly', pts: HULL, c: shade(tube, 0.6), under: true, clip: BELOW_WATER });
   } else {
     for (const side of [-1, 1]) {
       // Sääret ja räpylät veden alla.
