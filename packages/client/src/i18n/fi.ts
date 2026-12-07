@@ -781,6 +781,8 @@ export const fi = {
   'award.fishFriend.detail': '{n} heittoa, ei satuttanut yhtäkään kalaa',
   'award.fishFriend.ice.detail': '{n} laskua, ei satuttanut yhtäkään kalaa',
   'stat.drops': 'Pilkin laskut',
+  'stat.holes': 'Kairatut avannot',
+  'stat.longestHole': 'Pisin aika samalla avannolla',
   'stat.iceFalls': 'Jäihin putoamiset',
   'stat.casts': 'Heitot',
   'stat.longestCast': 'Pisin heitto',

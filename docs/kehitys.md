@@ -743,7 +743,10 @@ tehdä omaa pelitilaa.
     palkinnot laskevat yritykset (`tries`). Tulossivu sanoo talven sanoin
     (`ICE_TITLES`, `ICE_DETAILS`: Avantouimari, Ahkerin pilkkijä, Avannon
     vartija) ja jättää pois rivit, joita jäällä ei ole (`NOT_ON_ICE`). Uusi
-    palkinto tai tilastorivi, joka ei päde jäällä, lisätään näihin.
+    palkinto tai tilastorivi, joka ei päde jäällä, lisätään näihin. Talven
+    omat tilastorivit ovat Kairatut avannot ja Pisin aika samalla avannolla
+    (`RaceStats.holes`, `longestHole`, #919): `RaceStatsCounter.drilled` ja
+    `atHole` laskevat ne pelaajalle (`IceController`) ja boteille samoin.
 - **Jäällä ei ole** venettä, ankkuria, täyttökisan pumppausta, lintuja, kalan merkkejä
   eikä siimasotkuja; koodi kysyy tätä `hasIce`-kutsulla tai
   `IceController.active`ista eikä vertaa kautta itse. Vanhan palvelimen

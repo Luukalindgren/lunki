@@ -35,6 +35,35 @@ describe('kisan tilastot (#367)', () => {
     expect(parseRaceStats({}, isSpecies).drops).toBe(0);
   });
 
+  it('kairatut avannot ja pisin aika samalla avannolla (#919)', () => {
+    const c = new RaceStatsCounter();
+    const a = { x: 0, y: 0 };
+    const b = { x: 30, y: 0 };
+    c.drilled();
+    c.atHole(a, 0);
+    c.atHole(a, 40);
+    // Lyhyt siirtely ja paluu samalle avannolle: aika jatkuu.
+    c.atHole(null, 41);
+    c.atHole(null, 50);
+    c.atHole({ x: 0.1, y: 0 }, 50);
+    c.atHole(a, 70);
+    expect(c.stats.longestHole).toBe(60);
+    // Toinen avanto aloittaa alusta, eikä lyhyempi aika muuta pisintä.
+    c.drilled();
+    c.atHole(b, 80);
+    c.atHole(b, 100);
+    c.atHole(a, 110);
+    c.atHole(a, 115);
+    expect(c.stats).toMatchObject({ holes: 2, longestHole: 60 });
+    const sum = addRaceStats(c.stats, { ...c.stats, holes: 1, longestHole: 90 });
+    expect(sum).toMatchObject({ holes: 3, longestHole: 90 });
+    expect(parseRaceStats({ holes: 4, longestHole: 75 }, isSpecies)).toMatchObject({
+      holes: 4,
+      longestHole: 75,
+    });
+    expect(parseRaceStats({}, isSpecies)).toMatchObject({ holes: 0, longestHole: 0 });
+  });
+
   it('karannut kala muistetaan, vaikka koukku on jo tyhjä', () => {
     const c = new RaceStatsCounter();
     c.fishing({ strike: true, hooked: true }, tube, tube, pike);
