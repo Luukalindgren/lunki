@@ -600,6 +600,7 @@ export const fi = {
   'records.line': 'siima {name}',
   'records.leader': 'teräsperuke',
   'records.method': 'Tapa',
+  'records.fromBoat': 'veneestä',
   'records.fly': 'Perho',
   'records.gear': 'Varusteet',
   'records.place': 'Paikka',

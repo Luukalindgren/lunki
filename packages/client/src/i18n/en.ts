@@ -597,6 +597,7 @@ export const en: Record<keyof typeof fi, string> = {
   'records.line': 'line {name}',
   'records.leader': 'steel leader',
   'records.method': 'Method',
+  'records.fromBoat': 'from a boat',
   'records.fly': 'Fly',
   'records.gear': 'Tackle',
   'records.place': 'Spot',
