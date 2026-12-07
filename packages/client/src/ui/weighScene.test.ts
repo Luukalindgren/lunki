@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fishPixels } from './fishArt';
-import { GROUND, figureShapes, shapeBounds } from './weighFigure';
+import { GROUND, WATERLINE, figureShapes, shapeBounds, shapeContains } from './weighFigure';
 import { SCENE_HEIGHT, SCENE_LOOKS, SCENE_WIDTH, sceneFishWidth, sceneLayout } from './weighScene';
 
 describe('punnituskortin kuva muotoina', () => {
@@ -65,6 +65,19 @@ describe('punnituskortin kalastaja (#857)', () => {
     expect(colors('boat')).toContain(look.tube);
     expect(colors('boat')).toContain(look.line);
     expect(colors('boat')).not.toContain(look.fins);
+  });
+
+  it('veneen vedenalainen osa on kyljen muotoinen vesirajan alta (#876)', () => {
+    const shapes = figureShapes(layout, look, 'boat');
+    const hull = shapes.find((s) => s.t === 'poly' && s.c === look.tube);
+    const under = shapes.find((s) => s.t === 'poly' && s.under && s.clip);
+    expect(hull && under && hull.t === 'poly' && under.t === 'poly').toBe(true);
+    if (hull?.t !== 'poly' || under?.t !== 'poly') return;
+    expect(under.pts).toBe(hull.pts);
+    // Keulan kaari ulottuu vesirajan alle, ja rajaus pitää osan veden alla.
+    expect(shapeBounds(under)[3]).toBeGreaterThan(WATERLINE + 2);
+    expect(shapeContains(under, 60, WATERLINE - 2)).toBe(false);
+    expect(shapeContains(under, 60, WATERLINE + 4)).toBe(true);
   });
 
   it('hattu on paidan värinen ja leukanaru kulkee pään ulkopuolella leuan alle', () => {
