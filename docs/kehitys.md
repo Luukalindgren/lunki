@@ -700,7 +700,11 @@ tehdä omaa pelitilaa.
   Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`), ja
   nostossa se asettuu kyljelleen poikittain jäälle kalastajan eteen
   (`LandingView.start(…, ice)`): pilkkivavan kärki on matalalla, joten
-  siimassa roikkuva kala olisi kärjen yläpuolella. Pilkin
+  siimassa roikkuva kala olisi kärjen yläpuolella. Nostetut kalat jäävät
+  makaamaan riviin noston paikalle avannon viereen (`ICE_PILE`, #913), kaikkien
+  kalastajien omat samalla `LandingView`llä, ja rivi tyhjenee, kun kalastaja
+  lähtee avannolta (hän otti kalat mukaansa). Rivin kala on oma
+  `landing`-ryhmänsä, joten Moderni piirtää siitä mallin. Pilkin
   merkki pysyy avannolla myös väsytyksessä: kala riuhtoo jään alla
   näkymättömissä.
 - **Moninpelissä jään säännöt ratkaisee palvelin samalla koodilla**
