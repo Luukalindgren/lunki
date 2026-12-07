@@ -185,6 +185,43 @@ const PANEL_WIDTH = 384;
 const FRAME = 8;
 export const CARD_WIDTH = SCENE_WIDTH * CARD_SCALE + PANEL_WIDTH + FRAME * 3;
 export const CARD_HEIGHT = SCENE_HEIGHT * CARD_SCALE + FRAME * 2;
+/** Pystykortin tietopaneelin korkeus kuvan alla (#868). */
+const TALL_PANEL_HEIGHT = 392;
+
+/**
+ * Kortin muoto (#868): vaaka (kuva vasemmalla, tiedot oikealla) tai pysty
+ * kapealle ruudulle (kuva ylhäällä, tiedot alla koko leveydellä). Tallennettu ja
+ * jaettu kuva on sama kuin näkyvä kortti.
+ */
+export type CardShape = 'wide' | 'tall';
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Kortin mitat ja osien paikat muodon mukaan. */
+export function cardGeometry(shape: CardShape): { width: number; height: number; panel: Rect } {
+  const sceneW = SCENE_WIDTH * CARD_SCALE;
+  const sceneH = SCENE_HEIGHT * CARD_SCALE;
+  if (shape === 'tall')
+    return {
+      width: sceneW + FRAME * 2,
+      height: sceneH + TALL_PANEL_HEIGHT + FRAME * 3,
+      panel: { x: FRAME, y: sceneH + FRAME * 2, w: sceneW, h: TALL_PANEL_HEIGHT },
+    };
+  return {
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
+    panel: { x: FRAME * 2 + sceneW, y: FRAME, w: PANEL_WIDTH, h: CARD_HEIGHT - FRAME * 2 },
+  };
+}
+
+/** Pystypuhelimella kortti piirretään pystyyn (#868). */
+export const preferredCardShape = (width: number, height: number): CardShape =>
+  width < 600 && height > width ? 'tall' : 'wide';
 
 /**
  * Punnituskortti ennätysrivistä (#238). Vanhoista ennätyksistä puuttuvat
@@ -233,10 +270,7 @@ interface CardLook {
   /** Kuva muotoina; Retrossa pikselikuva (`anglerScene`). */
   scene?: SceneLook;
   /** Kehys ja tietopaneeli. */
-  frame: (
-    ctx: CanvasRenderingContext2D,
-    panel: { x: number; y: number; w: number; h: number },
-  ) => void;
+  frame: (ctx: CanvasRenderingContext2D, panel: Rect) => void;
   heading: number;
   species: number;
   weight: number;
@@ -247,7 +281,7 @@ interface CardLook {
 
 const slateFrame: CardLook['frame'] = (ctx, p) => {
   ctx.fillStyle = css(0x39424d);
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.fillStyle = css(0x1c232b);
   ctx.fillRect(p.x, p.y, p.w, p.h);
 };
@@ -266,27 +300,28 @@ const WALL = {
 };
 
 const cabinFrame: CardLook['frame'] = (ctx, p) => {
+  const { width, height } = ctx.canvas;
   ctx.fillStyle = css(WALL.wood);
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  ctx.fillRect(0, 0, width, height);
   // Laudat ja niiden syyt.
-  for (let x = 0; x < CARD_WIDTH; x += 1) {
+  for (let x = 0; x < width; x += 1) {
     const grain = hash(x, 31);
     if (grain < 0.25) {
       ctx.fillStyle = css(grain < 0.1 ? 0x000000 : 0xffffff, grain < 0.1 ? 0.06 : 0.03);
-      ctx.fillRect(x, 0, 1, CARD_HEIGHT);
+      ctx.fillRect(x, 0, 1, height);
     }
   }
-  for (let x = 120; x < CARD_WIDTH; x += 120) {
+  for (let x = 120; x < width; x += 120) {
     ctx.fillStyle = css(0x000000, 0.3);
-    ctx.fillRect(x - 2, 0, 2, CARD_HEIGHT);
+    ctx.fillRect(x - 2, 0, 2, height);
     ctx.fillStyle = css(0xffffff, 0.05);
-    ctx.fillRect(x - 3, 0, 1, CARD_HEIGHT);
+    ctx.fillRect(x - 3, 0, 1, height);
   }
   ctx.strokeStyle = css(WALL.dark);
   ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, CARD_WIDTH - 2, CARD_HEIGHT - 2);
+  ctx.strokeRect(1, 1, width - 2, height - 2);
   ctx.strokeStyle = css(WALL.light);
-  ctx.strokeRect(3, 3, CARD_WIDTH - 6, CARD_HEIGHT - 6);
+  ctx.strokeRect(3, 3, width - 6, height - 6);
   // Kuvan ympärillä tumma rako.
   ctx.fillStyle = css(WALL.dark);
   ctx.fillRect(FRAME - 2, FRAME - 2, SCENE_WIDTH * CARD_SCALE + 4, SCENE_HEIGHT * CARD_SCALE + 4);
@@ -354,28 +389,28 @@ const CARD_LOOKS: Record<Look, CardLook> = {
  * Piirtää kortin kankaalle käytössä olevan ilmeen mukaan. Kortti piirretään
  * uudelleen, kun fontti on latautunut tai ilme vaihtuu.
  */
-export function drawWeighCard(info: WeighCardInfo): HTMLCanvasElement {
+export function drawWeighCard(info: WeighCardInfo, shape: CardShape = 'wide'): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_WIDTH;
-  canvas.height = CARD_HEIGHT;
-  canvas.className = 'weigh-card';
+  const geo = cardGeometry(shape);
+  canvas.width = geo.width;
+  canvas.height = geo.height;
+  canvas.className = `weigh-card weigh-card-${shape}`;
   return lookArt(canvas, (c) => {
-    paintCard(c, info);
+    paintCard(c, info, geo.panel);
     void Promise.all([document.fonts?.load(uiFont(40)), document.fonts?.load(titleFont(40))]).then(
-      () => paintCard(c, info),
+      () => paintCard(c, info, geo.panel),
       () => undefined,
     );
   });
 }
 
-function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo): void {
+function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo, panel: Rect): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const f = info.fish;
   const look = CARD_LOOKS[activeLook()];
-  const px = FRAME * 2 + SCENE_WIDTH * CARD_SCALE;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  look.frame(ctx, { x: px, y: FRAME, w: PANEL_WIDTH, h: CARD_HEIGHT - FRAME * 2 });
+  look.frame(ctx, panel);
 
   if (look.scene) {
     paintScene(
@@ -415,9 +450,9 @@ function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo): void {
     ctx.drawImage(small, FRAME, FRAME, scene.width * CARD_SCALE, scene.height * CARD_SCALE);
   }
 
-  const left = px + 20;
-  const maxWidth = PANEL_WIDTH - 40;
-  let y = FRAME + 14;
+  const left = panel.x + 20;
+  const maxWidth = panel.w - 40;
+  let y = panel.y + 14;
   const line = (text: string, size: number, color: number, gap = 6, font = uiFont) => {
     ctx.font = font(size);
     // Pitkä rivi pienenee, jotta se mahtuu paneeliin.
@@ -449,7 +484,7 @@ function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo): void {
   );
   if (info.spot) line(info.spot, 26, look.info);
   if (info.angler) line(t('card.angler', { name: info.angler }), 26, look.info);
-  y = CARD_HEIGHT - FRAME - 38;
+  y = panel.y + panel.h - 38;
   line(t('card.place', { date: formatCardDate(info.date) }), 24, look.footer);
 }
 

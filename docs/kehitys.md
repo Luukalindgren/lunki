@@ -524,7 +524,10 @@ modernin ilmeen osat `engine/modernHost.ts` ja `src/modern/`.
   pelaajan värejä (rengas tai veneen kylki, räpylät, paita ja hattu, siima);
   uusi kortin osa lisätään samaan luetteloon. Lajin nimi ja paino ovat
   Modernissa teeman otsikkofontilla (`titleFont`). Uusi ilme on uusi rivi
-  `CARD_LOOKS`iin, ja kortti piirtyy uudelleen ilmeen vaihtuessa (`lookArt`). Järvikartan värit kysytään `mapColors()`-kutsulla
+  `CARD_LOOKS`iin, ja kortti piirtyy uudelleen ilmeen vaihtuessa (`lookArt`).
+  Pystypuhelimella kortti on pystymuodossa, kuva ylhäällä ja tiedot alla
+  (`preferredCardShape`, `cardGeometry`, #868), ja sama kuva tallennetaan ja
+  jaetaan; uusi kortin osa sijoitetaan paneelin (`panel`) mukaan. Järvikartan värit kysytään `mapColors()`-kutsulla
   (`ui/mapColors.ts`): Modernissa kartta näyttää järven sellaisena kuin se on
   kisassa ylhäältä kesäpäivänä (#752: tumma sinivihreä vesi, vaalea matala
   ranta, vihreä maa, rannan puut latvuksina `planVegetation`in paikoilla ja

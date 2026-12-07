@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE, type RecordEntry } from '@lunki/shared';
 import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
   SCENE_HEIGHT,
   SCENE_WIDTH,
   anglerScene,
   cardCraft,
+  cardGeometry,
   formatCardDate,
+  preferredCardShape,
   recordCard,
   sceneFishWidth,
   weighCardText,
@@ -107,5 +111,24 @@ describe('punnituskortti ennätysrivistä (#238)', () => {
     expect(card.fish.at).toEqual({ x: 10, y: -4 });
     expect(card.spot).toBe('Syvyys 2,1 m');
     expect(card.date.toISOString()).toBe('2026-10-26T17:40:00.000Z');
+  });
+});
+
+describe('punnituskortin muoto (#868)', () => {
+  it('pystypuhelimella kortti on pystyssä, muuten vaakana', () => {
+    expect(preferredCardShape(390, 844)).toBe('tall');
+    expect(preferredCardShape(844, 390)).toBe('wide');
+    expect(preferredCardShape(1280, 720)).toBe('wide');
+  });
+
+  it('pystykortissa tiedot ovat kuvan alla koko leveydellä', () => {
+    const wide = cardGeometry('wide');
+    const tall = cardGeometry('tall');
+    expect(wide.width).toBe(CARD_WIDTH);
+    expect(wide.height).toBe(CARD_HEIGHT);
+    expect(tall.height).toBeGreaterThan(tall.width);
+    expect(tall.panel.w).toBeGreaterThan(wide.panel.w);
+    expect(tall.panel.y + tall.panel.h).toBeLessThan(tall.height);
+    expect(tall.panel.x + tall.panel.w).toBeLessThan(tall.width);
   });
 });
