@@ -581,6 +581,8 @@ tehdä omaa pelitilaa.
   pelaajan avovesivarusteet säilyvät, ja jäällä käytössä ovat pilkki
   (`Tackle.iceLure`), siima ja peruke. Pilkkejä on kolme (`ICE_LURES`); uusi
   pilkki on rivi taulukkoon, kuva `ui/lureArt.ts`:ään ja nimi sanakirjaan.
+  Varusteissa pilkin kuva on valintanapissa nimen yläpuolella (`choice`-kutsun
+  `art`, `lureImage`, #909).
 - **Avannot** (`ICE`, `drillSpot`, `holeInReach`, `drillBlock`, `stepDrill`,
   `addHole`): avanto kairataan vavan kärjen alle pysähdyksissä, kairaus vie
   aikaa ja kuntoa, ja avannot ovat kaikkien käytössä koko kisan. Kalastus saa
