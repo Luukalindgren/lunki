@@ -113,5 +113,35 @@ const MODERN_MAP: MapColors = {
   roundPins: true,
 };
 
-/** Järvikartan värit käytössä olevan ilmeen mukaan. */
-export const mapColors = (): MapColors => (activeLook() === 'modern' ? MODERN_MAP : RETRO_MAP);
+/**
+ * Talvikisan kartta (#918): järvi, lammet ja ojat ovat jäätä ja hankea.
+ * Syvyys näkyy vaaleina sävyinä matalan valkoisesta syvän siniharmaaseen,
+ * ja kaislikko on kuivaa ruokoa. Maa on ennallaan.
+ */
+const RETRO_ICE: Partial<MapColors> = {
+  bands: ['#eef3f7', '#e1e9f0', '#d3dee8', '#c5d3e0', '#b6c7d8', '#a8bbcf'],
+  contours: null,
+  reeds: ['#c9b98a', '#a89868'],
+};
+const MODERN_ICE: Partial<MapColors> = {
+  bands: ['#eef2f2', '#e2e9eb', '#d5dfe3', '#c8d5db', '#bacbd3', '#adc1cb'],
+  contours: ['#d9e2e6', '#ccd8dd', '#bfcdd4', '#b2c3cb', '#a5b8c2', '#98adb8'],
+  shore: '#f6f8f8',
+  reeds: ['#d2c290', '#ad9c68'],
+};
+
+/** Järvikartan värit käytössä olevan ilmeen mukaan; `ice` = talvikisan jäinen järvi (#918). */
+export const mapColors = (ice = false): MapColors => {
+  const modern = activeLook() === 'modern';
+  const base = modern ? MODERN_MAP : RETRO_MAP;
+  if (!ice) return base;
+  const frozen = modern ? MODERN_ICE : RETRO_ICE;
+  // Ympäristön lammet ja ojat ovat nekin jäässä.
+  const iced = frozen.bands![1]!;
+  return {
+    ...base,
+    ...frozen,
+    areas: { ...base.areas, water: iced },
+    lines: { ...base.lines, stream: iced },
+  };
+};

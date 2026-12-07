@@ -13,6 +13,7 @@ import {
 import type { Sounds } from '../audio/sounds';
 import type { Hud } from '../ui/hud';
 import { IceController, type IceHost } from './iceController';
+import { RaceLog } from './raceLog';
 
 const DT = 1 / 60;
 
@@ -40,6 +41,7 @@ function setup(season: 'summer' | 'winter' = 'winter', onWater = true) {
     } as TubeState,
     facing: 0,
     raceStatsCounter: new RaceStatsCounter(),
+    raceLog: new RaceLog(),
   } satisfies IceHost;
   const ice = new IceController(host);
   /** Askeleita `seconds` ajan nappi pohjassa; ensimmäinen askel on painallus. */
@@ -87,6 +89,8 @@ describe('jää ja avannot (#140)', () => {
     expect(played).toContain('holeDone');
     // Tilastoihin oma avanto (#919).
     expect(host.raceStatsCounter.stats.holes).toBe(1);
+    // Tulossivun kartalle oma avanto (#918).
+    expect(host.raceLog.data().holes).toEqual([{ pos: ice.holes[0], mine: true }]);
   });
 
   it('liikkeessä painettu nappi jarruttaa ensin ja kairaa sitten samalla painalluksella', () => {

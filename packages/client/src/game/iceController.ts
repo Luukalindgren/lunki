@@ -23,6 +23,7 @@ import {
 import type { Sounds } from '../audio/sounds';
 import { decimal, t, type MsgKey } from '../i18n';
 import type { Hud, SituationBar } from '../ui/hud';
+import type { RaceLog } from './raceLog';
 import { controlText, type IceMain } from './controls';
 
 /** Mitä jää ja avannot tarvitsevat pelistä. */
@@ -43,6 +44,8 @@ export interface IceHost {
   readonly sharedHoles: boolean;
   /** Kisan tilastot: kairatut avannot ja aika avannolla (#919). */
   readonly raceStatsCounter: RaceStatsCounter;
+  /** Tulossivun kartta: omat avannot (#918). */
+  readonly raceLog: RaceLog;
 }
 
 /** Askeleen tilanne jäälle. */
@@ -229,6 +232,7 @@ export class IceController {
     this.version++;
     if (own && host.sharedHoles) this.pending.push({ hole, at: this.clock });
     host.raceStatsCounter.drilled();
+    host.raceLog.addHole(hole);
     // Kairauksen painallus ei laske pilkkiä: lasku on oma painalluksensa.
     host.fishing.needRelease = true;
     host.sounds.play('holeDone');

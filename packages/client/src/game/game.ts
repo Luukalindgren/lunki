@@ -40,6 +40,7 @@ import {
   EMOTE_RATE,
   EMOTES,
   distance,
+  ICE,
   LureStage,
   type EmoteId,
   type CompetitionSettings,
@@ -1120,7 +1121,15 @@ export class Game implements WeatherHost, FishingHost, CraftHost, NetHost, HudHo
         ];
     const counts = (m: { id: string; time: number; weight: number }) =>
       kept.some((c) => c.id === m.id && c.time === m.time && c.weight === m.weight);
-    return { ...d, catches: d.catches.filter(counts) };
+    if (!this.ice.active) return { ...d, catches: d.catches.filter(counts) };
+    // Talvi (#918): omat avannot kirjasta, muiden kisan yhteisestä listasta.
+    const ownId = this.netWorld ? this.netWorld.myRaceId : SOLO_ID;
+    const color = (ownId && this.raceLog.colorOf(ownId)) ?? undefined;
+    const own = (d.holes ?? []).map((o) => ({ ...o, ...(color && { color }) }));
+    const others = this.ice.holes
+      .filter((h) => !own.some((o) => distance(o.pos, h) < ICE.holeGap))
+      .map((h) => ({ pos: { x: h.x, y: h.y }, mine: false }));
+    return { ...d, catches: d.catches.filter(counts), ice: true, holes: [...others, ...own] };
   }
 
   /**

@@ -745,6 +745,11 @@ tehdä omaa pelitilaa.
     tilassa, joten palvelin ottaa sen varusteviestistä (`LunkiRoom.iceLures`)
     ja kirjaa tavaksi pilkin (`recordGear`). Aulan varusterivi näyttää kauden
     varusteet (`seasonTackle`), oma pilkki lähetetyistä varusteista.
+  - Saaliskartta (#918, `ui/lakeMap.ts`): talvikisan kartalla järvi on jäätä
+    ja hankea, ja syvyys näkyy vaaleina sävyinä (`mapColors(true)`,
+    `LakeMapOptions.ice`). Kairatut avannot ovat tummia pisteitä: omat oman
+    reitin värisellä reunuksella (`RaceLog.addHole`), muiden vaalealla kisan
+    yhteisestä avantolistasta (`Game.raceMap`, `RaceHole`).
   - Palkinnot ja tilastot: pilkin lasku avantoon ei ole heitto
     (`RaceStats.drops`, `RaceStatsCounter.ice`), ja heittoihin perustuvat
     palkinnot laskevat yritykset (`tries`). Tulossivu sanoo talven sanoin

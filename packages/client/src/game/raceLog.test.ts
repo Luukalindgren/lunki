@@ -64,4 +64,12 @@ describe('kisan kulku kartalle', () => {
     expect(d.catches[0]!.pos).toEqual({ x: 3, y: 4 });
     expect(d.events[0]).toEqual({ kind: 'lightning', pos: { x: 3, y: 4 }, time: 70 });
   });
+
+  it('omat avannot kirjataan kartalle kopioina (#918)', () => {
+    const log = new RaceLog();
+    const hole = { x: 5, y: 6 };
+    log.addHole(hole);
+    hole.x = 99;
+    expect(log.data().holes).toEqual([{ pos: { x: 5, y: 6 }, mine: true }]);
+  });
 });
