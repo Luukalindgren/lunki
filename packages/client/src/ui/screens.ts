@@ -2897,6 +2897,8 @@ export class Screens {
     options: [string, string, boolean?][],
     selected: string,
     onChange: (v: string) => void,
+    /** Vaihtoehdon kuva nimen yläpuolelle (pilkit Varusteissa, #909). */
+    art?: (value: string) => HTMLElement,
   ): HTMLElement {
     const row = document.createElement('div');
     row.className = 'choice';
@@ -2906,6 +2908,10 @@ export class Screens {
     for (const [value, text, disabled] of options) {
       const b = document.createElement('button');
       b.textContent = text;
+      if (art) {
+        b.classList.add('choice-art');
+        b.prepend(art(value));
+      }
       b.dataset.value = value;
       b.disabled = disabled === true;
       b.classList.toggle('selected', value === selected);
@@ -3176,7 +3182,7 @@ export class Screens {
           tk.bait,
           (v) => set({ bait: v as Tackle['bait'] }),
         ),
-        hint(() => poleBaitHint(tk.bait)),
+        hint(() => `${poleBaitHint(tk.bait)}.`),
         this.floatDepthChoice(tk, set),
         h('p', t('tackle.floatDepthHint'), 'hint'),
         this.lineChoice(tk, set),
@@ -3221,8 +3227,10 @@ export class Screens {
         ICE_LURE_IDS.map((id) => [id, iceLureName(id)]),
         tk.iceLure,
         (v) => set({ iceLure: v as Tackle['iceLure'] }),
+        // Pilkin kuva nimen yläpuolella (#909): sama kuin pikavalikossa ja ilmoituksissa.
+        (id) => lureImage(id as LureArtId, LURE_HINT_SCALE),
       ),
-      hint(() => iceLureHint(tk.iceLure)),
+      hint(() => `${iceLureHint(tk.iceLure)}.`),
       h('p', controlText('tackle.iceHint'), 'hint'),
     );
     // Vieheet ja perhot ovat pakissa, joten ne säilyvät ennallaan.

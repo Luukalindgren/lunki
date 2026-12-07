@@ -628,6 +628,15 @@ textarea,
   margin: 14px 0;
 }
 
+/* Kuvallinen vaihtoehto (pilkit Varusteissa, #909): kuva nimen yläpuolella. */
+.screen button.choice-art {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 8px;
+}
+
 .choice-label {
   display: block;
   margin-bottom: 6px;
