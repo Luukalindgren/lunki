@@ -116,8 +116,13 @@ export function recordDetails(r: RecordEntry, spot?: string | null): [string, st
           : t('records.wind', { wind: shortDecimal(r.wind) });
     rows.push([t('settings.weather'), `${known<Sky>(SKY_NAMES, r.sky, skyName)}${wind}`]);
   }
-  // Virveli vai perho (#233): vanhat saaliit ovat virvelillä.
-  if (r.method) rows.push([t('records.method'), known<Method>(METHODS, r.method, methodName)]);
+  // Virveli vai perho (#233): vanhat saaliit ovat virvelillä. Veneestä saatu
+  // kerrotaan samalla rivillä (#875): "Virveli · veneestä"; puuttuva on rengas.
+  const fromBoat = r.craft === 'boat';
+  if (r.method || fromBoat) {
+    const method = known<Method>(METHODS, r.method ?? 'spin', methodName);
+    rows.push([t('records.method'), fromBoat ? `${method} · ${t('records.fromBoat')}` : method]);
+  }
   if (r.fly) rows.push([t('records.fly'), known<FlyId>(FLIES, r.fly, flyName)]);
   // Onki (#847): syötti ja kohon syvyys kuten virvelin viehe.
   if (r.bait) rows.push([t('tackle.bait'), known<BaitId>(BAITS, r.bait, poleBaitName)]);

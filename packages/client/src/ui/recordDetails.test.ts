@@ -102,6 +102,15 @@ describe('ennätyskalan tiedot', () => {
     expect(rows.find(([k]) => k === 'Kisa')?.[1]).toContain('Talvi');
   });
 
+  it('veneestä saatu kerrotaan Tapa-rivillä (#875)', () => {
+    const method = (r: RecordEntry) => recordDetails(r).find(([k]) => k === 'Tapa')?.[1];
+    expect(method({ ...old, method: 'spin', craft: 'boat' })).toBe('Virveli · veneestä');
+    expect(method({ ...old, method: 'pole', craft: 'boat' })).toBe('Onki · veneestä');
+    // Vanha ennätys ilman tapaa on virvelillä; renkaasta ei kerrota erikseen.
+    expect(method({ ...old, craft: 'boat' })).toBe('Virveli · veneestä');
+    expect(method({ ...old, method: 'spin' })).toBe('Virveli');
+  });
+
   it('tyynellä tuulta ei kerrota nollana (#835)', () => {
     const weather = (sky: RecordEntry['sky'], wind: number) =>
       recordDetails({ ...old, sky, wind }).find(([k]) => k === 'Sää')?.[1];
