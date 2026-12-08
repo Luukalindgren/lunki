@@ -201,8 +201,8 @@ function buildBase(d: LakeData, s: LakeSurroundings, ice = false): BaseImage {
   lake.getContext('2d')!.putImageData(img, 0, 0);
   ctx.drawImage(lake, x0, y0, lw, lh);
 
-  // Saaret ovat metsää.
-  ctx.fillStyle = c.areas.forest;
+  // Saaret ovat metsää (talvella lumista saaren maata).
+  ctx.fillStyle = c.island ?? c.areas.forest;
   for (const island of d.map.islands) {
     ringPath([island]);
     ctx.fill();

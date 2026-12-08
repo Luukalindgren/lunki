@@ -1,5 +1,6 @@
 import type { AreaKind, LineKind } from '@lunki/shared';
 import { activeLook } from '../engine/look';
+import { SEASON_COLORS } from '../world/seasonColors';
 import { AREA_COLORS, DEFAULT_GROUND, LINE_COLORS } from '../world/surroundingsMesh';
 
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
@@ -44,6 +45,8 @@ export interface MapColors {
   edge: string;
   /** Merkit pyöreinä (muuten neliöinä). */
   roundPins: boolean;
+  /** Saarten maa; puuttuessa metsän väri. */
+  island?: string;
 }
 
 /** Retron ja Terävän kartta: pelin palettisävyt. */
@@ -114,34 +117,56 @@ const MODERN_MAP: MapColors = {
 };
 
 /**
- * Talvikisan kartta (#918): järvi, lammet ja ojat ovat jäätä ja hankea.
- * Syvyys näkyy vaaleina sävyinä matalan valkoisesta syvän siniharmaaseen,
- * ja kaislikko on kuivaa ruokoa. Maa on ennallaan.
+ * Talvikisan kartta (#918): järvi, lammet ja ojat ovat jäätä ja hankea, ja
+ * maa, metsä, saaret ja tiet ovat lumen peitossa kuten kisassa ylhäältä.
+ * Retron ja Terävän maan sävyt tulevat pelin talven maisemasta
+ * (`SEASON_COLORS.winter`); Modernin sävyt on poimittu sen talven maisemasta
+ * (`SCENERY_COLORS.winter`, jota pääkoodi ei lataa). Syvyys näkyy vaaleina
+ * sävyinä matalan valkoisesta syvän siniharmaaseen, ja harmaa rantaviiva
+ * erottaa jään hangesta.
  */
+const WINTER = SEASON_COLORS.winter;
 const RETRO_ICE: Partial<MapColors> = {
+  ground: css(WINTER.ground),
+  areas: {
+    ...cssAll(AREA_COLORS),
+    ...cssAll(WINTER.areas as Record<AreaKind, number>),
+  },
+  lines: { road: '#b9c2c8', track: '#c4ccd1', path: '#cbd2d7', pier: '#8a7a6a', stream: '#e1e9f0' },
+  island: css(WINTER.island),
   bands: ['#eef3f7', '#e1e9f0', '#d3dee8', '#c5d3e0', '#b6c7d8', '#a8bbcf'],
   contours: null,
+  shore: '#9aa9b4',
   reeds: ['#c9b98a', '#a89868'],
 };
 const MODERN_ICE: Partial<MapColors> = {
+  ground: '#d5dfe2',
+  areas: {
+    ...MODERN_MAP.areas,
+    forest: '#c4d2d0',
+    field: '#eaf0f4',
+    residential: '#dde5ea',
+    wetland: '#dfe6e6',
+    reeds: '#e2dcc0',
+    scrub: '#cfd9d6',
+    beach: '#e9eef2',
+    bare: '#d6dde2',
+    water: '#e2e9eb',
+  },
+  lines: { road: '#cfd3d6', track: '#d9dfe2', path: '#dfe5e8', pier: '#8a6a44', stream: '#e2e9eb' },
+  island: '#c4d2d0',
+  // Lumiset latvukset ylhäältä: tumma havu lumen läpi, koivu harmaanruskea.
+  trees: { spruce: '#4f7866', pine: '#7f9d8e', birch: '#9a8f96' },
   bands: ['#eef2f2', '#e2e9eb', '#d5dfe3', '#c8d5db', '#bacbd3', '#adc1cb'],
   contours: ['#d9e2e6', '#ccd8dd', '#bfcdd4', '#b2c3cb', '#a5b8c2', '#98adb8'],
-  shore: '#f6f8f8',
+  shore: '#a9b8c0',
   reeds: ['#d2c290', '#ad9c68'],
 };
 
-/** Järvikartan värit käytössä olevan ilmeen mukaan; `ice` = talvikisan jäinen järvi (#918). */
+/** Järvikartan värit käytössä olevan ilmeen mukaan; `ice` = talvikisan luminen kartta (#918). */
 export const mapColors = (ice = false): MapColors => {
   const modern = activeLook() === 'modern';
   const base = modern ? MODERN_MAP : RETRO_MAP;
   if (!ice) return base;
-  const frozen = modern ? MODERN_ICE : RETRO_ICE;
-  // Ympäristön lammet ja ojat ovat nekin jäässä.
-  const iced = frozen.bands![1]!;
-  return {
-    ...base,
-    ...frozen,
-    areas: { ...base.areas, water: iced },
-    lines: { ...base.lines, stream: iced },
-  };
+  return { ...base, ...(modern ? MODERN_ICE : RETRO_ICE) };
 };
