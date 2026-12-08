@@ -2713,11 +2713,11 @@ export class Screens {
       this.nav.back = back;
       opener.focus({ preventScroll: true });
     };
-    const buttons = this.buttons([[t('common.back'), close]]);
-    const backButton = buttons.querySelector('button')!;
-    // Jaa on kortin ensisijainen toiminto; Takaisin tavallisena.
-    backButton.classList.remove('primary');
-    box.append(this.weighCard(info, t('card.recordLabel')), buttons);
+    // Takaisin on samalla rivillä kuin Jaa ja Tallenna kuva, jotta pystymuotoinen
+    // kortti mahtuu nappeineen puhelimen ruutuun (#934).
+    const card = this.weighCard(info, t('card.recordLabel'), [[t('common.back'), close]]);
+    const backButton = card.querySelector<HTMLButtonElement>('.buttons button:last-child')!;
+    box.append(card);
     overlay.append(box);
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) close();
@@ -2728,7 +2728,12 @@ export class Screens {
   }
 
   /** Punnituskortti: tallennus kuvana ja jakaminen. */
-  private weighCard(info: WeighCardInfo, label = t('card.label')): HTMLElement {
+  private weighCard(
+    info: WeighCardInfo,
+    label = t('card.label'),
+    /** Kortin nappirivin perään tulevat napit (ikkunan Takaisin). */
+    more: (readonly [string, (e: Event) => void])[] = [],
+  ): HTMLElement {
     const box = document.createElement('div');
     box.className = 'weigh-card-box';
     // Pystypuhelimella kortti on pystyssä, ja sama kuva tallennetaan ja jaetaan (#868).
@@ -2774,6 +2779,7 @@ export class Screens {
       this.buttons([
         [t('card.share'), () => void share()],
         [t('card.save'), () => void save()],
+        ...more,
       ]),
       status,
     );

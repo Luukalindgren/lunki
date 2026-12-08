@@ -3408,6 +3408,16 @@ textarea,
   max-width: 696px;
 }
 
+/* Ikkunan kortti mahtuu nappeineen ruudun korkeuteen: pystypuhelimella
+   pystykortti on muuten ruutua korkeampi, ja Takaisin jäi alareunan alle (#934). */
+.screen-modal .weigh-card {
+  width: auto;
+  max-width: 100%;
+  max-height: calc(100vh - 18rem);
+  max-height: calc(100dvh - 18rem);
+  margin-inline: auto;
+}
+
 /* Kortin painikkeet eivät jää paneelin alareunaan kuten näkymän omat. */
 .screen-modal .modal-panel > .buttons:last-child {
   position: static;
