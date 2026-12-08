@@ -367,7 +367,7 @@ export const fi = {
   'tackle.hintIce': 'Ohut siima katkeaa helpommin. Hauki voi purra siiman poikki ilman peruketta.',
   'tackle.beginner': 'Aloittelijan varusteet',
   'tackle.lureInRace':
-    'Kisassa vieheet ovat pakissa: {lure} vaihtaa seuraavaan, ja {lure} pohjassa avaa pikavalikon. {method} vaihtaa virvelin ja perhon välillä.',
+    'Kisassa vieheet ovat pakissa: {lure} vaihtaa seuraavaan, ja {lure} pohjassa avaa pikavalikon. {method} avaa kalastustavan pikavalikon: virveli, perho tai onki.',
   'tackle.iceLure': 'Talven pilkki',
   'tackle.iceHint':
     'Talvella kalastetaan pilkkivavalla avannosta, ja siima ja peruke ovat samat kuin virvelissä. Kisassa {lure} vaihtaa pilkkiä.',
