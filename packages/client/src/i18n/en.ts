@@ -363,7 +363,7 @@ export const en: Record<keyof typeof fi, string> = {
     'Thin line snaps more easily. A pike can bite through the line without a leader.',
   'tackle.beginner': 'Beginner tackle',
   'tackle.lureInRace':
-    'In the competition your lures are in the box: {lure} switches to the next, and holding {lure} opens the quick menu. {method} switches between spinning and fly.',
+    'In the competition your lures are in the box: {lure} switches to the next, and holding {lure} opens the quick menu. {method} opens the fishing method quick menu: spinning, fly or pole.',
   'tackle.iceLure': 'Winter jig',
   'tackle.iceHint':
     'In winter you fish through a hole with an ice rod, on the same line and leader as the spinning rod. In the competition {lure} changes the jig.',
