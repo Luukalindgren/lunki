@@ -232,8 +232,12 @@ test('ennätyslistan saaliskortti avautuu ja sulkeutuu (#238)', async ({
   const modal = page.locator('.screen-modal');
   await expect(modal.locator('canvas.weigh-card')).toBeVisible();
   await expect(modal.getByRole('button', { name: 'Tallenna kuva' })).toBeVisible();
-  if (isMobile) await modal.getByRole('button', { name: 'Takaisin' }).click();
-  else {
+  if (isMobile) {
+    // Pystykortti nappeineen mahtuu ruutuun vierittämättä (#934).
+    const back = modal.getByRole('button', { name: 'Takaisin' });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await back.click();
+  } else {
     await page.keyboard.press('Escape');
     // Kohdistus palaa listaan samaan kohtaan.
     await expect(open).toBeFocused();
