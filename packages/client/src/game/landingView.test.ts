@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { fishLengthCm, type Fish } from '@lunki/shared';
-import { ICE_PILE, LandingView, landedLength, type LandedFishPose } from './landingView';
+import { ICE_PILE, LandingView, landedLength, pileSpot, type LandedFishPose } from './landingView';
 
 const tip = new THREE.Vector3(0, 2, 0);
 const tube = { x: 0, y: 0 };
@@ -100,16 +100,21 @@ describe('nostonäkymä', () => {
     expect(view.onIce).toBe(1);
     const [first] = pileFish();
     expect((first!.userData.fish as LandedFishPose).species).toBe('perch');
-    expect(first!.position.x).toBeCloseTo(1.5, 6);
-    // Toinen kala laskeutuu noston paikalle ja edellinen väistää kauemmas.
+    // Rivi on kalastajan vasemmalla puolella, ei avannon takana siiman päällä (#937).
+    const spot = pileSpot(tube, 0);
+    expect(spot.y - tube.y).toBeCloseTo(ICE_PILE.side, 6);
+    expect(first!.position.x).toBeCloseTo(spot.x, 6);
+    expect(first!.position.z).toBeCloseTo(-spot.y, 6);
+    // Toinen kala laskeutuu noston paikalle ja edellinen väistää taaksepäin.
     view.start({ by: 'hand', at: { x: 0.9, y: 0 } }, 'pike', 0.8, true);
     view.update(null, false, iceTip, tube, 0);
-    expect(pileFish()[0]!.position.x).toBeCloseTo(1.5 + ICE_PILE.step, 6);
+    expect(pileFish()[0]!.position.x).toBeCloseTo(spot.x - ICE_PILE.step, 6);
     clock += 3000;
     view.update(null, false, iceTip, tube, 0);
     const two = pileFish();
     expect(two.map((s) => (s.userData.fish as LandedFishPose).species)).toEqual(['pike', 'perch']);
-    expect(two[0]!.position.x).toBeCloseTo(1.5, 6);
+    expect(two[0]!.position.x).toBeCloseTo(spot.x, 6);
+    expect(two[1]!.position.x).toBeCloseTo(spot.x - ICE_PILE.step, 6);
     // Kalastaja potkii pois: kalat lähtevät mukaan.
     view.update(null, false, iceTip, { x: -ICE_PILE.carry - 0.5, y: 0 }, 0);
     expect(view.onIce).toBe(0);

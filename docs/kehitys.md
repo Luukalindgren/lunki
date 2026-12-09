@@ -703,10 +703,12 @@ tehdä omaa pelitilaa.
   (`HudPresenter.holeFish`): helpolla näkyvät avannon lähellä olevat kalat,
   normaalilla vain pilkistä kiinnostuneet ja realistisella pohja ja pilkki.
   Kala nousee avannosta pää edellä (`LandingView.update(…, hole)`), ja
-  nostossa se asettuu kyljelleen poikittain jäälle kalastajan eteen
+  nostossa se asettuu kyljelleen poikittain jäälle avannon viereen
   (`LandingView.start(…, ice)`): pilkkivavan kärki on matalalla, joten
   siimassa roikkuva kala olisi kärjen yläpuolella. Nostetut kalat jäävät
-  makaamaan riviin noston paikalle avannon viereen (`ICE_PILE`, #913), kaikkien
+  makaamaan riviin kalastajan vasemmalle puolelle (`ICE_PILE`, `pileSpot`,
+  #913, #937), uusin edessä ja vanhemmat kelkan suuntaisesti taaksepäin, jotta
+  avanto ja pilkin siima jäävät vapaiksi ja takaa kalat näkyvät; kaikkien
   kalastajien omat samalla `LandingView`llä, ja rivi tyhjenee, kun kalastaja
   lähtee avannolta (hän otti kalat mukaansa). Rivin kala on oma
   `landing`-ryhmänsä, joten Moderni piirtää siitä mallin. Pilkin
