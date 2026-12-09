@@ -48,13 +48,35 @@ const ON_ICE = 0.05;
 /** Avannosta jäälle nostetun kalan kaaren korkeus (m). */
 const ICE_ARC = 0.5;
 /**
- * Jäälle nostetut kalat (#913) jäävät avannon viereen riviin: uusin noston
- * paikalle ja vanhemmat `step` metrin välein kauemmas, vuorotellen hieman
- * vinossa (`tilt`, rad). Rivissä on enintään `max` kalaa. Kun kalastaja
- * lähtee yli `carry` metrin päähän rivistä, hän ottaa kalat mukaansa, ja
- * kauempana kuin `join` noston paikasta alkaa uusi rivi.
+ * Jäälle nostetut kalat (#913) jäävät avannon viereen riviin. Rivi on
+ * kalastajan vasemmalla puolella (#937): uusin kala `ahead` metriä eteen ja
+ * `side` metriä vasemmalle, ja vanhemmat `step` metrin välein kelkan
+ * suuntaisesti taaksepäin, vuorotellen hieman vinossa (`tilt`, rad). Näin
+ * avanto ja pilkin siima jäävät vapaiksi, ja takaa kalat näkyvät kalastajan
+ * vieressä. Rivissä on enintään `max` kalaa. Kun kalastaja lähtee yli `carry`
+ * metrin päähän rivistä, hän ottaa kalat mukaansa, ja kauempana kuin `join`
+ * noston paikasta alkaa uusi rivi.
  */
-export const ICE_PILE = { step: 0.22, tilt: 0.18, max: 8, carry: 3, join: 1 } as const;
+export const ICE_PILE = {
+  ahead: 1.1,
+  side: 0.9,
+  step: 0.22,
+  tilt: 0.18,
+  max: 8,
+  carry: 3,
+  join: 1,
+} as const;
+/** Rivin alun etäisyys kalastajasta (m). */
+const PILE_REACH = Math.hypot(ICE_PILE.ahead, ICE_PILE.side);
+
+/** Jäälle nostetun kalan paikka kalastajan vasemmalla puolella (#937). */
+export function pileSpot(tube: Vec2, heading: number): Vec2 {
+  const left = heading + Math.PI / 2;
+  return {
+    x: tube.x + Math.cos(heading) * ICE_PILE.ahead + Math.cos(left) * ICE_PILE.side,
+    y: tube.y + Math.sin(heading) * ICE_PILE.ahead + Math.sin(left) * ICE_PILE.side,
+  };
+}
 /** Siimassa roikkuvan kalan pyrstö jää vähintään tämän verran veden yläpuolelle (m). */
 const TAIL_CLEAR = 0.08;
 /** Ylhäältä pinnan kuvat piirretään tähän korkeuteen veden päälle (m), kuten viehe. */
@@ -179,11 +201,7 @@ export class LandingView {
         this.lift = null;
         // Jäälle nostettu kala jää makaamaan noston paikalle (#913).
         if (l.ice) {
-          const rest = {
-            x: tube.x + Math.cos(heading) * HOLD.ahead,
-            y: tube.y + Math.sin(heading) * HOLD.ahead,
-          };
-          this.addToPile(l.species, l.weight, rest, heading);
+          this.addToPile(l.species, l.weight, pileSpot(tube, heading), heading);
           this.showPile(tube);
         }
         return;
@@ -201,8 +219,9 @@ export class LandingView {
         // Avannosta (#140) kala nostetaan jäälle: pilkkivavan kärki on matalalla,
         // joten kärjen yläpuolelle roikkumaan jäänyt kala seisoi pystyssä jäällä.
         // Kala nousee avannosta pää edellä ja asettuu kyljelleen poikittain
-        // kalastajan eteen kuten haavissa; siima kulkee kärjestä kalan suuhun.
-        const rest = front(HOLD.ahead, ON_ICE);
+        // kuten haavissa avannon viereen vasemmalle, rivin alkuun (#937);
+        // siima kulkee kärjestä kalan suuhun.
+        const rest = toWorld(pileSpot(tube, heading), ON_ICE);
         pos = arc(toWorld(l.from, ON_ICE), rest, ease(k), ICE_ARC);
         const lying = heading + NET_TURN;
         hang = this.pov ? 1 - ease(k) : 0;
@@ -322,7 +341,7 @@ export class LandingView {
    */
   private showPile(tube: Vec2): void {
     const at = this.pileAt;
-    if (at && distance(at.pos, tube) > HOLD.ahead + ICE_PILE.carry) {
+    if (at && distance(at.pos, tube) > PILE_REACH + ICE_PILE.carry) {
       this.pile = [];
       this.pileAt = null;
     }
@@ -334,7 +353,8 @@ export class LandingView {
         sprite.userData.fish = null;
         return;
       }
-      const d = (i + shift) * ICE_PILE.step;
+      // Vanhemmat kalat kelkan suuntaisesti taaksepäin (#937).
+      const d = -(i + shift) * ICE_PILE.step;
       const pos = toWorld(
         { x: at.pos.x + Math.cos(at.heading) * d, y: at.pos.y + Math.sin(at.heading) * d },
         ON_ICE,
