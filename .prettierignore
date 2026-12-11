@@ -1,5 +1,6 @@
 dist
 dist-lan
+packages/server/slopfest
 coverage
 pnpm-lock.yaml
 packages/map-pipeline/data

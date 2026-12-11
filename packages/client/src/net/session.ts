@@ -87,11 +87,14 @@ import {
   type WinRule,
 } from '@lunki/shared';
 import { t, type MsgKey } from '../i18n';
+import { doorOpen, doorUrl, useDoor } from './door';
 
 /**
  * Palvelimen osoite: ?palvelin=wss://… ohittaa. LAN-tilassa (pnpm lan) sivun
  * jakava palvelin on itse pelipalvelin, joten yhteys samaan osoitteeseen.
  * Muuten koontiaikainen VITE_LUNKI_SERVER tai sama kone portissa 2567 (kehitys).
+ * VITE_LUNKI_SERVER voi olla pelkkä polku (Slopfest: /lunki), jolloin palvelin
+ * on sivun omassa osoitteessa. Polullinen osoite käyttää huoneen ovea (door.ts).
  */
 export function serverUrl(): string {
   const param = new URLSearchParams(location.search).get('palvelin');
@@ -99,7 +102,7 @@ export function serverUrl(): string {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   if (import.meta.env.MODE === 'lan') return `${proto}://${location.host}`;
   const env = import.meta.env.VITE_LUNKI_SERVER as string | undefined;
-  if (env) return env;
+  if (env) return env.startsWith('/') ? `${proto}://${location.host}${env}` : env;
   return `${proto}://${location.hostname || 'localhost'}:2567`;
 }
 
@@ -124,10 +127,24 @@ export function customServer(): string | null {
 const importSdk = () => import('@colyseus/sdk');
 let sdk: ReturnType<typeof importSdk> | null = null;
 const loadSdk = () => (sdk ??= importSdk());
-const client = async () => new (await loadSdk()).Client(serverUrl());
+const client = async () => {
+  const c = new (await loadSdk()).Client(serverUrl());
+  const door = doorUrl(serverUrl());
+  if (door) useDoor(c, door);
+  return c;
+};
 
-/** Palvelimen HTTP-osoite (terveystarkistus, ennätykset, palaute). */
-export const serverHttpUrl = () => serverUrl().replace(/^ws/, 'http').replace(/\/$/, '');
+/**
+ * Palvelimen HTTP-osoite (terveystarkistus, ennätykset, palaute). Slopfestissa
+ * pelin palvelimelle pääsee vain WebSocketilla eikä sillä ole pysyvää levyä,
+ * joten ennätykset ja palaute menevät koontiaikaiseen VITE_LUNKI_HTTP:hen
+ * (pelikoneen palvelin), ellei ?palvelin= ohjaa muualle.
+ */
+export function serverHttpUrl(): string {
+  const http = import.meta.env.VITE_LUNKI_HTTP as string | undefined;
+  if (http && !new URLSearchParams(location.search).has('palvelin')) return http.replace(/\/$/, '');
+  return serverUrl().replace(/^ws/, 'http').replace(/\/$/, '');
+}
 
 /** Pelipalvelin ei vastannut terveystarkistukseen (kone kiinni). */
 export class ServerDownError extends Error {
@@ -140,6 +157,9 @@ export class ServerDownError extends Error {
 export async function checkServer(timeoutMs = 3000): Promise<boolean> {
   // Moninpelivalikko on auki: asiakas valmiiksi ladattavaksi liittymistä varten.
   loadSdk().catch(() => (sdk = null));
+  // Huoneen ovi vastaa itse: HTTP-osoite voi olla eri palvelin (Slopfest).
+  const door = doorUrl(serverUrl());
+  if (door) return doorOpen(door, timeoutMs);
   const http = serverHttpUrl();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);

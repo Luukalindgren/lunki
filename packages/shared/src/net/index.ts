@@ -8,3 +8,4 @@ export * from './chat';
 export * from './appearance';
 export * from './text';
 export * from './emote';
+export * from './door';
