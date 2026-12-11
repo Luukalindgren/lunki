@@ -19,3 +19,20 @@ await build({
   external,
   logLevel: 'warning',
 });
+
+// Slopfestin palvelin (src/slopfest.ts, docs/julkaisu.md): yksi tiedosto kaikkine
+// riippuvuuksineen, koska Slopfest ajaa kansion sellaisenaan ilman asennusta.
+await build({
+  entryPoints: ['src/slopfest.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  outfile: 'slopfest/server.mjs',
+  // ws kokeilee näitä valinnaisia natiivimoduuleja ja pärjää ilman.
+  external: ['bufferutil', 'utf-8-validate'],
+  banner: {
+    js: "import { createRequire as __lunkiRequire } from 'node:module'; const require = __lunkiRequire(import.meta.url);",
+  },
+  logLevel: 'warning',
+});

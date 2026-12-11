@@ -157,9 +157,39 @@ ja julkaisu on lisäys: lunkinjarvi.com ja pelipalvelin toimivat kuten ennenkin.
   build-komennon, julkaistavan kansion (`packages/client/dist`) ja pelin
   tiedot kirjaston sivulle. Tiedot täyttävät sivun vain kerran; sen jälkeen
   ne vaihdetaan Slopfestin sivulla.
-- Työnkulku ei näe repositorion muuttujia, joten palvelimen osoite
-  (`wss://peli.lunkinjarvi.com`) on build-komennossa. Jos `LUNKI_SERVER_URL`
-  vaihtuu, vaihda se myös `slopfest.json`iin.
+- Työnkulku ei näe repositorion muuttujia, joten osoitteet ovat
+  build-komennossa. Jos pelikoneen osoite (`LUNKI_SERVER_URL`) vaihtuu, vaihda
+  `VITE_LUNKI_HTTP` myös `slopfest.json`iin.
+
+### Moninpelin palvelin Slopfestissa
+
+Slopfest ajaa pelin omaa palvelinta sivun vieressä (`server` `slopfest.json`issa),
+joten Slopfestin moninpeli ei tarvitse pelikonetta.
+
+- Build kokoaa palvelimen yhdeksi tiedostoksi `packages/server/slopfest/server.mjs`
+  (`pnpm --filter @lunki/server bundle`, lähde `src/slopfest.ts`), ja Slopfest
+  käynnistää sen komennolla `node server.mjs` portissa `$PORT`. Kansiossa ei
+  ole `node_modules`ia, joten kaikki riippuvuudet ovat tiedostossa.
+- Slopfest välittää palvelimelle vain WebSocket-yhteydet polusta `/lunki/*`.
+  Colyseuksen paikanvaraus (`/matchmake/…`) ja terveystarkistus ovat HTTP:tä,
+  joten ne kulkevat huoneen oven kautta (`/lunki/ovi`, `packages/server/src/door.ts`,
+  selaimessa `net/door.ts`). Selain käyttää ovea aina, kun palvelimen osoitteessa
+  on polku: build antaa `VITE_LUNKI_SERVER=/lunki`, joka tarkoittaa sivun omaa
+  osoitetta. Pelikone ja LAN toimivat ilman polkua kuten ennenkin.
+- Palvelimella ei ole verkkoa eikä pysyvää levyä, ja se sammuu kymmenen
+  minuutin päästä viimeisestä pelaajasta. Siksi se ei tallenna ennätyksiä
+  eikä palautetta: Slopfestin moninpelin saaliit eivät mene ennätyslistalle.
+  Ennätykset, yksinpelin saaliit, palaute ja virheraportit menevät
+  pelikoneelle (`VITE_LUNKI_HTTP=https://peli.lunkinjarvi.com`) ja jonoon, kun
+  se on kiinni, kuten muuallakin.
+- Slopfestin ja pelikoneen huoneet ovat eri palvelimilla: lunkinjarvi.comin
+  pelaaja ei pääse Slopfestin huoneeseen eikä toisin päin.
+- Slopfestin ylläpitäjä hyväksyy pelin ensimmäisen palvelimen kerran. Siihen
+  asti polut vastaavat "waiting for approval", ja moninpelivalikko kertoo
+  palvelimen olevan kiinni.
+- Palvelimen voi kokeilla omalla koneella: `PORT=2567 node
+packages/server/slopfest/server.mjs` ja peli osoitteella
+  `?palvelin=ws://localhost:2567/lunki`.
 - Kertaluonteisesti Slopfestin sivulla (vaatii kirjautumisen): _Add a game_
   osoitteella `lunkinjarvi`, pelin sivulla repositorion `Luukalindgren/lunki`
   ja haaran `main` kytkeminen sekä _Publish_.

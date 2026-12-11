@@ -157,3 +157,6 @@ palauteavain.txt
 test-results/
 playwright-report/
 puhe-raaka/
+
+# Slopfestin palvelinkoonti (pnpm --filter @lunki/server bundle)
+packages/server/slopfest/

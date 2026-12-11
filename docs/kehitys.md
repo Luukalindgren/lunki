@@ -20,7 +20,8 @@ Uusi ominaisuus käyttää niitä eikä tee niiden rinnalle omaa versiota.
   `packages/shared`-koodia, pelikoneen palvelin käynnistetään uudelleen
   (`lunki uudelleen`), ks. [windows-palvelin.md](windows-palvelin.md).
   Pilvikone ([pilvipalvelin.md](pilvipalvelin.md)) päivittyy itse noin
-  viiden minuutin kuluessa, kun kukaan ei pelaa.
+  viiden minuutin kuluessa, kun kukaan ei pelaa. Slopfestin palvelin
+  ([julkaisu.md](julkaisu.md)) vaihtuu jokaisen main-julkaisun mukana.
 
 ### Issueiden tunnisteet
 
