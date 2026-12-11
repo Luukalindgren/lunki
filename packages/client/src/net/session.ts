@@ -87,7 +87,7 @@ import {
   type WinRule,
 } from '@lunki/shared';
 import { t, type MsgKey } from '../i18n';
-import { doorOpen, doorUrl, useDoor } from './door';
+import { doorOpen, DoorUnreachable, doorUrl, useDoor } from './door';
 
 /**
  * Palvelimen osoite: ?palvelin=wss://… ohittaa. LAN-tilassa (pnpm lan) sivun
@@ -179,6 +179,13 @@ export async function checkServer(timeoutMs = 3000): Promise<boolean> {
  * pitkäksi aikaa. Myöhässä onnistunut yhteys suljetaan.
  */
 async function unlessServerDown(connecting: Promise<NetSession>): Promise<NetSession> {
+  // Huoneen ovi kertoo itse, ettei palvelin vastaa. Erillinen tarkistus olisi
+  // toinen yhteys samaan oveen, ja kiireisellä sivulla (uudelleenlataus kesken
+  // kisan) sen aikaraja ehti umpeutua ja sulki jo onnistuneen yhteyden (#946).
+  if (doorUrl(serverUrl()))
+    return connecting.catch((err: unknown) => {
+      throw err instanceof DoorUnreachable ? new ServerDownError() : err;
+    });
   const down = checkServer().then((ok) =>
     ok ? new Promise<never>(() => undefined) : Promise.reject(new ServerDownError()),
   );

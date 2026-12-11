@@ -31,6 +31,17 @@ export class DoorError extends Error {
   }
 }
 
+/**
+ * Ovelle ei saatu yhteyttä tai vastausta ajassa: palvelin on kiinni tai ei
+ * vastaa. Eri asia kuin ovelta tullut virhe (DoorError).
+ */
+export class DoorUnreachable extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DoorUnreachable';
+  }
+}
+
 /** Yksi kysymys ovelle. Hylkää, jos yhteys ei aukea tai vastausta ei tule ajassa. */
 export function askDoor(url: string, request: DoorRequest, timeoutMs = 10_000): Promise<DoorReply> {
   return new Promise((resolve, reject) => {
@@ -38,7 +49,7 @@ export function askDoor(url: string, request: DoorRequest, timeoutMs = 10_000): 
     try {
       ws = new WebSocket(url);
     } catch (e) {
-      reject(e instanceof Error ? e : new Error(String(e)));
+      reject(new DoorUnreachable(e instanceof Error ? e.message : String(e)));
       return;
     }
     let done = false;
@@ -53,7 +64,10 @@ export function askDoor(url: string, request: DoorRequest, timeoutMs = 10_000): 
       }
       fn();
     };
-    const timer = setTimeout(() => finish(() => reject(new Error('door timeout'))), timeoutMs);
+    const timer = setTimeout(
+      () => finish(() => reject(new DoorUnreachable('door timeout'))),
+      timeoutMs,
+    );
     ws.onopen = () => ws.send(JSON.stringify(request));
     ws.onmessage = (e) =>
       finish(() => {
@@ -63,8 +77,8 @@ export function askDoor(url: string, request: DoorRequest, timeoutMs = 10_000): 
           reject(new Error('door reply'));
         }
       });
-    ws.onerror = () => finish(() => reject(new Error('door closed')));
-    ws.onclose = () => finish(() => reject(new Error('door closed')));
+    ws.onerror = () => finish(() => reject(new DoorUnreachable('door closed')));
+    ws.onclose = () => finish(() => reject(new DoorUnreachable('door closed')));
   });
 }
 

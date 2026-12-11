@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doorUrl } from './door';
+import { askDoor, DoorUnreachable, doorUrl } from './door';
 
 describe('huoneen ovi', () => {
   it('on polullisen palvelinosoitteen perässä', () => {
@@ -13,5 +13,13 @@ describe('huoneen ovi', () => {
     expect(doorUrl('wss://peli.lunkinjarvi.com')).toBeNull();
     expect(doorUrl('ws://192.168.1.5:2567/')).toBeNull();
     expect(doorUrl('ei osoite')).toBeNull();
+  });
+
+  it('kertoo tavoittamattomasta ovesta omalla virheellään (#946)', async () => {
+    // Suljettu portti: yhteys katkeaa heti, ja liittyminen päättelee siitä
+    // palvelimen olevan kiinni ilman erillistä terveystarkistusta.
+    await expect(
+      askDoor('ws://127.0.0.1:9/lunki/ovi', { method: 'ping' }, 2000),
+    ).rejects.toBeInstanceOf(DoorUnreachable);
   });
 });
