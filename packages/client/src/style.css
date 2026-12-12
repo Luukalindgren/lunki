@@ -372,10 +372,13 @@ textarea,
   white-space: pre;
   /* Matalalla ruudulla (esim. moninpelin pidempi ohje 720p:llä) teksti
      pienenee, jotta luotaimet eivät nouse kireysmittarin tekstin päälle:
-     oikea sarake 16 m + 129 u, ohjeen täyte ja kehys 6 u. */
+     oikea sarake 16 m + 129 u, ohjeen täyte ja kehys 6 u. Kapealla ruudulla
+     tai isolla HUD-koolla teksti pienenee myös leveyssuunnassa, jotta ohje ei
+     peitä vasemman alakulman tilapaneelia (reunat ja väli 12 m, täyte ja kehys 8 u). */
   font-size: min(
     calc(var(--u) * 8),
-    calc((100vh - var(--m) * 16 - var(--u) * 135) * 8 / (var(--help-h) - 6))
+    calc((100vh - var(--m) * 16 - var(--u) * 135) * 8 / (var(--help-h) - 6)),
+    calc((100vw - var(--m) * 12 - var(--u) * 8 - var(--status-w, 0px)) * 8 / (var(--help-w) - 6))
   );
   color: var(--c-text-soft);
 }

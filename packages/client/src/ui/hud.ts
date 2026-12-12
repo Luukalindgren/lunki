@@ -215,6 +215,9 @@ export class Hud {
     const status = this.touch ? 0 : this.status.offsetWidth;
     const left = Math.max(this.topLeft.offsetWidth, status);
     s.setProperty('--left-w', px(left));
+    // Ohje kapenee tilapaneelin leveyden verran, jotta ne mahtuvat vierekkäin
+    // alareunaan myös isolla HUD-koolla (.hud-help).
+    s.setProperty('--status-w', px(status));
     s.setProperty('--left-h', px(this.topLeft.offsetHeight));
     // Kompassi, sää (1–2 riviä) ja työpöydällä kuntopalkki: ilmoitukset niiden alle.
     s.setProperty('--top-h', px(this.topCenter.offsetHeight));
