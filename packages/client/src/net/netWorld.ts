@@ -564,12 +564,17 @@ export class NetWorld {
 
   /**
    * Täyttökisan sija vesille (#458): jo vesillä olevat muut renkaat ja veneet
-   * (vene kerran, soutajan mukaan) ja oma.
+   * (vene kerran, soutajan mukaan) ja oma. Botit eivät pumppaa vaan aloittavat
+   * vesiltä, joten ne eivät kilpaile sijoista.
    */
   afloatPlace(): number {
     let ahead = 0;
-    for (const r of this.remotes.values())
-      if (!r.ashore && (r.boat === 0 || (r.seat === BoatSeat.rower && r.boat !== this.ownBoat)))
+    for (const [id, r] of this.remotes)
+      if (
+        !isBotId(id) &&
+        !r.ashore &&
+        (r.boat === 0 || (r.seat === BoatSeat.rower && r.boat !== this.ownBoat))
+      )
         ahead++;
     return ahead + 1;
   }

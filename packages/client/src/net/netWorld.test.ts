@@ -94,6 +94,26 @@ describe('botti luovuttaa paikkansa kesken kisan (#631)', () => {
   });
 });
 
+describe('täyttökisan sija vesille', () => {
+  it('rannalla pumppaavat eivät ole edellä, eivätkä vesiltä aloittavat botit kilpaile sijoista', () => {
+    const players = new Map([
+      ['me', { ...player('Minä', 0, 0, 'spoon'), shore: 1, boat: 0 }],
+      ['y', { ...player('Ystävä', 0, 0, 'spoon'), shore: 1, boat: 0 }],
+      ['z', { ...player('Nopea', 0, 0, 'spoon'), shore: 0, boat: 0 }],
+      ['bot:1', { ...player('Kuha-Kalle', 0, 0, 'spoon'), shore: 0, boat: 0 }],
+      ['bot:2', { ...player('Hauki-Heikki', 0, 0, 'spoon'), shore: 0, boat: 0 }],
+    ]);
+    const state = { players, catches: [] };
+    const session = { sessionId: 'me', room: { state } } as unknown as NetSession;
+    const world = new NetWorld(session, new WaterBody(LUNKINJARVI));
+    session.onState?.(state as never);
+    expect(world.afloatPlace()).toBe(2);
+    players.get('y')!.shore = 0;
+    session.onState?.(state as never);
+    expect(world.afloatPlace()).toBe(3);
+  });
+});
+
 describe('muiden liike verkon heitellessä', () => {
   it('kisan aikana tasainen liike piirtyy tasaisena, vaikka tilat saapuvat epätasaisesti', () => {
     const players = new Map([
