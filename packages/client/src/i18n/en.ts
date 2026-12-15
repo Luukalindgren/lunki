@@ -1015,6 +1015,7 @@ export const en: Record<keyof typeof fi, string> = {
   'lureSonar.fouled': 'Weed on the lure',
   'lureSonar.baitDepth': 'Bait\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
   'lureSonar.jigDepth': 'Jig\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
+  'lureSonar.flyDepth': 'Fly\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
   'lureSonar.depth': 'Lure\u00a0{lure}\u00a0/ bottom\u00a0{bottom}\u00a0m',
 
   // --- Touch controls ---
@@ -1225,6 +1226,7 @@ export const en: Record<keyof typeof fi, string> = {
   'game.fastGear': 'fast',
   'game.baitDepth': 'Bait {m} m',
   'game.lureDepth': 'Lure {m} m',
+  'game.flyDepth': 'Fly {m} m',
   'game.jigDepth': 'Jig {m} m',
   'game.jigLine': 'Depth {m} m',
   'game.iceDrag': 'Drag {kg} kg',

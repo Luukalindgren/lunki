@@ -73,6 +73,8 @@ export interface LureSonarFrame {
   bait?: boolean;
   /** Pilkillä (#140) vieheen paikalla on pilkki avannon alla. */
   jig?: boolean;
+  /** Perholla vieheen paikalla on perho (#964). */
+  fly?: boolean;
   /** Kala on kiinni. */
   hooked: boolean;
   /** Viehe on tarttunut pohjaan. */
@@ -411,7 +413,7 @@ export class LureSonarDisplay {
   }
 }
 
-function labelFor(frame: LureSonarFrame, bottom: number, blink: number): string {
+export function labelFor(frame: LureSonarFrame, bottom: number, blink: number): string {
   if (frame.bite) {
     const act = frame.biteAction ?? 'reel';
     if (act === 'wait') return t(BITE_LABEL.wait);
@@ -420,7 +422,13 @@ function labelFor(frame: LureSonarFrame, bottom: number, blink: number): string 
   if (frame.snag) return t('lureSonar.snag');
   if (frame.fouled) return t('lureSonar.fouled');
   return t(
-    frame.bait ? 'lureSonar.baitDepth' : frame.jig ? 'lureSonar.jigDepth' : 'lureSonar.depth',
+    frame.bait
+      ? 'lureSonar.baitDepth'
+      : frame.jig
+        ? 'lureSonar.jigDepth'
+        : frame.fly
+          ? 'lureSonar.flyDepth'
+          : 'lureSonar.depth',
     {
       lure: decimal(frame.depth, 1),
       bottom: decimal(bottom, 1),
