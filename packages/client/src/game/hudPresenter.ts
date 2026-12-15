@@ -285,6 +285,7 @@ export class HudPresenter {
       biteAction: biteAction(f),
       bait: isPole(f.tackle),
       jig,
+      fly: isFly(f.tackle),
       hooked: f.hookedId !== null,
       snag: f.snag !== null,
       fouled: f.fouled,
@@ -332,7 +333,9 @@ export class HudPresenter {
                         ? 'game.baitDepth'
                         : ice
                           ? 'game.jigDepth'
-                          : 'game.lureDepth',
+                          : isFly(f.tackle)
+                            ? 'game.flyDepth'
+                            : 'game.lureDepth',
                       { m: decimal(f.stage === 'water' && !f.onLand ? f.depth : 0, 1) },
                     ),
                   ]),

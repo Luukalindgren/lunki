@@ -1019,6 +1019,7 @@ export const fi = {
   // Sitovat välilyönnit: kapealla ruudulla rivi katkeaa vain kauttaviivan jälkeen.
   'lureSonar.baitDepth': 'Syötti\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
   'lureSonar.jigDepth': 'Pilkki\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
+  'lureSonar.flyDepth': 'Perho\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
   'lureSonar.depth': 'Viehe\u00a0{lure}\u00a0/ pohja\u00a0{bottom}\u00a0m',
 
   // --- Kosketusohjaimet ---
@@ -1229,6 +1230,7 @@ export const fi = {
   'game.fastGear': 'pika',
   'game.baitDepth': 'Syötti {m} m',
   'game.lureDepth': 'Viehe {m} m',
+  'game.flyDepth': 'Perho {m} m',
   'game.jigDepth': 'Pilkki {m} m',
   'game.jigLine': 'Syvyys {m} m',
   'game.iceDrag': 'Jarru {kg} kg',

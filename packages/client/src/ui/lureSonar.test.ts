@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Structure, Vec2 } from '@lunki/shared';
-import { alongLine, lureProfile, lureSonarSpan } from './lureSonar';
+import { alongLine, labelFor, lureProfile, lureSonarSpan, type LureSonarFrame } from './lureSonar';
 import { lureColor } from '../game/lureColor';
 
 describe('vieheluotain', () => {
@@ -56,6 +56,22 @@ describe('vieheluotain', () => {
     );
     expect(cols[5]).toEqual({ bottom: 3, structure: 'boulder', height: 0.7, floor: 'rock' });
     expect(cols[9]).toEqual({ bottom: 3, structure: null, height: 0, floor: 'mud' });
+  });
+
+  it('otsikko nimeää vieheen paikalla olevan: viehe, perho, syötti tai pilkki (#964)', () => {
+    const frame = (extra: Partial<LureSonarFrame>) =>
+      ({
+        depth: 0.2,
+        bite: false,
+        hooked: false,
+        snag: false,
+        fish: [],
+        ...extra,
+      }) as LureSonarFrame;
+    expect(labelFor(frame({}), 1.6, 0)).toBe('Viehe\u00a00,2\u00a0/ pohja\u00a01,6\u00a0m');
+    expect(labelFor(frame({ fly: true }), 1.6, 0)).toMatch(/^Perho/);
+    expect(labelFor(frame({ bait: true }), 1.6, 0)).toMatch(/^Syötti/);
+    expect(labelFor(frame({ jig: true }), 1.6, 0)).toMatch(/^Pilkki/);
   });
 
   it('vieheen väri kertoo syvyyden', () => {
