@@ -104,6 +104,26 @@ describe('toimintokartta', () => {
     expect(controlText('game.viewTop', {}, { mode: 'touch' })).toBe('From above (CAM)');
   });
 
+  it('ohjaimen napin nimi ei jää sisäkkäisiin sulkeisiin (#968)', () => {
+    const nested = /\([^)]*\(/;
+    for (const [lang, dict] of [
+      ['fi', fi],
+      ['en', en],
+    ] as const) {
+      setLangForTest(lang);
+      for (const key of Object.keys(dict) as MsgKey[])
+        for (const mode of ['keys', 'touch', 'pad'] as const)
+          expect(controlText(key, {}, { mode }), `${lang} ${key} ${mode}`).not.toMatch(nested);
+    }
+    setLangForTest('fi');
+    expect(controlText('game.oarsIn', {}, { mode: 'pad' })).toBe(
+      'Airot lepäävät: kalastat tuhdolla · vasen tatti sivulle (silmin ja takaa myös oikea) = käänny',
+    );
+    expect(controlText('game.oarsIn', {}, { mode: 'keys' })).toBe(
+      'Airot lepäävät: kalastat tuhdolla · A/D/←/→ = käänny',
+    );
+  });
+
   it('osa jätetään pois, jos toimintoa ei ole', () => {
     expect(controlText('help.bar', {}, { mode: 'keys' })).toBe(
       'V = näkymä · G = käsimerkit · rulla = zoom · H = ohje · Esc = tauko',
