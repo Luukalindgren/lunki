@@ -12,7 +12,7 @@ import {
   SKY_NAMES,
   SPECIES,
   TIME_OF_DAY_NAMES,
-  formatTime,
+  formatElapsed,
   isLureVariant,
   type BaitId,
   type FlyId,
@@ -98,7 +98,7 @@ export function recordDetails(r: RecordEntry, spot?: string | null): [string, st
   rows.push([t('records.caught'), when(r)]);
   if (r.timeOfDay) {
     const race =
-      r.raceTime !== undefined ? t('records.raceTime', { time: formatTime(r.raceTime) }) : '';
+      r.raceTime !== undefined ? t('records.raceTime', { time: formatElapsed(r.raceTime) }) : '';
     rows.push([
       t('records.race'),
       // Kausi vuorokaudenajan eteen (#427); vanhoissa ennätyksissä sitä ei ole.

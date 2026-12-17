@@ -7,6 +7,7 @@ import {
   breakingStrength,
   chargePower,
   distance,
+  formatElapsed,
   formatTime,
   holdForce,
   isAshore,
@@ -406,7 +407,7 @@ export class HudPresenter {
   updateTimer(): void {
     const { hud, settings, competition } = this.host;
     if (isUntimed(settings)) {
-      hud.setTimer(formatTime(Math.floor(competition.elapsed)), false);
+      hud.setTimer(formatElapsed(competition.elapsed), false);
       return;
     }
     const left = timeLeft(competition);
@@ -531,7 +532,8 @@ export class HudPresenter {
               .slice(-5)
               .reverse()
               .map(
-                (c) => `${formatTime(c.time)} ${speciesName(c.species)} ${formatWeight(c.weight)}`,
+                (c) =>
+                  `${formatElapsed(c.time)} ${speciesName(c.species)} ${formatWeight(c.weight)}`,
               ),
           ]),
       ...this.challengeRow(),

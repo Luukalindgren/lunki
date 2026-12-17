@@ -1,6 +1,6 @@
 import {
   SPECIES_IDS,
-  formatTime,
+  formatElapsed,
   isUntimed,
   SOLO_DURATIONS,
   sanitizeName,
@@ -77,7 +77,7 @@ export function challengeScoreText(
   const weight = formatWeight(score);
   const text = settings.winRule === 'biggest' ? t('challenge.biggest', { weight }) : weight;
   return isUntimed(settings)
-    ? t('challenge.inTime', { score: text, time: formatTime(Math.floor(elapsed)) })
+    ? t('challenge.inTime', { score: text, time: formatElapsed(elapsed) })
     : text;
 }
 

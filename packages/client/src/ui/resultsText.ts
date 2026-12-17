@@ -1,5 +1,5 @@
 import {
-  formatTime,
+  formatElapsed,
   isBotId,
   isUntimed,
   type PlayerResult,
@@ -48,7 +48,7 @@ export function rulesLine(
 ) {
   const duration =
     isUntimed(s) && elapsed !== undefined
-      ? t('results.sessionLength', { time: formatTime(Math.floor(elapsed)) })
+      ? t('results.sessionLength', { time: formatElapsed(elapsed) })
       : durationName(s.durationMinutes);
   return `${winRuleName(s.winRule)} · ${difficultyName(s.difficulty)} · ${duration}`;
 }
