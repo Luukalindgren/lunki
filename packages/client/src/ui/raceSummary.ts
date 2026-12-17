@@ -1,4 +1,10 @@
-import { formatTime, type Award, type RaceStats, type SpeciesId } from '@lunki/shared';
+import {
+  formatElapsed,
+  formatTime,
+  type Award,
+  type RaceStats,
+  type SpeciesId,
+} from '@lunki/shared';
 import { decimal, formatWeight, t, type MsgKey } from '../i18n';
 import { speciesName, weightWithLength } from '../i18n/names';
 import type { LifetimeStats } from '../game/lifetimeStats';
@@ -65,7 +71,7 @@ export function awardDetail(a: Award, ice = false): string {
     n: a.value,
     fish,
     d: formatDistance(a.value),
-    time: formatTime(Math.round(a.value)),
+    time: formatElapsed(a.value),
   }).replace(/(\d) (?=\S)/g, '$1\u00a0');
 }
 

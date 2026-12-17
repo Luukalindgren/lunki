@@ -29,6 +29,10 @@ describe('palkintojen selitteet (#367)', () => {
     expect(awardDetail(award('first', 95, { species: 'perch', weight: 0.25 }))).toBe(
       'ahven 250\u00a0g jo ajassa 1:35',
     );
+    // Sama aika kuin saalislistassa ja kellossa, ei pyöristettynä ylös (#973).
+    expect(awardDetail(award('first', 20.6, { species: 'pike', weight: 1.83 }))).toBe(
+      'hauki 1,83\u00a0kg jo ajassa 0:20',
+    );
     expect(awardDetail(award('marathon', 1520))).toBe('kulki 1,5\u00a0km');
     expect(awardDetail(award('dockGuard', 330))).toBe('5:30\u00a0paikallaan');
   });

@@ -1,7 +1,7 @@
 import {
   DEFAULT_APPEARANCE,
   fishLengthCm,
-  formatTime,
+  formatElapsed,
   hasIce,
   type Appearance,
   type Craft,
@@ -477,7 +477,7 @@ function paintCard(canvas: HTMLCanvasElement, info: WeighCardInfo, panel: Rect):
     : timeOfDayName(info.timeOfDay);
   line(
     Number.isFinite(f.time)
-      ? t('card.raceTime', { time: formatTime(f.time), timeOfDay: when })
+      ? t('card.raceTime', { time: formatElapsed(f.time), timeOfDay: when })
       : when,
     26,
     look.info,

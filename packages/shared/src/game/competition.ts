@@ -150,10 +150,21 @@ export function summarize(catches: readonly CatchRecord[], rule: WinRule): Catch
   };
 }
 
-/** Aika muodossa m:ss. */
+/**
+ * Aika muodossa m:ss. Pyöristää ylöspäin, kuten jäljellä olevan ajan kello:
+ * 0,4 s jäljellä on "0:01". Kulunut aika näytetään `formatElapsed`illa.
+ */
 export function formatTime(seconds: number): string {
   const s = Math.ceil(seconds);
   const ss = String(s % 60).padStart(2, '0');
   if (s < 3600) return `${Math.floor(s / 60)}:${ss}`;
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${ss}`;
+}
+
+/**
+ * Kulunut aika (esim. saaliin hetki kisan alusta) muodossa m:ss alaspäin
+ * pyöristettynä, kuten kisan kello sen näytti: 20,6 s on "0:20" (#973).
+ */
+export function formatElapsed(seconds: number): string {
+  return formatTime(Math.floor(seconds));
 }

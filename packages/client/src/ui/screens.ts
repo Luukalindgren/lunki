@@ -57,6 +57,7 @@ import {
   DURATIONS,
   SOLO_DURATIONS,
   isUntimed,
+  formatElapsed,
   formatTime,
   isPlayableSeason,
   isTimeOfDay,
@@ -2506,7 +2507,7 @@ export class Screens {
         li.append(
           resultRow(
             {
-              text: `${species.text} ${weight.text}   ${formatTime(ct.time)}`,
+              text: `${species.text} ${weight.text}   ${formatElapsed(ct.time)}`,
               columns: [species, weight],
             },
             sizedFish(ct.species, ct.weight),
@@ -2534,7 +2535,7 @@ export class Screens {
         'p',
         `${difficultyName(c.settings.difficulty)} · ${
           untimed
-            ? t('results.sessionLength', { time: formatTime(Math.floor(c.elapsed)) })
+            ? t('results.sessionLength', { time: formatElapsed(c.elapsed) })
             : t('common.minutes', { n: c.settings.durationMinutes })
         }`,
         'hint',
@@ -2652,7 +2653,7 @@ export class Screens {
     const pins = race.catches.map((c) => ({
       pos: c.pos,
       color: tracks.get(c.id)?.color ?? '#eef2f3',
-      label: `${solo ? '' : `${tracks.get(c.id)?.name ?? c.id}: `}${speciesName(c.species)} ${formatWeight(c.weight)} · ${formatTime(c.time)}`,
+      label: `${solo ? '' : `${tracks.get(c.id)?.name ?? c.id}: `}${speciesName(c.species)} ${formatWeight(c.weight)} · ${formatElapsed(c.time)}`,
     }));
     const map = new LakeMapView({ pins, race, ice: race.ice, onPin: () => {} });
     const legend = document.createElement('div');

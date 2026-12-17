@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCompetition,
   UNTIMED,
+  formatElapsed,
   formatTime,
   planSeconds,
   recordCatch,
@@ -60,5 +61,11 @@ describe('kilpailu', () => {
     expect(formatTime(3599)).toBe('59:59');
     expect(formatTime(3600)).toBe('1:00:00');
     expect(formatTime(4325)).toBe('1:12:05');
+  });
+
+  it('kulunut aika pyöristyy alaspäin kuten kisan kello (#973)', () => {
+    expect(formatElapsed(20.6)).toBe('0:20');
+    expect(formatElapsed(0.4)).toBe('0:00');
+    expect(formatElapsed(3599.9)).toBe('59:59');
   });
 });
